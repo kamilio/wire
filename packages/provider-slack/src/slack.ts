@@ -205,7 +205,10 @@ export function slackBlocksToMarkdown(blocks: readonly JsonObject[], users: Read
         const prefix = block["style"] === "ordered" ? `${offset + index + 1}. ` : "- ";
         return `${"    ".repeat(indent)}${prefix}${richInline(element["elements"] as readonly JsonObject[], users).replace(/\n/g, `\n${"    ".repeat(indent)}${" ".repeat(prefix.length)}`)}`;
       }).join("\n");
-      case "section": return [...(block["text"] === undefined ? [] : [render(block["text"] as JsonObject)]), ...(block["fields"] === undefined ? [] : (block["fields"] as readonly JsonObject[]).map(render))].join("\n\n");
+      case "section": {
+        const accessory = block["accessory"] as JsonObject | undefined;
+        return [...(block["text"] === undefined ? [] : [render(block["text"] as JsonObject)]), ...(block["fields"] === undefined ? [] : (block["fields"] as readonly JsonObject[]).map(render)), ...(accessory?.["type"] === "static_select" ? [render(accessory)] : [])].join("\n\n");
+      }
       case "mrkdwn": return cleanText(block["text"] as string);
       case "plain_text": return markdownText(block["text"] as string);
       case "header": return `## ${render(block["text"] as JsonObject)}`;
@@ -213,6 +216,10 @@ export function slackBlocksToMarkdown(blocks: readonly JsonObject[], users: Read
       case "context": return elements.map(render).join(" · ");
       case "image": return `![${markdownText(block["alt_text"] as string)}](<${block["image_url"]}>)`;
       case "actions": return elements.map(render).join(" · ");
+      case "static_select": {
+        const label = (block["initial_option"] as JsonObject | undefined)?.["text"] ?? block["placeholder"];
+        return label === undefined ? "Dropdown (read-only)" : `Dropdown (read-only): ${render(label as JsonObject)}`;
+      }
       case "button": return block["url"] === undefined ? render(block["text"] as JsonObject) : `[${render(block["text"] as JsonObject)}](<${block["url"]}>)`;
       default: throw new Error(`Unsupported Slack block: ${block["type"]}`);
     }
@@ -372,8 +379,14 @@ async function writeSlackMessage(runtime: RuntimeCapabilities, destination: stri
       channel = message.channel;
       if (edit) editTimestamp = slackTimestamp(message.rawTimestamp);
       thread = url.searchParams.has("thread_ts") ? url.searchParams.get("thread_ts")! : slackTimestamp(message.rawTimestamp);
-      const response = await request("conversations.replies", { channel, ts: thread, limit: "1" });
-      const selected = (response["messages"] as readonly JsonObject[])[0]!;
+      const response = await request("conversations.replies", { channel, ts: thread, ...(editTimestamp === undefined ? { limit: "1" } : { oldest: editTimestamp, latest: editTimestamp, inclusive: "true", limit: "2" }) });
+      const messages = response["messages"] as readonly JsonObject[];
+      const selected = editTimestamp === undefined ? messages[0] : messages.find((value) => value["ts"] === editTimestamp);
+      if (selected === undefined) throw new Error("Slack message was not found");
+      if (edit) {
+        const blocks = [selected, ...(selected["attachments"] as readonly JsonObject[] | undefined ?? [])].flatMap((part) => part["blocks"] as readonly JsonObject[] | undefined ?? []);
+        if (blocks.some((block) => (block["accessory"] as JsonObject | undefined)?.["type"] === "static_select" || (block["elements"] as readonly JsonObject[] | undefined)?.some((item) => item["type"] === "static_select"))) throw new Error("Cannot replace a Slack message containing a static select with Markdown");
+      }
       if (selected["thread_ts"] !== undefined) thread = selected["thread_ts"] as string;
     } else channel = channelId!;
   } else if (/^[CDG][A-Z0-9]+$/.test(destination)) channel = destination;

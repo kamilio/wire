@@ -296,6 +296,20 @@ describe("Slack conversion regressions", () => {
     expect(fetched.markdown).toContain("**Passed**");
     expect(fetched.markdown).toContain("**Commit**: `abc`");
   });
+
+  it("previews a static select as text and keeps the rest of the thread", async () => {
+    const option = { text: { type: "plain_text", text: "Resolved" }, value: "change_incident" };
+    const menu = { type: "static_select", placeholder: { type: "plain_text", text: "Change status" }, options: [option] };
+    const parent = { ts: "1234567890.000001", username: "Bot", text: "", blocks: [{ type: "actions", elements: [menu] }] };
+    const reply = { ts: "1234567891.000001", username: "Bot", text: "Follow-up", attachments: [{ blocks: [{ type: "section", accessory: { ...menu, initial_option: option } }] }] };
+    const mocked = runtime((method) => { expect(method).toBe("conversations.replies"); return { messages: [parent, reply] }; });
+    const url = "https://example.slack.com/archives/C1/p1234567890000001";
+    const fetched = await slackService.fetch(mocked.value, url, slackService.parse(new URL(url)));
+    expect(fetched.markdown).toContain("Dropdown (read-only): Change status");
+    expect(fetched.markdown).toContain("Follow-up");
+    expect(fetched.markdown).toContain("Dropdown (read-only): Resolved");
+    expect(fetched.markdown).not.toContain("change_incident");
+  });
 });
 
 describe("Slack links and message boundaries", () => {
@@ -392,7 +406,7 @@ describe("email lookup, mentions, and threads", () => {
 
   it("edits the selected reply, then appends sections to its parent thread", async () => {
     const mocked = runtime((method, params) => {
-      if (method === "conversations.replies") return { messages: [{ ts: "1234567890.000001" }] };
+      if (method === "conversations.replies") return { messages: [{ ts: "1234567890.000001" }, { ts: "1234567891.000001", thread_ts: "1234567890.000001" }] };
       if (method === "chat.update") { expect(params.get("ts")).toBe("1234567891.000001"); expect(params.has("thread_ts")).toBe(false); return { channel: "C1", ts: "1234567891.000001" }; }
       if (method === "chat.postMessage") { expect(params.get("thread_ts")).toBe("1234567890.000001"); return { channel: "C1", ts: "1234567892.000001" }; }
       throw new Error(method);
@@ -400,6 +414,18 @@ describe("email lookup, mentions, and threads", () => {
     const result = await editSlackMessage(mocked.value, "https://example.slack.com/archives/C1/p1234567891000001?thread_ts=1234567890.000001", "Edited\n\n---\n\nAdded");
     expect(result.replies).toHaveLength(1);
     expect(mocked.calls.map((call) => call.method)).toEqual(["conversations.replies", "chat.update", "chat.postMessage"]);
+  });
+
+  it("refuses to replace a dropdown on the targeted reply, before updating or posting", async () => {
+    const mocked = runtime((method, params) => {
+      expect(method).toBe("conversations.replies");
+      expect(params.get("oldest")).toBe("1234567891.000001");
+      expect(params.get("latest")).toBe("1234567891.000001");
+      expect(params.get("inclusive")).toBe("true");
+      return { messages: [{ ts: "1234567890.000001" }, { ts: "1234567891.000001", attachments: [{ blocks: [{ type: "actions", elements: [{ type: "static_select" }] }] }] }] };
+    });
+    await expect(editSlackMessage(mocked.value, "https://example.slack.com/archives/C1/p1234567891000001?thread_ts=1234567890.000001", "Replace it\n\n---\n\nReply")).rejects.toThrow(/static select/);
+    expect(mocked.calls).toHaveLength(1);
   });
 
   it("reports completed messages on a partial failure without retrying", async () => {

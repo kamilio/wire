@@ -253,7 +253,10 @@ export function slackBlocksToMarkdown(blocks, users) {
                 const prefix = block["style"] === "ordered" ? `${offset + index + 1}. ` : "- ";
                 return `${"    ".repeat(indent)}${prefix}${richInline(element["elements"], users).replace(/\n/g, `\n${"    ".repeat(indent)}${" ".repeat(prefix.length)}`)}`;
             }).join("\n");
-            case "section": return [...(block["text"] === undefined ? [] : [render(block["text"])]), ...(block["fields"] === undefined ? [] : block["fields"].map(render))].join("\n\n");
+            case "section": {
+                const accessory = block["accessory"];
+                return [...(block["text"] === undefined ? [] : [render(block["text"])]), ...(block["fields"] === undefined ? [] : block["fields"].map(render)), ...(accessory?.["type"] === "static_select" ? [render(accessory)] : [])].join("\n\n");
+            }
             case "mrkdwn": return cleanText(block["text"]);
             case "plain_text": return markdownText(block["text"]);
             case "header": return `## ${render(block["text"])}`;
@@ -261,6 +264,10 @@ export function slackBlocksToMarkdown(blocks, users) {
             case "context": return elements.map(render).join(" · ");
             case "image": return `![${markdownText(block["alt_text"])}](<${block["image_url"]}>)`;
             case "actions": return elements.map(render).join(" · ");
+            case "static_select": {
+                const label = block["initial_option"]?.["text"] ?? block["placeholder"];
+                return label === undefined ? "Dropdown (read-only)" : `Dropdown (read-only): ${render(label)}`;
+            }
             case "button": return block["url"] === undefined ? render(block["text"]) : `[${render(block["text"])}](<${block["url"]}>)`;
             default: throw new Error(`Unsupported Slack block: ${block["type"]}`);
         }
@@ -431,8 +438,16 @@ async function writeSlackMessage(runtime, destination, markdown, edit) {
             if (edit)
                 editTimestamp = slackTimestamp(message.rawTimestamp);
             thread = url.searchParams.has("thread_ts") ? url.searchParams.get("thread_ts") : slackTimestamp(message.rawTimestamp);
-            const response = await request("conversations.replies", { channel, ts: thread, limit: "1" });
-            const selected = response["messages"][0];
+            const response = await request("conversations.replies", { channel, ts: thread, ...(editTimestamp === undefined ? { limit: "1" } : { oldest: editTimestamp, latest: editTimestamp, inclusive: "true", limit: "2" }) });
+            const messages = response["messages"];
+            const selected = editTimestamp === undefined ? messages[0] : messages.find((value) => value["ts"] === editTimestamp);
+            if (selected === undefined)
+                throw new Error("Slack message was not found");
+            if (edit) {
+                const blocks = [selected, ...(selected["attachments"] ?? [])].flatMap((part) => part["blocks"] ?? []);
+                if (blocks.some((block) => block["accessory"]?.["type"] === "static_select" || block["elements"]?.some((item) => item["type"] === "static_select")))
+                    throw new Error("Cannot replace a Slack message containing a static select with Markdown");
+            }
             if (selected["thread_ts"] !== undefined)
                 thread = selected["thread_ts"];
         }
