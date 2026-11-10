@@ -481,7 +481,7 @@ test("current template round trips with draft-only native answers and rejects in
   };
   const template = await latticeReviewDraft(input, url);
   assert.match(template, /\*\*Examples please\.\*\*/);
-  assert.match(template, /Choices: One · Two/);
+  assert.match(template, /Choices: 1 = One · 2 = Two/);
   assert.equal(await latticeReviewDraft(input, url, template), "No draft changes.");
   const answered =
     template
@@ -658,16 +658,31 @@ test("draft sync keeps local files, posts only edited answers and detects remote
     assert.equal(writes, 0);
     const edited = full.replace("Existing **draft**", "Updated **draft**");
     await writeFile(path, edited);
-    await syncLatticeDrafts(input, undefined, dir);
+    const stateFile = dir + "/.wire-lattice-drafts.json";
+    const baseline = JSON.parse(await readFile(stateFile, "utf8"));
+    const key = reqs.replace(/requests$/, "response/" + id(2));
+    const other = reqs.replace(/requests$/, "response/" + id(9));
+    baseline.reviews[other] = { file: "Other.md", questions: {} };
+    await writeFile(stateFile, JSON.stringify(baseline));
+    const otherDraft = edited.replace(key, other);
+    await writeFile(dir + "/Other.md", otherDraft);
+    open = false;
+    await assert.rejects(syncLatticeDrafts(input, undefined, parent, path + ".missing"), /tracked/);
+    await syncLatticeDrafts(input, undefined, parent, path);
     assert.equal(writes, 1);
     assert.equal(r.questions[0].reviewResponse.content.body, "Updated **draft**");
-    await syncLatticeDrafts(input, undefined, dir);
+    await syncLatticeDrafts(input, undefined, parent, path);
     assert.equal(writes, 1);
     r.questions[0].reviewResponse.content.body = "Changed in browser";
-    await syncLatticeDrafts(input, undefined, dir);
+    await syncLatticeDrafts(input, undefined, parent, path);
     assert.equal(writes, 1);
     await writeFile(path, edited.replace("Updated **draft**", "Another local edit"));
-    await assert.rejects(syncLatticeDrafts(input, undefined, dir), /Draft conflict/);
+    await assert.rejects(syncLatticeDrafts(input, undefined, parent, path), /Draft conflict/);
+    assert.equal(writes, 1);
+    assert.equal(await readFile(dir + "/Other.md", "utf8"), otherDraft);
+    assert.deepEqual(JSON.parse(await readFile(stateFile, "utf8")).reviews[other], baseline.reviews[other]);
+    r.submittedAt = "2026-01-01";
+    await assert.rejects(syncLatticeDrafts(input, undefined, parent, path), /not open/);
     assert.equal(writes, 1);
     open = false;
     await syncLatticeDrafts(input, undefined, dir);
@@ -733,6 +748,9 @@ test("choice inputs use live labels, validate booleans and preserve an explicit 
   };
   const fill = (s) => latticeReviewDraft(inp, url, "## Share?\n\n" + s);
   for (const [value, idx] of [
+    ["1", "0"],
+    ["<choice: 2>", "1"],
+    ["Selected: 2", "1"],
     ["false", "0"],
     ["NO", "0"],
     ["Selected: False", "0"],
@@ -744,7 +762,7 @@ test("choice inputs use live labels, validate booleans and preserve an explicit 
   }
   await fill("false\n\nOnly share **anonymously**.");
   assert.deepEqual(content, { multipleSelect: ["0"], body: "Only share **anonymously**." });
-  for (const value of ["maybe", "Selected: unknown", "true\nfalse", "yes\nYes", "Rating: true"]) {
+  for (const value of ["0", "3", "1\n8", "2\nyes", "maybe", "Selected: unknown", "true\nfalse", "yes\nYes", "Rating: true"]) {
     const n = calls;
     await assert.rejects(fill(value), /choice/);
     assert.equal(calls, n);
@@ -753,6 +771,12 @@ test("choice inputs use live labels, validate booleans and preserve an explicit 
   await assert.rejects(fill("true"), /Invalid choice/);
   await fill("sort OF");
   assert.deepEqual(content, { multipleSelect: ["2"] });
+  revision.choices = ["Very Closely (~daily)", "Closely (~weekly)", "Somewhat Closely (~monthly)", "Rarely", "Other"];
+  await fill("<choice:Closely>");
+  assert.deepEqual(content, { multipleSelect: ["1"] });
+  await assert.rejects(fill("<choice:Close>"), /Invalid choice/);
+  revision.choices.push("Closely (another option)");
+  await assert.rejects(fill("<choice:Closely>"), /Invalid choice/);
   revision.__typename = "MultipleSelectQuestionRevision";
   revision.choices = ["A", "B", "C"];
   revision.question.maximumSelection = 2;
@@ -760,12 +784,23 @@ test("choice inputs use live labels, validate booleans and preserve an explicit 
   assert.deepEqual(content, { multipleSelect: ["2", "0"] });
   await fill("B\nA");
   assert.deepEqual(content, { multipleSelect: ["1", "0"] });
+  await fill("3\n<choices: 1>");
+  assert.deepEqual(content, { multipleSelect: ["2", "0"] });
   await assert.rejects(fill("A\nB\nC"), /number of choices/);
   revision.__typename = "RatingAndBodyQuestionRevision";
   delete revision.choices;
   revision.scale = ["Learning", "Strong"];
   await fill("strong\n\nUseful examples.");
   assert.deepEqual(content, { rating: "2", body: "Useful examples." });
+  await fill("<rating: 1>");
+  assert.deepEqual(content, { rating: "1" });
+  await fill("2\n\nUseful examples.");
+  assert.deepEqual(content, { rating: "2", body: "Useful examples." });
+  revision.scale = ["0", "1"];
+  await fill("Rating: 1");
+  assert.deepEqual(content, { rating: "2" });
+  await fill("1");
+  assert.deepEqual(content, { rating: "1" });
   await assert.rejects(fill("Average"), /Invalid choice/);
 });
 
@@ -833,12 +868,22 @@ test("every editable field has a visible placeholder that never becomes draft co
   ])
     assert.ok(template.includes(mark));
   assert.equal(await latticeReviewDraft(input, url, template), "No draft changes.");
+  assert.match(template, /> Ratings: 1 = High/);
+  const oldTemplate = template
+    .replace("For choices and ratings, enter the number or label shown below the question. Use one line per selection.",
+      "For choices, use one “Selected: label” line per choice; for a rating, use “Rating: label”.")
+    .replace(/^(> (?:Choices|Ratings): .*)$/gm, (line) => line.replace(/\d+ = /g, ""));
+  assert.equal(await latticeReviewDraft(input, url, oldTemplate), "No draft changes.");
+  await assert.rejects(latticeReviewDraft(input, url, template.replace("1 = Yes · 2 = No", "1 = No · 2 = Yes")), /guidance changed/);
   assert.equal(saved.length, 0);
   await latticeReviewDraft(input, url, template.replace("<comment: write here>", "TBD"));
   assert.deepEqual(
     saved.map((u) => u.content),
     [{ body: "TBD" }],
   );
+  await latticeReviewDraft(input, url, template.replace("<choice: pick one>", "<choice:No>"));
+  assert.deepEqual(saved.map((u) => u.content), [{ multipleSelect: ["1"] }]);
+  await assert.rejects(latticeReviewDraft(input, url, template.replace("<choice: pick one>", "<choice:Maybe>")), /Invalid choice/);
   await latticeReviewDraft(input, url, template.replace("<choice: pick one>", "false"));
   assert.deepEqual(
     saved.map((u) => u.content),

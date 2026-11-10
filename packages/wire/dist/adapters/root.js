@@ -1,5 +1,6 @@
 import { UserError, defineCommand, defineGroup, S } from "toolcraft";
 import { defaultWireBackend, registryPathForBackend } from "wire-core";
+import { formatAgenda } from "./calendar.js";
 const authServices = ["asana", "chatgpt", "gmail", "google-docs", "notion", "slack", "zoom"];
 const removedCliCommandNames = Object.freeze({
     create: "Use `wire attach <url>` or `wire <url>`.",
@@ -558,13 +559,21 @@ export function createRoot(wire, currentDirectory, auth, readInput, options = { 
         scope: ["cli", "mcp", "sdk"],
         children: [
             defaultAttach,
+            ...(options.calendarAgenda ? [defineGroup({ name: "google-calendar", description: "Read Google Calendar.", scope: ["cli"], children: [
+                        defineCommand({ name: "agenda", description: "List events overlapping a local day across readable calendars.", scope: ["cli"],
+                            params: S.Object({
+                                date: S.Optional(S.String({ description: "Local date (YYYY-MM-DD); omit for today." })),
+                                "calendar-id": S.Optional(S.String({ description: "Read only this calendar ID." })),
+                            }),
+                            handler: ({ params }) => options.calendarAgenda(params.date, params["calendar-id"]), render: render(formatAgenda), }),
+                    ] })] : []),
             ...(latticeRoot ? [defineGroup({ name: "lattice", scope: ["cli"], description: "Read reviews and fill your drafts.", children: [
                         ...[["requests", "List open assignments from a Lattice review requests URL.", options.latticeRequests], ["template", "Print the current review form as editable Markdown.", options.latticeTemplate]].flatMap(([name, description, run]) => run ? [defineCommand({
                                 name, description, scope: ["cli"], positional: ["url"], params: S.Object({ url: S.String({ description: "Lattice review URL." }) }), handler: ({ params }) => userFacing(() => run(params.url)), render: render(v => v),
                             })] : []),
                         ...(options.latticeSync ? ["sync", "sync-drafts"].map(name => defineCommand({ name, hidden: name === "sync-drafts", description: "Create lattice-drafts-YYYY and save edited answers as drafts. Inside the folder the URL is optional. Placeholders stay local.", scope: ["cli"], positional: ["url"],
-                            params: S.Object({ url: S.Optional(S.String({ description: "Cycle requests URL; required on the first run." })) }),
-                            handler: ({ params }) => userFacing(() => options.latticeSync(params.url)), render: render(v => v),
+                            params: S.Object({ url: S.Optional(S.String({ description: "Cycle requests URL; required on the first run." })), file: S.Optional(S.String({ description: "Sync only this tracked Markdown draft." })) }),
+                            handler: ({ params }) => userFacing(() => options.latticeSync(params.url, params.file)), render: render(v => v),
                         })) : []),
                         ...(options.latticeFill ? [defineCommand({ name: "fill", description: "Save a review draft without submitting. Use the displayed option, yes/no or true/false for binary choices, or one option per line for multiple selections.", scope: ["cli"], positional: ["url", "file"],
                                 params: S.Object({ url: S.String({ description: "Your Lattice review response URL." }), file: S.String({ description: "Markdown file with the template’s question headings." }) }),

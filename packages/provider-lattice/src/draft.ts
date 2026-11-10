@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { decodeHTML } from "entities";
 import type { RuntimeCapabilities } from "wire-core";
 import { browser, type Query } from "./browser.js";
@@ -80,6 +80,8 @@ const guide = (s: string) =>
     .split(/\r?\n/)
     .map((l) => "> " + l)
     .join("\n");
+const legacyInstructions = "Keep every question heading. Write below its instructions. Blank answers keep existing drafts. For choices, use one “Selected: label” line per choice; for a rating, use “Rating: label”.";
+const instructions = "Keep every question heading. Write below its instructions. Blank answers keep existing drafts. For choices and ratings, enter the number or label shown below the question. Use one line per selection.";
 function intro(r: Review, url: URL) {
   const t = r.reviewGroup.reviewTemplate;
   return [
@@ -87,20 +89,21 @@ function intro(r: Review, url: URL) {
     `[Open in Lattice](${url.href})`,
     r.reviewee.reviewCycle.name,
     t.instructions && richText(t.instructions),
-    "Keep every question heading. Write below its instructions. Blank answers keep existing drafts. For choices, use one “Selected: label” line per choice; for a rating, use “Rating: label”.",
+    instructions,
   ]
     .filter(Boolean)
     .join("\n\n");
 }
-function help(q: Q, limit: number | null) {
+const numbered = (labels: string[]) => labels.map((label, i) => (i + 1) + " = " + label).join(" · ");
+function help(q: Q, limit: number | null, legacy = false) {
   const { question, choices, scale } = q.revision;
   return guide(
     [
       question.isOptional ? "Optional." : "Required for submission.",
       q.isPrivate ? "Hidden from the reviewee." : "",
       q.description && richText(q.description),
-      choices?.length ? "Choices: " + choices.join(" · ") : "",
-      scale?.length ? "Ratings: " + scale.join(" · ") : "",
+      choices?.length ? "Choices: " + (legacy ? choices.join(" · ") : numbered(choices)) : "",
+      scale?.length ? "Ratings: " + (legacy ? scale.join(" · ") : numbered(scale)) : "",
       question.maximumSelection ? "Maximum selections: " + question.maximumSelection + "." : "",
       question.isBodyOptional !== undefined
         ? "Comment: " + (question.isBodyOptional ? "optional." : "required for submission.")
@@ -147,19 +150,35 @@ function withoutPlaceholders(answer: string, q: Q) {
   const { pick, text } = slots(q);
   let skippedPick = false,
     skippedText = false;
-  const lines = answer.split("\n").filter((line) => {
+  const lines = answer.split("\n").flatMap((line) => {
     const value = line.trim();
     if (pick && value === pick) {
       skippedPick = true;
-      return false;
+      return [];
     }
     if (text && value === text) {
       skippedText = true;
-      return false;
+      return [];
+    }
+    const numeric = /^<(choice|choices|rating):\s*([1-9]\d*)\s*>$/i.exec(value);
+    if (numeric && pick.startsWith("<" + numeric[1]!.toLowerCase() + ":")) {
+      const option = (q.revision.choices ?? q.revision.scale!)[Number(numeric[2]) - 1];
+      if (option === undefined) throw Error("Invalid choice for: " + heading(q));
+      return [(q.revision.choices ? "Selected: " : "Rating: ") + option];
+    }
+    const selected = pick === "<choice: pick one>" && /^<choice:\s*([^<>]+)>$/i.exec(value);
+    if (selected) {
+      const label = norm(selected[1]!).normalize("NFC").toLowerCase();
+      const matches = q.revision.choices!.filter((v) => {
+        const full = norm(v).normalize("NFC").toLowerCase();
+        return full === label || full.replace(/ \([^()]*\)$/, "") === label;
+      });
+      if (matches.length !== 1) throw Error("Invalid choice for: " + heading(q));
+      return ["Selected: " + matches[0]];
     }
     if (/<(?:answer|choice|choices|rating|comment):/i.test(decodeHTML(line)))
       throw Error("Replace the whole placeholder in: " + heading(q));
-    return true;
+    return [line];
   });
   let cleaned = lines.join("\n").trim();
   if (skippedPick && text && !skippedText && cleaned && !/^(?:Selected|Rating|Comment):/i.test(cleaned))
@@ -205,9 +224,12 @@ function draftDocument(r: Review, url: URL, markdown?: string) {
     .replace(/\r\n?/g, "\n")
     .trim();
   if (src.startsWith("# ")) {
-    if (!src.startsWith(preamble + "\n"))
+    const header = [preamble, preamble.slice(0, -instructions.length) + legacyInstructions].find((value) =>
+      src.startsWith(value + "\n"),
+    );
+    if (!header)
       throw Error("Template header does not match this review. Get a fresh template.");
-    src = src.slice(preamble.length).trim();
+    src = src.slice(header.length).trim();
   }
   const sections = new Map<string, string[]>();
   let current: string[] | undefined;
@@ -233,8 +255,10 @@ function draftDocument(r: Review, url: URL, markdown?: string) {
       lines = sections.get(h);
     if (!lines) throw Error("Missing question: " + h);
     let answer = lines.join("\n").trim();
-    if (answer === guides[i] || answer.startsWith(guides[i] + "\n"))
-      answer = answer.slice(guides[i]!.length).trim();
+    const guidance = [guides[i]!, help(q, limit, true)].find((value) =>
+      answer === value || answer.startsWith(value + "\n"),
+    );
+    if (guidance) answer = answer.slice(guidance.length).trim();
     else if (answer.startsWith("> Required for submission.") || answer.startsWith("> Optional."))
       throw Error("Template guidance changed for: " + h);
     answer = withoutPlaceholders(answer, q);
@@ -259,8 +283,14 @@ function draftDocument(r: Review, url: URL, markdown?: string) {
         labels.length === 2 &&
         (["yes", "no"].every((x) => normalized.includes(x)) ||
           ["true", "false"].every((x) => normalized.includes(x)));
-      const indexOf = (v: string) => {
+      const indexOf = (v: string, explicit: boolean) => {
         let key = canon(v);
+        if (/^[0-9]+$/.test(key) && !(explicit && normalized.includes(key))) {
+          const position = Number(key);
+          if (String(position) !== key || position < 1 || position > labels.length)
+            throw Error("Invalid choice for " + h + ". Options: " + numbered(labels));
+          return position - 1;
+        }
         if (binary && ["yes", "true", "no", "false"].includes(key))
           key =
             key === "yes" || key === "true"
@@ -284,7 +314,7 @@ function draftDocument(r: Review, url: URL, markdown?: string) {
         if (explicit && explicit[1]!.toLowerCase() + ": " !== prefix.toLowerCase())
           throw Error("Invalid choice field for: " + h);
         const label = explicit?.[2] ?? check?.[2] ?? (bullet ? bullet[1]! : line);
-        const n = indexOf(label);
+        const n = indexOf(label, !!explicit);
         if (n < 0 && !explicit && !check && !bullet) break;
         if (n < 0) throw Error("Invalid choice for " + h + ": " + label + ". Options: " + labels.join(" · "));
         if (seen.has(n)) throw Error("Repeated choice for: " + h);
@@ -492,10 +522,15 @@ export async function syncLatticeDrafts(
   runtime: RuntimeCapabilities,
   input: string | undefined,
   directory: string,
+  file?: string,
 ) {
+  const selected = file === undefined ? undefined : resolve(directory, file);
+  if (selected) directory = dirname(selected);
   const stateName = ".wire-lattice-drafts.json",
     folderPattern = /^lattice-drafts(?:-\d{4}(?:-.+)?)?$/;
   const cwdEntries = await readdir(directory, { withFileTypes: true });
+  if (selected && !cwdEntries.some((e) => e.name === stateName && e.isFile()))
+    throw Error("Choose a Markdown file from a saved drafts folder.");
   if (!folderPattern.test(basename(directory)) && !cwdEntries.some((e) => e.name === stateName)) {
     if (input) {
       const { url, cycle } = target(input, false);
@@ -547,19 +582,25 @@ export async function syncLatticeDrafts(
     const docs = new Map<string, { name: string; md: string }>();
     const names = new Set(entries.map((e) => e.name.toLowerCase()));
     for (const e of entries) {
-      if (!e.isFile() || !e.name.endsWith(".md")) continue;
+      if ((selected && e.name !== basename(selected)) || !e.isFile() || !e.name.endsWith(".md")) continue;
       const md = await readFile(join(directory, e.name), "utf8");
       const source = /^\[Open in Lattice\]\((https:\/\/[^)]+)\)$/m.exec(md)?.[1];
       if (!source) continue;
       if (docs.has(source)) throw Error("Multiple draft files for " + source);
       docs.set(source, { name: e.name, md });
     }
+    const address = [...docs.keys()][0];
+    if (selected && (!address || state[address]?.file !== basename(selected)))
+      throw Error("The selected file does not match a tracked Lattice draft.");
+    const single = selected ? target(address!, true) : undefined;
+    if (single && (single.url.origin !== url.origin || single.cycle !== cycle))
+      throw Error("The selected file belongs to another Lattice cycle.");
     return await browser(runtime, url, async (query, args) => {
       const jobs = [];
       let refreshed = 0,
         created = 0,
         answers = 0;
-      for (const row of await openRequests(query, cycle)) {
+      for (const row of single ? [{ entityId: single.request }] : await openRequests(query, cycle)) {
         const address = new URL("response/" + row.entityId, url);
         const key = address.href,
           prev = state[key],
