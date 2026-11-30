@@ -151,14 +151,14 @@ async function closeChrome(chrome: ReturnType<typeof spawn>, connection: ChromeC
   await closed;
 }
 
-async function pageDevtoolsUrl(browserUrl: string, domains: readonly string[]): Promise<string> {
+async function pageDevtoolsUrl(browserUrl: string, domains: readonly string[]): Promise<string | undefined> {
   const endpoint = new URL(browserUrl);
   endpoint.protocol = "http:";
   endpoint.pathname = "/json/list";
   endpoint.search = "";
   endpoint.hash = "";
   const targets = await (await fetch(endpoint)).json() as readonly { readonly type: string; readonly url: string; readonly webSocketDebuggerUrl: string }[];
-  return targets.find((target) => target.type === "page" && domains.some((domain) => new URL(target.url).hostname === domain || new URL(target.url).hostname.endsWith(`.${domain}`)))!.webSocketDebuggerUrl;
+  return targets.find((target) => target.type === "page" && URL.canParse(target.url) && domains.some((domain) => new URL(target.url).hostname === domain || new URL(target.url).hostname.endsWith(`.${domain}`)))?.webSocketDebuggerUrl;
 }
 
 function chromeCookies(values: readonly ChromeCookie[], domains: readonly string[]): readonly Cookie[] {
@@ -283,13 +283,21 @@ export async function extractChromeCookies(environment: NodeEnvironment, extract
   const browserUrl = await devtoolsUrl(chrome.stderr!);
   const connection = new ChromeConnection(browserUrl);
   await connection.opened();
-  const pageConnection = extraction.metadataExpression === undefined ? undefined : new ChromeConnection(await pageDevtoolsUrl(browserUrl, extraction.domains));
-  if (pageConnection !== undefined) await pageConnection.opened();
-  if (pageConnection !== undefined) await Promise.race([sleep(2000), interruptPromise]);
+  let pageConnection: ChromeConnection | undefined;
+  let pageUrl: string | undefined;
   const currentResult = async (): Promise<ChromeCookieResult> => {
     const result = await connection.request("Storage.getCookies") as { cookies: readonly ChromeCookie[] };
     const cookies = chromeCookies(result.cookies, extraction.domains);
     let metadata: Readonly<Record<string, string>> = Object.freeze({});
+    if (extraction.metadataExpression !== undefined) {
+      const currentPageUrl = await pageDevtoolsUrl(browserUrl, extraction.domains);
+      if (currentPageUrl !== pageUrl || pageConnection?.closed) {
+        pageConnection?.close();
+        pageUrl = currentPageUrl;
+        pageConnection = pageUrl === undefined ? undefined : new ChromeConnection(pageUrl);
+        if (pageConnection !== undefined) await pageConnection.opened();
+      }
+    }
     if (extraction.metadataExpression !== undefined && pageConnection !== undefined) {
       const evaluation = await pageConnection.request("Runtime.evaluate", { expression: extraction.metadataExpression, returnByValue: true }) as { result: { value?: Record<string, string> } };
       if (evaluation.result.value !== undefined) metadata = Object.freeze(evaluation.result.value);

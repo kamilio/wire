@@ -160,7 +160,7 @@ export function serializeNetscapeCookies(cookies, metadata) {
 }
 export function createCookiesCapability(filesystem, home, repositoryRoot, overrideFile) {
     const paths = (service) => {
-        if (service === "ashby" || service === "codesignal")
+        if (service === "ashby" || service === "codesignal" || service === "claude")
             return [cookiesFile(home(), service)];
         const overridePath = overrideFile?.(service);
         const repositoryRootPath = repositoryRoot?.();

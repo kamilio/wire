@@ -125,7 +125,7 @@ Attached Markdown embeds original image pixels at the size used in Google Docs. 
 
 ### Archive Claude.ai conversations
 
-Run `wire claude scrape` from the parent of your archive. Wire uses `hey-browser` and `playwright-cli` with signed-in Chrome to save active and archived chats from each chat workspace under `./claude/`. Each dated Markdown transcript links to the original conversation and its full local JSON. Run the same command to refresh; existing local edits and conversations removed from Claude are kept. Uploaded file binaries are not downloaded.
+Run `wire claude login` once and sign in through Wire’s separate Chrome window. When Claude reaches `/new`, Wire verifies and saves the session, then closes the window automatically. `wire claude status` checks the saved login and `wire claude logout` removes it. Run `wire claude scrape` from the parent of your archive. Wire uses `playwright-cli` with the saved session to save active and archived chats from each chat workspace under `./claude/`. Each dated Markdown transcript links to the original conversation and its full local JSON. Run the same command to refresh; existing local edits and conversations removed from Claude are kept. Uploaded file binaries are not downloaded.
 
 ### Scrape a Google Drive folder
 

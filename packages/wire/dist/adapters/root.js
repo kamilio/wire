@@ -2,7 +2,7 @@ import { UserError, defineCommand, defineGroup, S } from "toolcraft";
 import { defaultWireBackend, registryPathForBackend } from "wire-core";
 import { formatAgenda } from "./calendar.js";
 import { formatDocComments } from "./doc-comments.js";
-const authServices = ["ashby", "asana", "chatgpt", "codesignal", "gmail", "google-docs", "notion", "slack", "zoom"];
+const authServices = ["ashby", "asana", "chatgpt", "claude", "codesignal", "gmail", "google-docs", "notion", "slack", "zoom"];
 const removedCliCommandNames = Object.freeze({
     create: "Use `wire attach <url>` or `wire <url>`.",
     fetch: "Use `wire download <url>`.",
@@ -327,6 +327,7 @@ function serviceTitle(service) {
         ashby: "Ashby",
         asana: "Asana",
         chatgpt: "ChatGPT",
+        claude: "Claude",
         codesignal: "CodeSignal",
         gmail: "Gmail",
         "google-docs": "Google Docs/Sheets/Slides",
@@ -398,7 +399,7 @@ function authGroup(service, description, loginDescription, auth, readInput, opti
     const login = async (paste) => {
         if (paste === true && !options.allowPaste)
             throw new UserError("Cookie paste is CLI-only.");
-        return paste === true ? auth.pasteCookies(service, await readInput()) : service === "ashby" ? auth.extractAshby() : service === "asana" ? auth.extractAsana() : service === "chatgpt" ? auth.extractChatgpt() : service === "codesignal" ? auth.extractCodeSignal() : service === "gmail" ? auth.extractGmail() : service === "google-docs" ? auth.extractGoogleDocs() : service === "notion" ? auth.extractNotion() : service === "slack" ? auth.extractSlack() : auth.extractZoom();
+        return paste === true ? auth.pasteCookies(service, await readInput()) : service === "ashby" ? auth.extractAshby() : service === "asana" ? auth.extractAsana() : service === "chatgpt" ? auth.extractChatgpt() : service === "claude" ? auth.extractClaude() : service === "codesignal" ? auth.extractCodeSignal() : service === "gmail" ? auth.extractGmail() : service === "google-docs" ? auth.extractGoogleDocs() : service === "notion" ? auth.extractNotion() : service === "slack" ? auth.extractSlack() : auth.extractZoom();
     };
     const title = serviceTitle(service);
     return defineGroup({ name: service, description, children: [
@@ -477,6 +478,12 @@ export function createRoot(wire, currentDirectory, auth, readInput, options = { 
     const authCommand = (service) => {
         const title = serviceTitle(service);
         const group = authGroup(service, `Manage ${title} login.`, "Capture cookies once; normal commands reuse saved cookies.", auth, readInput, options);
+        if (service === "claude" && options.scrapeClaude)
+            return defineGroup({ ...group, description: "Archive Claude.ai conversations and manage a separate login.", children: [...group.children,
+                    defineCommand({ name: "scrape", description: "Save active and archived conversations from all your Claude chat workspaces into ./claude using your saved Wire login.", scope: ["cli"], params: S.Object({}),
+                        handler: () => userFacing(options.scrapeClaude), render: render(v => v),
+                    }),
+                ] });
         if (service === "codesignal" && options.codeSignalEdit && options.codeSignalRun)
             return defineGroup({ ...group,
                 description: "Read, edit, and run live interview code, and manage login.", children: [...group.children,
@@ -690,11 +697,6 @@ export function createRoot(wire, currentDirectory, auth, readInput, options = { 
         scope: ["cli", "mcp", "sdk"],
         children: [
             defaultAttach,
-            ...(options.scrapeClaude ? [defineGroup({ name: "claude", description: "Archive Claude.ai conversations.", scope: ["cli"], children: [
-                        defineCommand({ name: "scrape", description: "Save active and archived conversations from all your Claude chat workspaces into ./claude using signed-in Chrome.", scope: ["cli"], params: S.Object({}),
-                            handler: () => userFacing(options.scrapeClaude), render: render(v => v),
-                        }),
-                    ] })] : []),
             ...(options.scrapeDrive ? [defineGroup({ name: "gdrive", description: "Download Google Drive folders and spreadsheets.", scope: ["cli"], children: [
                         ...(options.previewDrive ? [defineCommand({ name: "preview", description: "List a Drive folder or read a file without saving it.", scope: ["cli"], positional: ["url"],
                                 params: S.Object({ url: S.String({ description: "Google Drive folder or file URL." }) }),

@@ -32,6 +32,7 @@ const auth = Object.freeze({
   pasteCookies: async (service, contents) => ({ service, identity: { contents } }),
   logout: async (service) => ({ service, deleted: true }),
   extractAsana: async () => ({ service: "asana", identity: { gid: "1" } }),
+  extractClaude: async () => ({ service: "claude", identity: { workspaces: [{ id: "personal", name: "Personal" }] } }),
   extractChatgpt: async () => ({ service: "chatgpt", identity: { account_id: "A1" } }),
   extractGmail: async () => ({ service: "gmail", identity: { email: "person@example.com" } }),
   extractGoogleDocs: async () => ({ service: "google-docs", identity: { email: "person@example.com" } }),
@@ -1455,14 +1456,14 @@ test("CLI auth login Markdown output is compact", async () => {
 });
 
 test("CLI auth manual capture Markdown output is compact for every service", async () => {
-  for (const [service, title] of [["asana", "Asana"], ["chatgpt", "ChatGPT"], ["gmail", "Gmail"], ["google-docs", "Google Docs/Sheets/Slides"], ["notion", "Notion"], ["slack", "Slack"], ["zoom", "Zoom"]]) {
+  for (const [service, title] of [["asana", "Asana"], ["chatgpt", "ChatGPT"], ["claude", "Claude"], ["gmail", "Gmail"], ["google-docs", "Google Docs/Sheets/Slides"], ["notion", "Notion"], ["slack", "Slack"], ["zoom", "Zoom"]]) {
     const execution = await execFileAsync(process.execPath, [fixture, service, "login", "--markdown"], { env: { ...process.env, NO_COLOR: "1", WIRE_FAKE_AUTH_MANUAL_SAVE: service } });
     assert.equal(execution.stdout, `${title} login saved\n`);
   }
 });
 
 test("CLI auth login cancellation is user-facing for every service", async () => {
-  for (const service of ["asana", "chatgpt", "gmail", "google-docs", "notion", "slack", "zoom"]) await assert.rejects(
+  for (const service of ["asana", "chatgpt", "claude", "gmail", "google-docs", "notion", "slack", "zoom"]) await assert.rejects(
     () => execFileAsync(process.execPath, [fixture, service, "login"], { env: { ...process.env, NO_COLOR: "1", WIRE_FAKE_AUTH_CANCEL_LOGIN: service } }),
     (error) => {
       assert.match(error.stdout, /Login not saved/);
@@ -1862,7 +1863,7 @@ test("executable discovers repository cookies from op_secrets without an environ
 });
 
 test("every Wire and auth command invokes its structured operation", async () => {
-  for (const service of ["asana", "chatgpt", "gmail", "google-docs", "notion", "slack", "zoom"]) assert.deepEqual(await serviceCommand(service, "status").handler(context({})), { service, identity: { service } });
+  for (const service of ["asana", "chatgpt", "claude", "gmail", "google-docs", "notion", "slack", "zoom"]) assert.deepEqual(await serviceCommand(service, "status").handler(context({})), { service, identity: { service } });
   const pasteRoot = createRoot(createFakeWire(), "/workspace", auth, async () => "Cookie: a=b");
   const mcpRoot = createRoot(createFakeWire(), "/workspace", auth, async () => "Cookie: a=b", { allowPaste: false });
   const pasteCommands = new Map(pasteRoot.children.map((command) => [command.name, command]));
@@ -1922,7 +1923,7 @@ test("MCP exposes only Wire tools", async () => {
   const listed = await server.handleMessage("tools/list");
   assert.deepEqual(listed.result.tools.map((tool) => tool.name), [
     "attach", "init", "preview", "sync", "download", "detach", "open", "sync_all",
-    "ashby__status", "ashby__login", "ashby__logout", "asana__status", "asana__login", "asana__logout", "chatgpt__status", "chatgpt__login", "chatgpt__logout", "codesignal__status", "codesignal__login", "codesignal__logout", "gmail__status", "gmail__login", "gmail__logout", "google_docs__status", "google_docs__login", "google_docs__logout", "notion__status", "notion__login", "notion__logout", "slack__preview", "slack__attach", "slack__sync", "slack__status", "slack__login", "slack__logout", "zoom__status", "zoom__login", "zoom__logout",
+    "ashby__status", "ashby__login", "ashby__logout", "asana__status", "asana__login", "asana__logout", "chatgpt__status", "chatgpt__login", "chatgpt__logout", "claude__status", "claude__login", "claude__logout", "codesignal__status", "codesignal__login", "codesignal__logout", "gmail__status", "gmail__login", "gmail__logout", "google_docs__status", "google_docs__login", "google_docs__logout", "notion__status", "notion__login", "notion__logout", "slack__preview", "slack__attach", "slack__sync", "slack__status", "slack__login", "slack__logout", "zoom__status", "zoom__login", "zoom__logout",
   ]);
   const called = await server.handleMessage("tools/call", { name: "notion__status", arguments: {} });
   assert.deepEqual(JSON.parse(called.result.content[0].text), { service: "notion", identity: { service: "notion" } });
@@ -2036,4 +2037,9 @@ test("Notion search exposes author and native filters through CLI and MCP", asyn
   assert.match(execution.stdout, /--created-by/);
   assert.match(execution.stdout, /--edited-by/);
   assert.match(execution.stdout, /--title-only/);
+});
+
+test("CLI Claude login uses the separate saved-session extractor", async () => {
+  const execution = await execFileAsync(process.execPath, [fixture, "claude", "login", "--output", "json"], { env: { ...process.env, NO_COLOR: "1" } });
+  assert.deepEqual(JSON.parse(execution.stdout), { service: "claude", identity: { workspaces: [{id: "personal", name: "Personal"}] } });
 });

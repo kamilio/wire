@@ -9,7 +9,7 @@ import { composeAuth, composeWire, configuredWireRoot, createCookiesCapability, 
 import { serviceCatalog } from "./service-catalog.js";
 
 const execFileAsync = promisify(execFile);
-const authServices = ["ashby", "asana", "chatgpt", "codesignal", "gmail", "google-docs", "notion", "slack", "zoom"] as const;
+const authServices = ["ashby", "asana", "chatgpt", "claude", "codesignal", "gmail", "google-docs", "notion", "slack", "zoom"] as const;
 let wireStatus: vscode.StatusBarItem;
 
 function operationPath(value: string, path: string): string {
@@ -318,6 +318,7 @@ async function authLogin(): Promise<void> {
     ashby: authClient.extractAshby,
     asana: authClient.extractAsana,
     chatgpt: authClient.extractChatgpt,
+    claude: authClient.extractClaude,
     codesignal: authClient.extractCodeSignal,
     gmail: authClient.extractGmail,
     "google-docs": authClient.extractGoogleDocs,

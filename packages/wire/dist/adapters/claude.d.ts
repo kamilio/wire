@@ -1,4 +1,4 @@
-import type { ProcessCapability } from "wire-core";
+import type { Cookie, ProcessCapability, RuntimeCapabilities } from "wire-core";
 type Summary = {
     uuid: string;
     name: string;
@@ -23,6 +23,7 @@ type Chat = Summary & {
     chat_messages: Message[];
 };
 export declare function claudeMarkdown(chat: Chat): string;
-export declare function scrapeClaude(process: ProcessCapability, directory: string): Promise<string>;
+export declare function claudeSession<T>(process: ProcessCapability, cookies: readonly Cookie[], directory: string, action: (get: <R>(paths: string[]) => Promise<R[]>) => Promise<T>): Promise<T>;
+export declare function scrapeClaude(runtime: RuntimeCapabilities, directory: string): Promise<string>;
 export {};
 //# sourceMappingURL=claude.d.ts.map
