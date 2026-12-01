@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
-import { access, mkdir, readFile, rename, rm, stat, symlink, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, rm, stat, symlink, unlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
@@ -12,6 +12,7 @@ import {
   defineService,
   defineServiceCatalog,
   initializeWire,
+  googleDocsService,
   loadWireConfig,
   openWireRegistry,
   switchWireBackend,
@@ -22,7 +23,8 @@ const testRoot = join(realpathSync(tmpdir()), "wire-ts-operations");
 
 before(async () => {
   await rm(testRoot, { recursive: true, force: true });
-  await mkdir(testRoot, { recursive: true });
+  // Stop workspace discovery before it reaches a real registry above the fixture.
+  await mkdir(join(testRoot, ".wire"), { recursive: true, mode: 0o700 });
 });
 
 after(async () => {
@@ -279,6 +281,29 @@ test("sync uploads existing unregistered markdown after automatically initializi
   assert.deepEqual(result.summary, { action: "uploaded", added: 0, modified: 0, removed: 0, remote: "https://notion.test/uploaded", local: markdownPath });
 });
 
+test("sync shares only a successfully uploaded or synced Notion page", async () => {
+  const home = join(testRoot, "share-org");
+  await mkdir(home);
+  const file = join(home, "note.md");
+  const markdown = "# Note\n";
+  await writeFile(file, markdown);
+  const page = { title: "Note", markdown, data: { markdown } };
+  let fetched = 0;
+  const wire = createWire(home, async () => { fetched++; return page; }, [], async () => ({ ...page, url: "https://notion.test/new" }));
+  const shared = [];
+  const share = async id => { shared.push(id); return id; };
+  await wire.sync(file, home, share);
+  await wire.sync(file, home);
+  await wire.sync(file, home, share);
+  assert.deepEqual(shared, ["new", "new"]);
+  const slack = await wire.attach("https://slack.test/thread", home);
+  const before = fetched;
+  await assert.rejects(wire.sync(slack.path, home, share), /only supported for Notion/);
+  assert.equal(fetched, before);
+  await assert.rejects(wire.sync("missing.md", home, share));
+  assert.deepEqual(shared, ["new", "new"]);
+});
+
 test("create extracts supported relationships and returns JSON-shaped data", async () => {
   const project = join(testRoot, "relationships");
   await mkdir(project);
@@ -416,6 +441,22 @@ test("sync passes stored snapshot and edited Markdown into service synchronizati
   assert.equal(await readFile(created.path, "utf8"), "# Merged\n");
   assert.deepEqual(synced.resource.data.find((item) => item.namespace === "sync" && item.key === "snapshot").value, { revision: 2, markdown: "# Merged\n" });
   assert.deepEqual(synced.summary, { action: "uploaded", added: 0, modified: 1, removed: 0, remote: "https://sync.test/project", local: created.path });
+});
+
+test("sync reports an already-applied draft without counting it as an upload", async () => {
+  for (const hasWebEdit of [false, true]) {
+    const project = join(testRoot, "synced-existing-" + hasWebEdit);
+    await mkdir(project);
+    await initializeWire(project, "sqlite", "registry.sqlite3");
+    const local = "Saved draft\n", remote = hasWebEdit ? local + "Later web edit\n" : local;
+    const wire = createSynchronizingWire(project, async () => ({ title: "Project", markdown: remote, data: { revision: 2 }, wroteRemote: false }));
+    const original = await wire.attach("https://sync.test/project", project);
+    await writeFile(original.path, local);
+    const result = await wire.sync(original.path, project);
+    assert.deepEqual(result.summary, { action: hasWebEdit ? "downloaded" : "synced", added: hasWebEdit ? 1 : 0, modified: 0, removed: 0, remote: "https://sync.test/project", local: original.path });
+    assert.equal(await readFile(original.path, "utf8"), remote);
+    assert.deepEqual(result.resource.data.find(item => item.key === "snapshot").value, { revision: 2, markdown: remote });
+  }
 });
 
 test("sync rejects local edits for download-only providers", async () => {
@@ -661,6 +702,139 @@ test("sync conflict leaves edited Markdown and stored snapshot unchanged", async
   assert.deepEqual(stored.data.find((item) => item.namespace === "sync" && item.key === "snapshot").value, { revision: 1, markdown: "# Remote\n" });
 });
 
+test("a sync with unchanged Markdown leaves its modification time alone", async () => {
+  const project = join(testRoot, "unchanged-mtime");
+  await mkdir(project);
+  await initializeWire(project, "sqlite", "registry.sqlite3");
+  const wire = createSynchronizingWire(project, async (_url, _source, _base, markdown) => ({ title: "Project", markdown, data: { revision: 2 } }));
+  const created = await wire.attach("https://sync.test/project", project);
+  await utimes(created.path, 1, 1);
+  await wire.sync(created.path, project);
+  assert.equal((await stat(created.path)).mtimeMs, 1000);
+});
+
+test("an edit during upload survives and the retry uses the committed Markdown as base", async () => {
+  const project = join(testRoot, "edit-during-sync");
+  await mkdir(project);
+  await initializeWire(project, "sqlite", "registry.sqlite3");
+  let remote = "# Remote\n", requests = 0;
+  const wire = createSynchronizingWire(project, async (_url, _source, base, markdown, path) => {
+    assert.equal(base.markdown, remote);
+    remote = markdown;
+    if (++requests === 1) await writeFile(path, "# More typing\n");
+    return { title: "Project", markdown: remote, data: { revision: requests + 1 } };
+  });
+  const created = await wire.attach("https://sync.test/project", project);
+  await writeFile(created.path, "# First edit\n");
+  await assert.rejects(() => wire.sync(created.path, project), /changed during sync/i);
+  assert.equal(await readFile(created.path, "utf8"), "# More typing\n");
+  assert.equal(remote, "# First edit\n");
+  await wire.sync(created.path, project);
+  assert.equal(remote, "# More typing\n");
+});
+
+test("an edit during the initial upload keeps the local Markdown and registers the created URL", async () => {
+  const project = join(testRoot, "new-file-upload-race");
+  await mkdir(project);
+  await initializeWire(project, "files", "records");
+  const path = join(project, "draft.md");
+  await writeFile(path, "# Draft\n");
+  const wire = createWire(project, async () => { throw new Error("Unexpected fetch"); }, [], async (markdown) => {
+    await writeFile(path, "# Still writing\n");
+    return { title: "Draft", markdown, url: "https://notion.test/new", data: { revision: 1 } };
+  });
+  await assert.rejects(() => wire.sync(path, project), /changed during sync/i);
+  assert.equal((await wire.showResource(path, project)).urls[0], "https://notion.test/new");
+  assert.equal(await readFile(path, "utf8"), "# Still writing\n");
+});
+
+test("an unseen remote change is not recorded as the local base when an editor saves or deletes during sync", async () => {
+  for (const deletion of [false, true]) {
+    const project = join(testRoot, `change-during-pull-${deletion}`);
+    await mkdir(project);
+    await initializeWire(project, "sqlite", "registry.sqlite3");
+    const wire = createSynchronizingWire(project, async (_url, _source, _base, _markdown, path) => {
+      if (deletion) await unlink(path);
+      else await writeFile(path, "# Local draft\n");
+      return { title: "Project", markdown: "# Remote changed too\n", data: { revision: 2 } };
+    });
+    const created = await wire.attach("https://sync.test/project", project);
+    await assert.rejects(() => wire.sync(created.path, project), /changed during sync/i);
+    if (deletion) await assert.rejects(() => readFile(created.path), { code: "ENOENT" });
+    else assert.equal(await readFile(created.path, "utf8"), "# Local draft\n");
+    const stored = await wire.showResource(created.path, project);
+    assert.equal(stored.data.find((item) => item.key === "snapshot").value.markdown, "# Remote\n");
+  }
+});
+
+for (const backend of ["sqlite", "files"]) {
+  test(`${backend} migrates an explicit first-tab registration in place, preserves pending edits, and refuses scope collisions`, async () => {
+    const project = join(testRoot, `legacy-doc-tab-${backend}`);
+    await mkdir(project);
+    await initializeWire(project, backend, backend === "files" ? "records" : "registry.sqlite3");
+    const registry = await openWireRegistry(project, project);
+    const url = "https://docs.google.com/document/d/migration/edit?tab=t.0";
+    const source = googleDocsService.parse(new URL(url));
+    const id = "google-docs:migration", scoped = id + "#tab=t.0";
+    const combined = "# One\n\n# Two\n", firstTab = "# One\n";
+    const file = join(project, "Original.md");
+    const legacy = await registry.put({
+      id, type: "document", identifiers: [{ service: "google-docs", identifier: "migration" }], urls: [url],
+      filesystem_links: [{ role: "primary", path: "Original.md", data: { kept: true } }],
+      data: [{ namespace: "google-docs", key: "snapshot", value: { document_id: "migration", markdown: combined } },
+        { namespace: "private", key: "kept", value: true }], relationships: [],
+    });
+    let calls = 0;
+    const wire = composeWire({
+      home: project, filesystem: filesystem(), workspace, fetchInput: {},
+      catalog: defineServiceCatalog([{ ...googleDocsService, fetch: async () => { throw new Error("Unexpected download"); },
+        synchronize: async (_input, _url, selected, base, markdown) => {
+          calls++;
+          if (calls === 1) throw new Error("Could not read the tab");
+          assert.equal(selected.identifier, source.identifier);
+          assert.equal(base.markdown, markdown);
+          return { title: "Changed title", markdown: firstTab, data: { document_id: "migration", document_tab: "t.0" } };
+        } }]),
+      initialization: { backend, registryPath: backend === "files" ? "records" : "registry.sqlite3" },
+      now: () => new Date("2026-06-10T12:00:00Z"), open: async () => {},
+    });
+
+    await writeFile(file, combined + "Unsaved edit\n");
+    for (const target of [url, file]) await assert.rejects(() => wire.sync(target, project), /Copy the local file somewhere safe/);
+    await assert.rejects(() => wire.sync(url.split("?")[0], project), /registered to the explicit default tab/);
+    assert.deepEqual(await registry.listResources(), [legacy]);
+    assert.equal(await readFile(file, "utf8"), combined + "Unsaved edit\n");
+    // A genuinely separate registration may have a different URL for the same tab.
+    const newer = { ...legacy, id: scoped, identifiers: [{ service: "google-docs", identifier: source.identifier }], urls: [url + "&usp=sharing"],
+      filesystem_links: [{ role: "primary", path: "Separate.md", data: {} }] };
+    await registry.put(newer);
+    await writeFile(join(project, "Separate.md"), "Separate edit\n");
+    await writeFile(file, combined);
+    for (const target of [file, url, join(project, "Separate.md")]) await assert.rejects(() => wire.sync(target, project), /Two Wire records.*Original.md.*Separate.md/);
+    assert.equal(await readFile(file, "utf8"), combined);
+    assert.equal(await readFile(join(project, "Separate.md"), "utf8"), "Separate edit\n");
+    assert.equal(calls, 0);
+    await registry.delete(scoped);
+
+    if (backend === "files") {
+      // Crash after publishing the replacement, before unlinking the old record.
+      await writeFile(join(project, ".wire", "records", scoped + ".json"), JSON.stringify({ ...legacy, id: scoped, identifiers: newer.identifiers }));
+    }
+    await assert.rejects(() => wire.sync(backend === "files" ? file : url, project), /Could not read the tab/);
+    assert.deepEqual((await registry.get(scoped)).data, legacy.data);
+    assert.equal(await readFile(file, "utf8"), combined);
+    const migrated = await wire.sync(backend === "files" ? file : url, project);
+    assert.equal(migrated.path, file);
+    assert.equal(migrated.resource.id, scoped);
+    assert.deepEqual(migrated.resource.filesystem_links, legacy.filesystem_links);
+    assert.equal(migrated.resource.data.find((entry) => entry.key === "kept").value, true);
+    assert.deepEqual((await registry.listResources()).map((item) => item.id), [scoped]);
+    assert.equal(await readFile(file, "utf8"), firstTab);
+    assert.equal((await wire.sync(backend === "files" ? url : file, project)).path, file);
+    assert.equal(calls, 3);
+  });
+}
+
 test("sync-all invokes service synchronization for every registered resource", async () => {
   const project = join(testRoot, "service-sync-all");
   await mkdir(project);
@@ -764,6 +938,63 @@ test("watch two-way syncs debounced file changes and polls", async () => {
   await session.closed;
   assert.deepEqual(harness.fileWatchers.map((watcher) => watcher.closed), [true]);
   assert.deepEqual(harness.intervals.map((interval) => interval.closed), [true]);
+});
+
+test("watch serializes overlapping poll and edit events and recovers after an interrupted sync", async () => {
+  const project = join(testRoot, "watch-overlap");
+  await mkdir(project);
+  await initializeWire(project, "sqlite", "registry.sqlite3");
+  await writeFile(join(project, ".wire", "config.json"), JSON.stringify({ backend: "sqlite", path: "registry.sqlite3", watch: { debounceMs: 1 } }));
+  const harness = watchHarness();
+  const edits = [];
+  let releaseFirst;
+  const firstRequest = new Promise((resolve) => { releaseFirst = resolve; });
+  const wire = createSynchronizingWire(project, async (_url, _source, base, markdown) => {
+    edits.push(markdown);
+    if (edits.length === 1) await firstRequest;
+    return { title: "Project", markdown, data: { revision: base.revision + 1 } };
+  }, harness.capability);
+  const created = await wire.attach("https://sync.test/project", project);
+  const session = await wire.watch(created.path, project);
+  try {
+    const tick = harness.tick();
+    await waitUntil(() => edits.length === 1);
+    await writeFile(created.path, "# Next edit\n");
+    await harness.triggerFile(created.path);
+    const overlapping = [harness.tick(), harness.tick()];
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.deepEqual(edits, ["# Remote\n"]);
+    releaseFirst();
+    await Promise.all([tick, ...overlapping]);
+    assert.deepEqual(edits, ["# Remote\n", "# Next edit\n"]);
+    assert.equal(await readFile(created.path, "utf8"), "# Next edit\n");
+  } finally {
+    releaseFirst();
+    session.close();
+    await session.closed;
+  }
+});
+
+test("watch reports a Google Docs conflict location without exposing either version", async (t) => {
+  const project = join(testRoot, "watch-doc-conflict");
+  await mkdir(project);
+  await initializeWire(project, "sqlite", "registry.sqlite3");
+  const harness = watchHarness(), url = "https://docs.google.com/document/d/doc/edit";
+  const warnings = t.mock.method(console, "warn", () => {});
+  const rt = {configuration:{}, cookies:{loadSaved:async () => []}, http:{request:async () => new Response("Private web version\n", {headers:{"content-disposition": 'attachment; filename="doc.md"'}})}};
+  const wire = createSynchronizingWire(project, async (_url, _source, base, markdown) =>
+    googleDocsService.synchronize(rt, url, googleDocsService.parse(new URL(url)), base, markdown), harness.capability);
+  const attached = await wire.attach("https://sync.test/project", project);
+  const session = await wire.watch(attached.path, project);
+  try {
+    await writeFile(attached.path, "Private local version\n");
+    await harness.tick();
+    assert.equal(warnings.mock.callCount(), 1);
+    const message = warnings.mock.calls[0].arguments[0];
+    assert.match(message, /Wire watch: Google Docs changed remotely and locally\. Local Markdown line 1\./);
+    assert.doesNotMatch(message, /private/i);
+    assert.equal(await readFile(attached.path, "utf8"), "Private local version\n");
+  } finally { session.close(); await session.closed; }
 });
 
 test("watch recreates deleted registered Markdown before watching", async () => {

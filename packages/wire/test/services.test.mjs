@@ -1,5 +1,7 @@
+import { zip } from "./support/zip.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { WireMergeConflict } from "wire-core";
 import { createCookiesCapability, fetchSource, listAsanaProjects, listAsanaTasks, lookupAsanaUsers, markdownFilename, parseSourceUrl, synchronizeSource } from "../dist/index.js";
 import { serviceCatalog, zoomProvider } from "../dist/index.js";
 
@@ -13,43 +15,6 @@ function exportResponse(title, extension, text) {
 
 function exportResponseWithDisposition(disposition, text) {
   return new Response(text, { headers: { "content-disposition": disposition } });
-}
-
-function zip(entries) {
-  const files = [];
-  const central = [];
-  let offset = 0;
-  for (const [name, text] of Object.entries(entries)) {
-    const nameBytes = Buffer.from(name);
-    const data = Buffer.from(text);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(0, 8);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(nameBytes.length, 26);
-    files.push(local, nameBytes, data);
-    const header = Buffer.alloc(46);
-    header.writeUInt32LE(0x02014b50, 0);
-    header.writeUInt16LE(20, 6);
-    header.writeUInt16LE(0, 10);
-    header.writeUInt32LE(data.length, 20);
-    header.writeUInt32LE(data.length, 24);
-    header.writeUInt16LE(nameBytes.length, 28);
-    header.writeUInt32LE(offset, 42);
-    central.push(header, nameBytes);
-    offset += local.length + nameBytes.length + data.length;
-  }
-  const centralOffset = offset;
-  const centralSize = central.reduce((sum, item) => sum + item.length, 0);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(Object.keys(entries).length, 8);
-  end.writeUInt16LE(Object.keys(entries).length, 10);
-  end.writeUInt32LE(centralSize, 12);
-  end.writeUInt32LE(centralOffset, 16);
-  return Buffer.concat([...files, ...central, end]);
 }
 
 function pptxResponse(title, entries) {
@@ -74,10 +39,6 @@ function testCookie(name, value, domain) {
 
 function sheetHtml(revision = 7, sid = "sid-1", gridId = 7) {
   return new Response(`<script>_docs_flag_initialData={"info_params":{"token":"token-1"}}</script><script>var bootstrapData = ${JSON.stringify({ gridId, changes: { revision, sid } })}; function loadWaffle() {}</script>`);
-}
-
-function docsHtml(text, revision = 7) {
-  return new Response(`<script>_docs_flag_initialData={"info_params":{"token":"token-1","ouid":"user-1","includes_info_params":true}}</script><script>DOCS_warmStartDocumentLoader.startLoad( ${revision}.0 ,'version-1', 2147483647 , 0.0 ,[2147483647,"AAE="], 1781652343780 , null ); var DOCS_modelChunkLoadStart; var DOCS_modelChunkParseStart; var DOCS_modelChunk;</script><script>DOCS_modelChunk = ${JSON.stringify({ chunk: [{ ty: "is", ibi: 1, s: text }], revision })}; DOCS_modelChunkLoadStart = new Date().getTime();</script>`);
 }
 
 function sheetBundleCells(body) {
@@ -896,6 +857,17 @@ test("google docs adapter preserves non-default document tabs in export URLs", a
   assert.deepEqual(requests, ["https://docs.google.com/document/d/doc/export?format=md&tab=t.second"]);
 });
 
+test("Google Docs distinguishes an explicit first tab from the combined document", async () => {
+  const requests = [], url = "https://docs.google.com/document/d/doc/edit?tab=t.0";
+  const rt = runtime(async input => { requests.push(String(input)); return exportResponse("Doc", "md", "First tab\n"); });
+  const scoped = await fetchSource(rt, url, serviceCatalog);
+  assert.equal(scoped.data.document_tab, "t.0");
+  const legacy = { markdown: "First tab\nSecond tab\n", document_id: "doc" };
+  await assert.rejects(synchronizeSource(rt, url, serviceCatalog, legacy, "Local edit\nSecond tab\n", "local.md"), /predates explicit tab/);
+  assert.equal((await synchronizeSource(rt, url, serviceCatalog, legacy, legacy.markdown, "local.md")).markdown, "First tab\n");
+  assert.ok(requests.every(request => request === "https://docs.google.com/document/d/doc/export?format=md&tab=t.0"));
+});
+
 test("google docs adapter preserves fragment document tabs in export URLs", async () => {
   const requests = [];
   const document = await fetchSource(runtime(async (input) => {
@@ -1095,683 +1067,18 @@ test("google docs synchronization downloads remote-only changes", async () => {
   assert.equal(document.markdown, "remote\n");
 });
 
-test("google docs synchronization uploads local-only text edits", async () => {
-  const requests = [];
-  let markdown = "Hello old world\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    requests.push({ url, init });
-    if (url.pathname.endsWith("/edit")) return docsHtml(markdown);
-    if (url.pathname.endsWith("/save")) {
-      const params = new URLSearchParams(init.body);
-      const bundles = JSON.parse(params.get("bundles"));
-      assert.equal(params.get("rev"), "7");
-      assert.equal(url.searchParams.get("token"), "token-1");
-      assert.equal(url.searchParams.get("ouid"), "user-1");
-      assert.deepEqual(bundles, [{ commands: [{ ty: "ds", si: 7, ei: 9 }, { ty: "is", ibi: 7, s: "new" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = "Hello new world\n";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello old world\n" }, "Hello new world\n", "/workspace/doc.md");
-  assert.equal(document.markdown, "Hello new world\n");
-  assert.deepEqual(requests.map((request) => request.url.pathname), ["/document/d/doc/export", "/document/d/doc/edit", "/document/d/doc/save", "/document/d/doc/export"]);
-});
-
-test("google docs synchronization uploads multiple local edit regions in one save", async () => {
-  let markdown = "Alpha old\nMiddle\nOmega old\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml(markdown);
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [
-        { ty: "ds", si: 24, ei: 26 },
-        { ty: "is", ibi: 24, s: "new" },
-        { ty: "ds", si: 7, ei: 9 },
-        { ty: "is", ibi: 7, s: "new" },
-      ], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = "Alpha new\nMiddle\nOmega new\n";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Alpha old\nMiddle\nOmega old\n" }, "Alpha new\nMiddle\nOmega new\n", "/workspace/doc.md");
-  assert.equal(document.markdown, "Alpha new\nMiddle\nOmega new\n");
-});
-
-test("google docs synchronization preserves non-default tabs while saving", async () => {
-  const requests = [];
-  let markdown = "Hello old world\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    requests.push({ url, init });
-    if (url.pathname.endsWith("/edit")) {
-      assert.equal(url.searchParams.get("tab"), "t.second");
-      return docsHtml(markdown);
-    }
-    if (url.pathname.endsWith("/save")) {
-      assert.equal(url.searchParams.get("tab"), "t.second");
-      assert.equal(init.headers.referer, "https://docs.google.com/document/d/doc/edit?tab=t.second");
-      markdown = "Hello new world\n";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit?tab=t.second", serviceCatalog, { markdown: "Hello old world\n" }, "Hello new world\n", "/workspace/doc.md");
-  assert.equal(document.markdown, "Hello new world\n");
-  assert.deepEqual(requests.map((request) => request.url.toString()), [
-    "https://docs.google.com/document/d/doc/export?format=md&tab=t.second",
-    "https://docs.google.com/document/d/doc/edit?tab=t.second",
-    "https://docs.google.com/document/d/doc/save?id=doc&sid=0000019eb1675600&vc=1&c=1&w=1&flr=0&smv=2147483647&smb=%5B2147483647%2C+AAE%3D%5D&token=token-1&ouid=user-1&includes_info_params=true&cros_files=false&nded=false&tab=t.second",
-    "https://docs.google.com/document/d/doc/export?format=md&tab=t.second",
-  ]);
-});
-
-test("google docs synchronization points expired save cookies to login", async () => {
-  const requests = [];
-  await assert.rejects(
-    () => synchronizeSource(runtime(async (input) => {
-      const url = new URL(String(input));
-      requests.push(url);
-      if (url.pathname.endsWith("/edit")) return docsHtml("Hello old world\n");
-      if (url.pathname.endsWith("/save")) return new Response("expired", { status: 403 });
-      return exportResponse("Doc Title", "md", "Hello old world\n");
-    }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello old world\n" }, "Hello new world\n", "/workspace/doc.md"),
-    /google-docs cookie authentication is missing or expired\. Run `wire google-docs login` once; other commands reuse saved cookies\./,
-  );
-  assert.deepEqual(requests.map((url) => url.pathname), ["/document/d/doc/export", "/document/d/doc/edit", "/document/d/doc/save"]);
-});
-
-test("google docs synchronization points login HTML save to login", async () => {
-  const requests = [];
-  await assert.rejects(
-    () => synchronizeSource(runtime(async (input) => {
-      const url = new URL(String(input));
-      requests.push(url);
-      if (url.pathname.endsWith("/edit")) return docsHtml("Hello old world\n");
-      if (url.pathname.endsWith("/save")) return new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } });
-      return exportResponse("Doc Title", "md", "Hello old world\n");
-    }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello old world\n" }, "Hello new world\n", "/workspace/doc.md"),
-    /google-docs cookie authentication is missing or expired\. Run `wire google-docs login` once; other commands reuse saved cookies\./,
-  );
-  assert.deepEqual(requests.map((url) => url.pathname), ["/document/d/doc/export", "/document/d/doc/edit", "/document/d/doc/save"]);
-});
-
-test("google docs synchronization reports save acknowledgements without revision ranges", async () => {
-  const requests = [];
-  await assert.rejects(
-    () => synchronizeSource(runtime(async (input) => {
-      const url = new URL(String(input));
-      requests.push(url);
-      if (url.pathname.endsWith("/edit")) return docsHtml("Hello old world\n");
-      if (url.pathname.endsWith("/save")) return response({}, ")]}'\n{}");
-      return exportResponse("Doc Title", "md", "Hello old world\n");
-    }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello old world\n" }, "Hello new world\n", "/workspace/doc.md"),
-    /Google Docs save failed: missing revision ranges/,
-  );
-  assert.deepEqual(requests.map((url) => url.pathname), ["/document/d/doc/export", "/document/d/doc/edit", "/document/d/doc/save"]);
-});
-
-test("google docs synchronization points login HTML editor to login", async () => {
-  const requests = [];
-  await assert.rejects(
-    () => synchronizeSource(runtime(async (input) => {
-      const url = new URL(String(input));
-      requests.push(url);
-      if (url.pathname.endsWith("/edit")) return new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } });
-      return exportResponse("Doc Title", "md", "Hello old world\n");
-    }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello old world\n" }, "Hello new world\n", "/workspace/doc.md"),
-    /google-docs cookie authentication is missing or expired\. Run `wire google-docs login` once; other commands reuse saved cookies\./,
-  );
-  assert.deepEqual(requests.map((url) => url.pathname), ["/document/d/doc/export", "/document/d/doc/edit"]);
-});
-
-test("google docs synchronization reports editor metadata failures", async () => {
-  const requests = [];
-  await assert.rejects(
-    () => synchronizeSource(runtime(async (input) => {
-      const url = new URL(String(input));
-      requests.push(url);
-      if (url.pathname.endsWith("/edit")) return new Response('<script>_docs_flag_initialData={"info_params":{"token":"token-1"}}</script>');
-      return exportResponse("Doc Title", "md", "Hello old world\n");
-    }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello old world\n" }, "Hello new world\n", "/workspace/doc.md"),
-    /Google Docs editor did not include save metadata/,
-  );
-  assert.deepEqual(requests.map((url) => url.pathname), ["/document/d/doc/export", "/document/d/doc/edit"]);
-});
-
-test("google docs synchronization uploads local-only insertion at document end", async () => {
-  let markdown = "Hello\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml(markdown);
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 7, s: "again" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = "Hello\nagain";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello\n" }, "Hello\nagain", "/workspace/doc.md");
-  assert.equal(document.markdown, "Hello\nagain");
-});
-
-test("google docs synchronization uploads local-only insertion after formatted heading", async () => {
-  let markdown = "# **Title**\n\nBody **bold** text\nMore words\n";
-  const local = "# **Title**\n\nWIRE_SYNC_PROBE_20260617\n\nBody **bold** text\nMore words\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Title\n\nBody bold text\nMore words\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps insertions from the preceding paragraph when the following heading text differs", async () => {
-  const before = "# **Title**\n\nBackground Kunal reference\n\nTldr; Cindy didn’t miss major cases. \n\n";
-  let markdown = `${before}# **Kunal**\n\nSummary text\n`;
-  const local = `${before}WIRE_SYNC_PROBE_20260617\n\n# **Kunal**\n\nSummary text\n`;
-  const editorText = "Title\n\nBackground Kunal reference\n\nTldr; Cindy didn’t miss major cases. \nKunalSummary text\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml(editorText);
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: editorText.indexOf("KunalSummary text") + 1, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around italic markdown anchors", async () => {
-  let markdown = "Intro\n\nFelix: *As eng DRI*\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nFelix: *As eng DRI*\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nFelix: As eng DRI\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around underscore emphasis markdown anchors", async () => {
-  let markdown = "Intro\n\nFelix: _As eng DRI_ and __bold callout__\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nFelix: _As eng DRI_ and __bold callout__\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nFelix: As eng DRI and bold callout\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around inline code markdown anchors", async () => {
-  let markdown = "Intro\n\nFelix: `inline code`\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nFelix: `inline code`\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nFelix: inline code\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around strikethrough markdown anchors", async () => {
-  let markdown = "Intro\n\nFelix: ~~old wording~~\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nFelix: ~~old wording~~\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nFelix: old wording\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around fenced code markdown anchors", async () => {
-  let markdown = "Intro\n\n```js\nconst answer = 42;\n```\n\nFelix: done\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\n```js\nconst answer = 42;\n```\n\nFelix: done\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nconst answer = 42;\n\nFelix: done\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around unordered list markdown anchors", async () => {
-  let markdown = "Intro\n\n- Alpha item\n- Beta item\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\n- Alpha item\n- Beta item\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nAlpha item\nBeta item\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around ordered list markdown anchors", async () => {
-  let markdown = "Intro\n\n1. Alpha item\n2. Beta item\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\n1. Alpha item\n2. Beta item\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nAlpha item\nBeta item\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around blockquote markdown anchors", async () => {
-  let markdown = "Intro\n\n> Escalate carefully\n> Keep context\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\n> Escalate carefully\n> Keep context\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nEscalate carefully\nKeep context\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around checklist markdown anchors", async () => {
-  let markdown = "Intro\n\n- [ ] Draft plan\n- [x] Ship fix\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\n- [ ] Draft plan\n- [x] Ship fix\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nDraft plan\nShip fix\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around nested blockquote markdown anchors", async () => {
-  let markdown = "Intro\n\n>> Escalate carefully\n>> Keep context\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\n>> Escalate carefully\n>> Keep context\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nEscalate carefully\nKeep context\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around autolink markdown anchors", async () => {
-  let markdown = "Intro\n\nReference: <https://example.com/path?q=1>\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nReference: <https://example.com/path?q=1>\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nReference: https://example.com/path?q=1\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around reference link markdown anchors", async () => {
-  let markdown = "Intro\n\n[Reference][ref]\n\n[ref]: https://example.com/path?q=1\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\n[Reference][ref]\n\n[ref]: https://example.com/path?q=1\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nReference\n\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around image markdown anchors", async () => {
-  let markdown = "Intro\n\n![Diagram](images/image1.png)\nAfter image\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\n![Diagram](images/image1.png)\nAfter image\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nAfter image\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around inline image markdown anchors", async () => {
-  let markdown = "Intro\n\nBefore ![Diagram](images/image1.png) after\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nBefore ![Diagram](images/image1.png) after\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nBefore after\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around inline reference image markdown anchors", async () => {
-  let markdown = "Intro\n\nBefore ![Diagram][image-ref] after\n\n[image-ref]: images/image1.png\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nBefore ![Diagram][image-ref] after\n\n[image-ref]: images/image1.png\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nBefore after\n\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around horizontal rule markdown anchors", async () => {
-  let markdown = "Intro\n\n---\n\nAfter rule\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\n---\n\nAfter rule\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nAfter rule\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps around table markdown anchors", async () => {
-  let markdown = "Intro\n\n| Name | Status |\n| --- | --- |\n| Alpha | Done |\n\nAfter table\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\n| Name | Status |\n| --- | --- |\n| Alpha | Done |\n\nAfter table\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nName\nStatus\nAlpha\nDone\n\nAfter table\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization uses context to update repeated text", async () => {
-  let markdown = "one target two target three\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml(markdown);
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "ds", si: 16, ei: 21 }, { ty: "is", ibi: 16, s: "value" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = "one target two value three\n";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "one target two target three\n" }, "one target two value three\n", "/workspace/doc.md");
-  assert.equal(document.markdown, "one target two value three\n");
-});
-
-test("google docs synchronization uploads multi-line local replacements", async () => {
-  let markdown = "A\nold\nC\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml(markdown);
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "ds", si: 3, ei: 5 }, { ty: "is", ibi: 3, s: "new\nline" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = "A\nnew\nline\nC\n";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "A\nold\nC\n" }, "A\nnew\nline\nC\n", "/workspace/doc.md");
-  assert.equal(document.markdown, "A\nnew\nline\nC\n");
-});
-
-test("google docs synchronization maps Google-exported hard-break spaces", async () => {
-  let markdown = "Hello\nMarker  \n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Hello\nMarker\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "ds", si: 7, ei: 13 }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = "Hello\n";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello\nMarker  \n" }, "Hello\n", "/workspace/doc.md");
-  assert.equal(document.markdown, "Hello\n");
-});
-
-test("google docs synchronization accepts Google-escaped punctuation after upload", async () => {
-  let markdown = "Hello\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml(markdown);
-    if (url.pathname.endsWith("/save")) {
-      markdown = "Hello\nWIRE\\_SYNC\\_PROBE\\_20260616  \n";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello\n" }, "Hello\nWIRE_SYNC_PROBE_20260616\n", "/workspace/doc.md");
-  assert.equal(document.markdown, "Hello\nWIRE\\_SYNC\\_PROBE\\_20260616  \n");
-});
-
-test("google docs synchronization maps Google-escaped equals and tilde anchors", async () => {
-  let markdown = "Intro\n\nDoes chat limit \\= default limit?\nScope increase by \\~0.5d\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nDoes chat limit \\= default limit?\nScope increase by \\~0.5d\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nDoes chat limit = default limit?\nScope increase by ~0.5d\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization maps Google-exported html entity anchors", async () => {
-  let markdown = "Intro\n\nA &amp; B &lt; C &gt; D &quot;quote&quot; &#39;single&#39;\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nA &amp; B &lt; C &gt; D &quot;quote&quot; &#39;single&#39;\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nA & B < C > D \"quote\" 'single'\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization accepts Google-exported html entities after upload", async () => {
-  let markdown = "Hello\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml(markdown);
-    if (url.pathname.endsWith("/save")) {
-      markdown = "Hello\nA &amp; B &lt; C  \n";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello\n" }, "Hello\nA & B < C\n", "/workspace/doc.md");
-  assert.equal(document.markdown, "Hello\nA &amp; B &lt; C  \n");
-});
-
-test("google docs synchronization maps Google-exported inline html formatting anchors", async () => {
-  let markdown = "Intro\n\nUse <u>underlined</u>, <sup>raised</sup>, and <span style=\"color:red\">colored</span> words\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nUse <u>underlined</u>, <sup>raised</sup>, and <span style=\"color:red\">colored</span> words\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nUse underlined, raised, and colored words\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization accepts Google-exported inline html formatting after upload", async () => {
-  let markdown = "Hello\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml(markdown);
-    if (url.pathname.endsWith("/save")) {
-      markdown = "Hello\nUse <u>underlined</u> text  \n";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello\n" }, "Hello\nUse underlined text\n", "/workspace/doc.md");
-  assert.equal(document.markdown, "Hello\nUse <u>underlined</u> text  \n");
-});
-
-test("google docs synchronization maps Google-exported combined emphasis anchors", async () => {
-  let markdown = "Intro\n\nUse ***bold italic***, ___strong em___, **_bold under_**, __*strong star*__, *__star strong__*, and _**under bold**_ words\n";
-  const local = "Intro\n\nWIRE_SYNC_PROBE_20260617\n\nUse ***bold italic***, ___strong em___, **_bold under_**, __*strong star*__, *__star strong__*, and _**under bold**_ words\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml("Intro\n\nUse bold italic, strong em, bold under, strong star, star strong, and under bold words\n");
-    if (url.pathname.endsWith("/save")) {
-      const bundles = JSON.parse(new URLSearchParams(init.body).get("bundles"));
-      assert.deepEqual(bundles, [{ commands: [{ ty: "is", ibi: 8, s: "WIRE_SYNC_PROBE_20260617\n\n" }], sid: "0000019eb1675600", reqId: 0 }]);
-      markdown = local;
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown }, local, "/workspace/doc.md");
-  assert.equal(document.markdown, local);
-});
-
-test("google docs synchronization accepts Google-exported combined emphasis after upload", async () => {
-  let markdown = "Hello\n";
-  const document = await synchronizeSource(runtime(async (input, init = {}) => {
-    const url = new URL(String(input));
-    if (url.pathname.endsWith("/edit")) return docsHtml(markdown);
-    if (url.pathname.endsWith("/save")) {
-      markdown = "Hello\nUse ***bold italic*** and ___strong em___ text  \n";
-      return response({ revisionRanges: [[8, 8]] }, ")]}'\n{\"revisionRanges\":[[8,8]]}");
-    }
-    return exportResponse("Doc Title", "md", markdown);
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello\n" }, "Hello\nUse bold italic and strong em text\n", "/workspace/doc.md");
-  assert.equal(document.markdown, "Hello\nUse ***bold italic*** and ___strong em___ text  \n");
-});
-
-test("google docs synchronization rejects formatting-only local Markdown edits before saving", async () => {
-  const requests = [];
-  await assert.rejects(() => synchronizeSource(runtime(async (input) => {
-    const url = new URL(String(input));
-    requests.push(url.pathname);
-    if (url.pathname.endsWith("/edit") || url.pathname.endsWith("/save")) throw new Error("unexpected write");
-    return exportResponse("Doc Title", "md", "Hello\n");
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Hello\n" }, "**Hello**\n", "/workspace/doc.md"), /Google Docs sync cannot upload formatting-only Markdown edits/);
-  assert.deepEqual(requests, ["/document/d/doc/export"]);
-});
-
-test("google docs synchronization rejects edits inside formatted markdown before saving", async () => {
-  const requests = [];
-  await assert.rejects(() => synchronizeSource(runtime(async (input) => {
-    const url = new URL(String(input));
-    requests.push(url.pathname);
-    if (url.pathname.endsWith("/edit") || url.pathname.endsWith("/save")) throw new Error("unexpected write");
-    return exportResponse("Doc Title", "md", "See [old](https://example.test)\n");
-  }), "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "See [old](https://example.test)\n" }, "See [new](https://example.test)\n", "/workspace/doc.md"), /Google Docs sync cannot preserve formatting in edited text/);
-  assert.deepEqual(requests, ["/document/d/doc/export"]);
+test("Google Docs refuses local uploads without a write grant and makes no mutation", async () => {
+  const url = "https://docs.google.com/document/d/doc/edit", base = "Title\n\n* Parent\n  * Child\n";
+  for (const [local, remote] of [
+    [base.replace("Child", "Local child"), base],
+    [base.replace("Parent", "**Parent**"), base],
+    [base.replace("Child", "Local child"), base.replace("Title", "Remote title")],
+  ]) {
+    const paths = [];
+    const rt = runtime(async (input, init = {}) => { assert.equal(init.method ?? "GET", "GET"); paths.push(new URL(input).pathname); return exportResponse("Doc", "md", remote); });
+    await assert.rejects(synchronizeSource(rt, url, serviceCatalog, { markdown: base }, local, "/workspace/doc.md"), /uploads require an OAuth token.*Browser login supports downloads only/);
+    assert.deepEqual(paths, ["/document/d/doc/export"]);
+  }
 });
 
 test("google docs synchronization rejects local and remote conflicts", async () => {
@@ -1811,6 +1118,19 @@ test("google sheets synchronization uploads local-only table edits", async () =>
   }), "https://docs.google.com/spreadsheets/d/sheet/edit#gid=7", serviceCatalog, base.data, "| id | name |\n| --- | --- |\n| new | Name |\n", "/workspace/sheet.md");
   assert.equal(document.markdown, "| id | name |\n| --- | --- |\n| new | Name |\n");
   assert.deepEqual(requests.map((request) => request.url.pathname), ["/spreadsheets/d/sheet/export", "/spreadsheets/d/sheet/edit", "/spreadsheets/u/0/d/sheet/save", "/spreadsheets/d/sheet/export"]);
+});
+
+test("strict Google Sheets pushes refuse to send an edit without a revision bound to the CSV export", async () => {
+  const rt = runtime(async input => {
+    assert.equal(new URL(input).pathname, "/spreadsheets/d/sheet/export");
+    return exportResponse("Sheet", "csv", "id,name\n1,old\n");
+  });
+  const url = "https://docs.google.com/spreadsheets/d/sheet/edit#gid=7";
+  const base = await fetchSource(rt, url, serviceCatalog);
+  const observed = [];
+  await assert.rejects(synchronizeSource(rt, url, serviceCatalog, base.data, base.markdown.replace("old", "new"), "sheet.md",
+    doc => observed.push(doc), true), /Google Sheets cannot condition a save/);
+  assert.deepEqual(observed, [base]);
 });
 
 test("google sheets synchronization uploads local-only fenced CSV edits", async () => {
@@ -2529,4 +1849,432 @@ test("zoom scrape paces requests, retries 429, and honors a saved Retry-After ac
   assert.ok(Number(metadata.hub_retry_at) >= times[2] + 119_000);
   await assert.rejects(zoomProvider.scrape(rt, "/archive"), /rate limited; retry after/);
   assert.equal(times.length, 3);
+});
+
+test("Google Docs downloads true nested bullets without changing quoted or fenced examples", async () => {
+  const md = "> * Parent  \n  * Child  \n    * Grandchild\n> 1. Second\n\n> * Quoted\n\n```\n> * Parent\n```\n";
+  const para = (level, text) => `<w:p><w:pPr>${level === undefined ? '<w:pStyle w:val="Quote"/>' : `<w:numPr><w:ilvl w:val="${level}"/></w:numPr>`}</w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const rt = runtime(async input => new URL(input).searchParams.get("format") === "docx" ? exportResponse("Doc", "docx", zip({ "word/document.xml": `<w:document><w:body>${[para(0,"Parent"),para(1,"Child"),para(2,"Grandchild"),para(0,"Second"),para(undefined,"Quoted")].join("")}</w:body></w:document>` })) : exportResponse("Doc", "md", md));
+  const doc = await fetchSource(rt, "https://docs.google.com/document/d/doc/edit", serviceCatalog);
+  assert.equal(doc.markdown, md.replace(/^> \* Parent/, "* Parent").replace("> 1. Second", "1. Second"));
+});
+
+test("Google Docs OAuth export keeps the tab and key and never forwards the grant to the download host", async () => {
+  const doc = "https://docs.google.com/document/d/doc/edit?tab=t.second&resourcekey=r";
+  const endpoints = [];
+  const base = runtime(async (input, init = {}) => {
+    const u = new URL(input); endpoints.push(u);
+    if (u.hostname === "docs.googleapis.com") return response({ documentId:"doc", title:"Private tab", revisionId:"tab-rev" });
+    if (u.hostname === "docs.google.com") {
+      assert.equal(u.searchParams.get("tab"), "t.second");
+      assert.equal(u.searchParams.get("resourcekey"), "r");
+      assert.equal(init.headers.Authorization, "Bearer test-grant"); assert.equal(init.redirect, "manual");
+      return new Response(null, { status: 307, headers: { location: "https://test-docstext.googleusercontent.com/signed-download" } });
+    }
+    assert.equal(u.hostname, "test-docstext.googleusercontent.com"); assert.equal(init.headers, undefined);
+    return exportResponse("Private tab", "md", "Private tab text\n");
+  });
+  const rt = { ...base, configuration: { getOptional: key => key === "GOOGLE_FORMS_TOKEN_FILE" ? "/grant" : undefined }, filesystem: {
+    ...base.filesystem, readText: async () => JSON.stringify({token: "test-grant", expiry: "2030-01-01T00:00:00Z", refresh_token: "refresh", token_uri: "https://oauth2.googleapis.com/token", scopes: ["https://www.googleapis.com/auth/drive"]})
+  }};
+  const d = await fetchSource(rt, doc, serviceCatalog);
+  assert.equal(d.markdown, "Private tab text\n"); assert.equal(endpoints.length, 3); assert.equal(d.data.position_revision, "tab-rev");
+});
+
+test("Google Docs retries a throttled export but stops when Retry-After exceeds its budget", async () => {
+  const url = "https://docs.google.com/document/d/doc/edit";
+  let calls = 0;
+  const got = await fetchSource(runtime(async () => ++calls === 1 ? new Response("", { status: 429, headers: { "retry-after": "0" } }) : exportResponse("Doc", "md", "ok")), url, serviceCatalog);
+  assert.equal(got.markdown, "ok"); assert.equal(calls, 2);
+  calls = 0;
+  await assert.rejects(fetchSource(runtime(async () => { calls++; return new Response("", { status: 429, headers: { "retry-after": "120" } }); }), url, serviceCatalog), /retry after 120 seconds/);
+  assert.equal(calls, 1);
+});
+
+test("Google Docs export recovers from HTTP 500 and stops after three retries", async () => {
+  const url = "https://docs.google.com/document/d/doc/edit";
+  const failed = () => new Response("", { status: 500, headers: { "retry-after": "0" } });
+  let calls = 0;
+  const result = await fetchSource(runtime(async () => ++calls === 1 ? failed() : exportResponse("Doc", "md", "ok")), url, serviceCatalog);
+  assert.equal(result.markdown, "ok");
+  assert.equal(calls, 2);
+  calls = 0;
+  await assert.rejects(fetchSource(runtime(async () => { calls++; return failed(); }), url, serviceCatalog), /HTTP 500/);
+  assert.equal(calls, 4);
+});
+
+test("Docs cookie exports retry a reset and share one budget with HTTP responses", async () => {
+  const url = "https://docs.google.com/document/d/doc/edit";
+  const reset = new TypeError("fetch failed", { cause: Object.assign(new Error("private signed URL"), { code: "ECONNRESET" }) });
+  let calls = 0;
+  const read = handler => fetchSource(runtime(async (input, init) => {
+    assert.equal(init.method ?? "GET", "GET");
+    assert.equal(new URL(input).pathname, "/document/d/doc/export");
+    assert.ok(init.headers.Cookie || init.headers.cookie);
+    return handler(++calls);
+  }), url, serviceCatalog);
+  const doc = await read(n => { if (n === 1) throw reset; return exportResponse("Doc", "md", "ok"); });
+  assert.equal(doc.markdown, "ok"); assert.equal(calls, 2);
+  calls = 0;
+  await assert.rejects(read(n => {
+    if (n === 1 || n === 4) throw reset;
+    return new Response(null, { status: n === 2 ? 503 : 429, headers: { "retry-after": "0" } });
+  }), { message: "Google Docs read failed before a response (ECONNRESET)." });
+  assert.equal(calls, 4);
+});
+
+test("Docs cookie exports do not retry cancellation, permanent or unclassified transport failures", async () => {
+  const failure = code => new TypeError("private", { cause: Object.assign(new Error("private"), { code }) });
+  for (const [error, message] of [
+    [new DOMException("private", "AbortError"), "Google Docs read cancelled."],
+    [failure("ABORT_ERR"), "Google Docs read cancelled."],
+    [failure("ENOTFOUND"), "Google Docs read failed before a response (ENOTFOUND)."],
+    [failure("CERT_HAS_EXPIRED"), "Google Docs read failed before a response (CERT_HAS_EXPIRED)."],
+    [failure("private code"), "Google Docs read failed before a response."],
+    [new TypeError("private"), "Google Docs read failed before a response."]
+  ]) {
+    let reads = 0;
+    await assert.rejects(fetchSource(runtime(async () => { reads++; throw error; }), "https://docs.google.com/document/d/doc/edit", serviceCatalog), { message });
+    assert.equal(reads, 1);
+  }
+});
+
+function docsDriveRuntime(handler) {
+  const rt = runtime(handler);
+  return { ...rt, configuration: { getOptional: key => key === "GOOGLE_FORMS_TOKEN_FILE" ? "/grant" : undefined }, filesystem: {
+    ...rt.filesystem, readText: async () => JSON.stringify({ token: "grant", expiry: "2070-01-01", scopes: ["https://www.googleapis.com/auth/drive"] })
+  } };
+}
+
+test("unscoped OAuth Docs use official Drive exports for Markdown and native list verification", async () => {
+  const formats = [];
+  const rt = docsDriveRuntime(async (input, init) => {
+    const u = new URL(input);
+    if (u.hostname === "docs.googleapis.com") return response({ documentId: "doc", title: "Combined tabs.md", revisionId:"baseline-rev" });
+    assert.equal(u.hostname, "www.googleapis.com");
+    assert.equal(init.headers.Authorization, "Bearer grant");
+    assert.equal(init.headers["X-Goog-Drive-Resource-Keys"], "doc/private");
+    assert.equal(init.redirect, "error");
+    if (!u.pathname.endsWith("/export")) return response({ id: "doc", name: "Combined tabs.md" });
+    const format = u.searchParams.get("mimeType"); formats.push(format);
+    if (format === "text/markdown") return new Response("> * Parent\nSecond tab\n");
+    return new Response(zip({ "word/document.xml": '<w:document><w:body><w:p><w:pPr><w:numPr><w:ilvl w:val="0"/></w:numPr></w:pPr><w:r><w:t>Parent</w:t></w:r></w:p></w:body></w:document>' }));
+  });
+  const doc = await fetchSource(rt, "https://docs.google.com/document/d/doc/edit?resourcekey=private", serviceCatalog);
+  assert.equal(doc.data.position_revision, "baseline-rev"); assert.equal(doc.title, "Combined tabs.md"); assert.equal(doc.markdown, "* Parent\nSecond tab\n");
+  assert.deepEqual(formats, ["text/markdown", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]);
+});
+
+test("only a verified Docs batch revision can skip later exports; native revision or tab changes invalidate it", async () => {
+  let text = "Old", rev = "rev1", exports = 0, posts = 0;
+  const rt = docsDriveRuntime(async (input, init) => {
+    const u = new URL(input);
+    if (u.pathname.endsWith("/export")) { exports++; return new Response(text); }
+    if (u.pathname.endsWith("/comments")) return response({ comments: [] });
+    if (u.pathname.endsWith(":batchUpdate")) {
+      assert.equal(JSON.parse(init.body).writeControl.requiredRevisionId, rev);
+      text = "New"; rev = "rev2"; posts++;
+      return response({ writeControl: { requiredRevisionId: rev } });
+    }
+    if (u.hostname === "www.googleapis.com") return response({ id: "doc", name: "Private" });
+    if (u.searchParams.has("fields")) return response({ documentId: "doc", title: "Private", revisionId: rev });
+    return response({ documentId: "doc", revisionId: rev, tabs: [{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[
+      {startIndex:1,endIndex:text.length+2,paragraph:{paragraphStyle:{namedStyleType:"NORMAL_TEXT"},elements:[{startIndex:1,endIndex:text.length+2,textRun:{content:text+"\n"}}]}}
+    ]}}}] });
+  });
+  const url = "https://docs.google.com/document/d/doc/edit";
+  const uploaded = await synchronizeSource(rt, url, serviceCatalog, { markdown: "Old" }, "New", "local.md");
+  assert.equal(uploaded.wroteRemote, true); assert.equal(posts, 1); assert.equal(exports, 2); assert.equal(uploaded.data.verified_revision, "rev2");
+  const same = await synchronizeSource(rt, url, serviceCatalog, uploaded.data, "New", "local.md");
+  assert.equal(same.wroteRemote, false); assert.equal(same.markdown, "New"); assert.equal(exports, 2);
+  const wrongTab = { ...uploaded.data, document_tab: "t.0", markdown: "Another tab" };
+  await synchronizeSource(rt, url, serviceCatalog, wrongTab, wrongTab.markdown, "local.md");
+  assert.equal(exports, 3);
+  rev = "rev3"; text = "Changed in Docs";
+  const changed = await synchronizeSource(rt, url, serviceCatalog, same.data, "New", "local.md");
+  assert.equal(changed.markdown, text); assert.equal(exports, 4); assert.equal(changed.data.verified_revision, undefined);
+});
+
+test("Docs replans once after a known stale revision and never replays an uncertain write", async () => {
+  const mismatch = {error:{code:400,status:"INVALID_ARGUMENT",message:"The required revision ID does not match the latest revision."}};
+  for (const reason of ["during-export", "before-post", "rejected", "overlap", "busy", "unrelated-400", "wrong-revision-400", "lost-ack", "verification"]) {
+    let lines = ["First", "Second"], rev = 1, nativeReads = 0;
+    const batches = [], observed = [];
+    const base = lines.join("\n\n"), draft = "First\n\nEdited";
+    const rt = docsDriveRuntime(async (input, init) => {
+      const u = new URL(input);
+      if (u.pathname.endsWith("/export")) {
+        if (reason === "during-export" && rev === 1) { lines[0] = "Changed during export"; rev++; }
+        return new Response(lines.join("\n\n"));
+      }
+      if (u.pathname.endsWith("/comments")) return response({comments:[]});
+      if (u.pathname.endsWith(":batchUpdate")) {
+        const batch = JSON.parse(init.body);
+        assert.equal(batch.writeControl.requiredRevisionId, String(rev));
+        batches.push(batch);
+        if (reason === "unrelated-400") return Response.json({error:{...mismatch.error, message:"Invalid document range."}}, {status:400});
+        if (reason === "wrong-revision-400") return Response.json({error:{...mismatch.error,message:"The required revision ID 'not-our-revision' does not match the latest revision."}}, {status:400});
+        if (reason === "busy" || ((reason === "rejected" || reason === "overlap") && batches.length === 1)) {
+          lines[reason === "overlap" ? 1 : 0] = "Changed elsewhere " + (++rev);
+          return Response.json(reason === "rejected" ? {error:{...mismatch.error,message:`The required revision ID '${batch.writeControl.requiredRevisionId}' does not match the latest revision.`}} : mismatch, {status:400});
+        }
+        let content = lines.join("\n") + "\n";
+        for (const req of batch.requests) {
+          if (req.insertText) {
+            const {location, text} = req.insertText;
+            content = content.slice(0,location.index-1) + text + content.slice(location.index-1);
+          } else if (req.deleteContentRange) {
+            const range = req.deleteContentRange.range;
+            content = content.slice(0,range.startIndex-1) + content.slice(range.endIndex-1);
+          } else assert.ok(req.updateTextStyle);
+        }
+        lines = content.slice(0,-1).split("\n");
+        assert.equal(lines[1],"Edited");
+        rev++;
+        if (reason === "lost-ack") throw new Error("Disconnected after Google committed");
+        if (reason === "verification") lines[1] = "Unexpected content";
+        return response({writeControl:{requiredRevisionId:String(rev)}});
+      }
+      if (u.hostname === "www.googleapis.com") return response({id:"doc",name:"Test"});
+      if (u.searchParams.has("fields")) return response({documentId:"doc",title:"Test",revisionId:String(rev)});
+      if (reason === "before-post" && !nativeReads) { lines[0] = "Changed before planning"; rev++; }
+      nativeReads++;
+      let start = 1;
+      const content = lines.map(text => {
+        const startIndex = start, endIndex = start += text.length+1;
+        return {startIndex,endIndex,paragraph:{paragraphStyle:{namedStyleType:"NORMAL_TEXT"},elements:[{startIndex,endIndex,textRun:{content:text+"\n"}}]}};
+      });
+      return response({documentId:"doc",revisionId:String(rev),tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content}}}]});
+    });
+    const sync = synchronizeSource(rt,"https://docs.google.com/document/d/doc/edit",serviceCatalog,{markdown:base},draft,"local.md",doc => observed.push(doc),true);
+    if (["during-export", "rejected", "before-post"].includes(reason)) {
+      const result = await sync;
+      assert.equal(result.wroteRemote, true);
+      assert.equal(result.markdown, lines.join("\n\n"));
+      assert.match(lines[0],/^Changed/);
+      assert.equal(nativeReads,reason === "during-export" ? 1 : 2);
+      assert.deepEqual(observed.map(doc => doc.data.position_revision), reason === "during-export" ? ["2"] : ["1", "2"]);
+      assert.equal(observed.at(-1).markdown, lines[0] + "\n\nSecond");
+      assert.deepEqual(batches.map(b => b.writeControl.requiredRevisionId), reason === "rejected" ? ["1","2"] : ["2"]);
+    } else {
+      const errors = {overlap:/changed remotely and locally/,busy:/rejected the required revision/, "unrelated-400":/HTTP 400/, "wrong-revision-400":/HTTP 400/,
+        "lost-ack":/Disconnected after Google committed/, verification:/save verification failed/};
+      await assert.rejects(sync,error => {
+        assert.match(error.message, errors[reason]);
+        assert.equal(error instanceof WireMergeConflict, reason === "overlap");
+        return true;
+      });
+      if (reason === "overlap") {
+        assert.deepEqual(observed.map(doc => doc.markdown), [base, lines.join("\n\n")]);
+        assert.equal(observed[1].data.position_revision, "2");
+      }
+      assert.equal(batches.length, reason === "busy" ? 2 : 1);
+      assert.equal(nativeReads, reason === "busy" ? 2 : 1);
+      if (reason === "overlap") assert.equal(lines[1],"Changed elsewhere 2");
+    }
+  }
+});
+
+test("Docs submits no batch if the observed revision could not be saved", async () => {
+  const rt = docsDriveRuntime(async input => {
+    const u = new URL(input);
+    if (u.searchParams.has("fields")) return response({documentId:"doc",title:"Test",revisionId:"1"});
+    assert.ok(u.pathname.endsWith("/export"));
+    return new Response("Before");
+  });
+  await assert.rejects(synchronizeSource(rt, "https://docs.google.com/document/d/doc/edit", serviceCatalog,
+    {markdown:"Before"}, "After", "doc.md", async () => {
+      await Promise.resolve();
+      throw new Error("history write failed");
+    }, true), /history write failed/);
+});
+
+test("Docs receipts distinguish an empty native plan from a successful batch without a revision receipt", async () => {
+  let text = "Fruit.", posts = 0;
+  const rt = docsDriveRuntime(async (input, init) => {
+    const u = new URL(input);
+    if (u.pathname.endsWith("/export")) return new Response(text);
+    if (u.pathname.endsWith("/comments")) return response({ comments: [] });
+    if (u.pathname.endsWith(":batchUpdate")) {
+      assert.ok(JSON.parse(init.body).requests.length); posts++; text = "Plum."; return response({});
+    }
+    if (u.hostname === "www.googleapis.com") return response({ id: "doc", name: "Private" });
+    if (u.searchParams.has("fields")) return response({ documentId: "doc", title: "Private", revisionId: String(posts) });
+    return response({ documentId: "doc", revisionId: String(posts), tabs: [{ tabProperties: { tabId: "t.0" }, documentTab: { body: { content: [
+      { startIndex: 1, endIndex: text.length+2, paragraph: { paragraphStyle: { namedStyleType: "NORMAL_TEXT" }, elements: [{ textRun: { content: text+"\n" } }] } },
+    ] } } }] });
+  });
+  const sync = (markdown) => synchronizeSource(rt, "https://docs.google.com/document/d/doc/edit", serviceCatalog, { markdown: "Fruit." }, markdown, "local.md");
+  assert.equal((await sync("Fruit\\.")).wroteRemote, false); assert.equal(posts, 0);
+  assert.equal((await sync("Plum.")).wroteRemote, true); assert.equal(posts, 1);
+});
+
+test("a lost Docs acknowledgment plus a disjoint web edit recovers the exported nested bullet without another write", async () => {
+  const base = "Web status old  \n\n* Parent  \n  * Child\n\nOther paragraph";
+  const append = (text, item) => text.replace("  * Child\n", "  * Child  \n" + item + "\n");
+  const intended = append(base, "    * **Saved** item  ");
+  const remote = append(base.replace("status old", "status new"), "    * **Saved** item");
+  const url = "https://docs.google.com/document/d/doc/edit", paths = [];
+  const rt = runtime(async (input, init = {}) => {
+    assert.equal(init.method ?? "GET", "GET");
+    paths.push(new URL(input).pathname);
+    return exportResponse("Private", "md", remote);
+  });
+  const result = await synchronizeSource(rt, url, serviceCatalog, { markdown: base }, intended, "private.md");
+  assert.equal(result.markdown, remote);
+  assert.equal(result.wroteRemote, false);
+  assert.deepEqual(paths, ["/document/d/doc/export"]);
+  for (const other of ["    * **Different** item  ", "  * **Saved** item  ", "    * *Saved* item  "]) {
+    await assert.rejects(synchronizeSource(rt, url, serviceCatalog, { markdown: base }, append(base, other), "private.md"), /changed remotely and locally/);
+  }
+});
+
+test("Docs upgrades a verified thumbnail in place and keeps the next idle poll to one read", async () => {
+  const thumb = "data:image/png;base64,dGh1bWI=", orig = "original pixels", md = "Old text\n\n![Alt][image1]\n\n[image1]: <" + thumb + ">\n";
+  let paths = [], revAfter = "r", mismatch = false;
+  const rt = docsDriveRuntime(async (input, init) => {
+    assert.equal(init.method ?? "GET", "GET");
+    const u = new URL(input), type = u.searchParams.get("mimeType");
+    paths.push(type ?? u.searchParams.get("fields"));
+    if (type === "text/markdown") return new Response(md);
+    if (type === "application/zip") return new Response(zip({ "doc.html": mismatch ? "" :
+      '<span style="width: 160.00px; height: 90.00px;"><img src="images/1.png" style="width: 160.00px; height: 90.00px; margin-left: 0.00px; background: url(https://untrusted.invalid/)"></span>', "images/1.png": orig }));
+    return response({documentId:"doc", title:"Private", revisionId:u.searchParams.get("fields")==="revisionId"?revAfter:"r"});
+  });
+  const url = "https://docs.google.com/document/d/doc/edit";
+  const legacy = {document_id:"doc",markdown:md,verified_revision:"r"};
+  const synced = await synchronizeSource(rt, url, serviceCatalog, legacy, md, "doc.md");
+  assert.equal(synced.data.verified_revision, "r");
+  assert.match(synced.markdown, /<img alt="Alt" width="160" height="90"[^>]*width: 160\.00px; height: 90\.00px/);
+  assert.ok(synced.markdown.includes(Buffer.from(orig).toString("base64")));
+  assert.ok(!synced.markdown.includes(thumb) && !synced.markdown.includes("untrusted.invalid"));
+  assert.deepEqual(paths, ["documentId,title,revisionId","text/markdown","application/zip","revisionId"]);
+  paths = [];
+  assert.equal((await synchronizeSource(rt, url, serviceCatalog, synced.data, synced.markdown, "doc.md")).markdown, synced.markdown);
+  assert.deepEqual(paths, ["documentId,title,revisionId"]);
+  revAfter = "changed";
+  await assert.rejects(synchronizeSource(rt,url,serviceCatalog,legacy,md,"doc.md"), /changed during image export/);
+  mismatch = true;
+  await assert.rejects(synchronizeSource(rt,url,serviceCatalog,legacy,md,"doc.md"), /Image count differs/);
+});
+
+test("explicit-tab Docs exports use the scoped image archive for both direct and reference images", async () => {
+  const thumb = "data:image/png;base64,dGh1bWI=", formats = [];
+  const rt = runtime(async input => {
+    const u = new URL(input), format = u.searchParams.get("format"); formats.push(format);
+    assert.equal(u.hostname, "docs.google.com"); assert.equal(u.searchParams.get("tab"),"tab-two"); assert.equal(u.searchParams.get("resourcekey"),"private");
+    return format === "zip" ? exportResponse("Doc", "zip", zip({"Doc.html":'<img src="a.png"><img src="b.jpeg">',"a.png":"image one","b.jpeg":"image two"})) :
+      exportResponse("Doc","md",'Inline ![x\\]<"][image1], then ![]('+thumb+').\n\n[image1]: <'+thumb+'>');
+  });
+  const doc = await fetchSource(rt, "https://docs.google.com/document/d/doc/edit?tab=tab-two&resourcekey=private", serviceCatalog);
+  assert.deepEqual(formats, ["md","zip"]);
+  assert.match(doc.markdown,/alt="x\]&lt;&quot;"/); assert.match(doc.markdown,/data:image\/jpeg;base64,aW1hZ2UgdHdv/);
+});
+
+test("an unsent paragraph edit on an old verified image snapshot uploads only that text", async () => {
+  let text = "Local old", rev = "1", batches = [];
+  const exported = () => text + "\n\n![img][image1]\n\n[image1]: <data:image/png;base64,dGh1bWI=>\n";
+  const rt = docsDriveRuntime(async (input, init) => {
+    const u = new URL(input);
+    if (u.pathname.endsWith("/export")) return new Response(u.searchParams.get("mimeType") === "text/markdown" ? exported() :
+      zip({"Doc.html":'<img src="images/1.png" style="width: 160px; height: 90px">',"images/1.png":"original"}));
+    if (u.pathname.endsWith("/comments")) return response({comments:[]});
+    if (u.pathname.endsWith(":batchUpdate")) {
+      const batch = JSON.parse(init.body); assert.equal(batch.writeControl.requiredRevisionId,rev); batches.push(batch);
+      rev="2";text="Local new";return response({writeControl:{requiredRevisionId:rev}});
+    }
+    if (u.searchParams.has("fields")) return response({documentId:"doc",title:"Private",revisionId:rev});
+    return response({documentId:"doc",revisionId:rev,tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content:[
+      {startIndex:1,endIndex:11,paragraph:{paragraphStyle:{namedStyleType:"NORMAL_TEXT"},elements:[{startIndex:1,endIndex:11,textRun:{content:text+"\n"}}]}},
+      {startIndex:11,endIndex:13,paragraph:{elements:[{startIndex:11,endIndex:12,inlineObjectElement:{inlineObjectId:"image"}},{startIndex:12,endIndex:13,textRun:{content:"\n"}}]}}
+    ]}}}]});
+  });
+  const before=exported(), result=await synchronizeSource(rt,"https://docs.google.com/document/d/doc/edit",serviceCatalog,
+    {document_id:"doc",verified_revision:rev,markdown:before},before.replace("Local old","Local new"),"doc.md");
+  assert.equal(batches.length,1);
+  let native = "Local old\n\uFFFC\n";
+  for (const r of batches[0].requests) {
+    if (r.insertText) {
+      assert.equal(r.insertText.text,"new");
+      const n = r.insertText.location.index - 1; native = native.slice(0,n) + r.insertText.text + native.slice(n);
+    } else {
+      const range = (r.deleteContentRange ?? r.updateTextStyle).range;
+      const a = range.startIndex - 1, b = range.endIndex - 1;
+      assert.ok(b <= native.indexOf("\n"));
+      if (r.deleteContentRange) native = native.slice(0,a) + native.slice(b);
+    }
+  }
+  assert.equal(native,"Local new\n\uFFFC\n");
+  assert.equal(result.data.verified_revision,"2");
+  assert.match(result.markdown,/Local new/); assert.match(result.markdown,/data:image\/png;base64,b3JpZ2luYWw=/);
+});
+
+test("Docs keeps each original with its own dimensions and ignores image examples in code", async () => {
+  const thumb = "data:image/png;base64,dGh1bWI=", code = "```md\n![Fake][image1]\n[image2]: <" + thumb + ">\n```\n";
+  const md = code + "Actual ![First][image1] and ![Second][image2], example `![Fake][image1]`.\n\n[image1]: <" + thumb + ">\n[image2]: <" + thumb + ">";
+  const a = '<img alt="First" src="a.png" style="width: 160px; height: 90px">',
+    b = '<img alt="Second" src="b.gif" style="width: 40px; height: 100px">';
+  let swapped = false;
+  const rt = docsDriveRuntime(async input => {
+    const u = new URL(input);
+    if (u.hostname === "docs.googleapis.com") return response({documentId:"doc",title:"Images",revisionId:"1"});
+    return u.searchParams.get("mimeType")==="text/markdown" ? new Response(md) :
+      new Response(zip({"doc.html": swapped ? b+a : a+b, "b.gif":"second pixels", "a.png":"first pixels"}));
+  });
+  const url="https://docs.google.com/document/d/doc/edit";
+  const doc=await fetchSource(rt,url,serviceCatalog);
+  assert.ok(doc.markdown.startsWith(code) && doc.markdown.includes("`![Fake][image1]`"));
+  assert.match(doc.markdown, /alt="First" width="160" height="90"[^>]*src="data:image\/png;base64,Zmlyc3QgcGl4ZWxz"/);
+  assert.match(doc.markdown, /alt="Second" width="40" height="100"[^>]*src="data:image\/gif;base64,c2Vjb25kIHBpeGVscw=="/);
+  swapped=true;
+  await assert.rejects(fetchSource(rt,url,serviceCatalog),/Image descriptions differ/);
+});
+
+test("a previously applied plain-label move recovers a later web edit without writing",async()=>{
+  const label=["","\u00a0  ","Section  ","\u00a0",""],group=["* **Parent**  ","  * Child"];
+  const md=(middle,web="Original")=>[web,"\u00a0","* Left",...middle,"* Right","\u00a0","Tail"].join("\n");
+  for (const forward of [true,false]) {
+    const older=forward?[...label,...group]:[...group,...label], newer=forward?[...group,...label]:[...label,...group];
+    const base=md(older), desired=md(newer);let web=md(newer,"Updated elsewhere");
+    const rt=runtime(async (_url,init)=>{assert.equal(init.method??"GET","GET");return exportResponse("Doc","md",web);});
+    const sync=()=>synchronizeSource(rt,"https://docs.google.com/document/d/doc/edit",serviceCatalog,{markdown:base},desired,"doc.md");
+    const result=await sync();
+    assert.equal(result.markdown,web); assert.equal(result.wroteRemote,false);
+    web=web.replace("Section","Unknown");
+    await assert.rejects(sync(),/changed remotely and locally/);
+    web=md(newer,"Updated elsewhere").replace("Child","Other");
+    await assert.rejects(sync(),/changed remotely and locally/);
+    web=md(newer,"Updated elsewhere");
+    await assert.rejects(synchronizeSource(rt,"https://docs.google.com/document/d/doc/edit",serviceCatalog,
+      {markdown:base},desired.replace("Tail","More local work"),"doc.md"),/changed remotely and locally/);
+  }
+});
+
+test("legacy verified notes warm native duplicate evidence once and idle without writing",async()=>{
+  const url="https://docs.google.com/document/d/doc/edit";
+  for (const scenario of ["plain","separated","no-native-slot"]) {
+    const md=scenario==="plain"?"Budget\nOwner":"Budget\nPending\nOwner\nPending\nTimeline";
+    const calls=[];
+    const rt=docsDriveRuntime(async(input,init)=>{
+      const u=new URL(input);
+      assert.notEqual(init.method,"POST");
+      if (u.searchParams.has("fields")) {calls.push("meta");return response({documentId:"doc",revisionId:"r",title:"Doc"});}
+      assert.equal(u.searchParams.get("includeTabsContent"),"true");calls.push("native");
+      let pos=1;
+      const content=md.split("\n").map(text=>{
+        const startIndex=pos;pos+=text.length+1;
+        return {startIndex,endIndex:pos,paragraph:{elements:[{startIndex,endIndex:pos,textRun:{content:text+"\n"}}]}};
+      });
+      if (scenario==="no-native-slot") for(const i of [4,3,2,1]) content.splice(i,0,{table:{}});
+      return response({documentId:"doc",revisionId:"r",tabs:[{tabProperties:{tabId:"t.0"},documentTab:{body:{content}}}]});
+    });
+    const before={document_id:"doc",markdown:md,position_revision:"r",verified_revision:"r"};
+    const once=await synchronizeSource(rt,url,serviceCatalog,before,md,"doc.md");
+    assert.deepEqual(calls,scenario==="plain"?["meta"]:["meta","native"]);
+    if (scenario!=="plain") assert.equal(once.data.duplicate_identity.slots.length,scenario==="separated"?2:0);
+    assert.equal(once.wroteRemote,false);
+    calls.length=0;
+    const twice=await synchronizeSource(rt,url,serviceCatalog,once.data,md,"doc.md");
+    assert.deepEqual(calls,["meta"]);assert.deepEqual(twice.data,once.data);assert.equal(twice.wroteRemote,false);
+  }
 });

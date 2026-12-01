@@ -1,14 +1,27 @@
+import type { editCodeSignal, runCodeSignal } from "./codesignal.js";
 import { type Group } from "toolcraft";
 import { type JsonObject, type FetchedDocument, type InitializedWire, type Resource, type SwitchedWireBackend, type Wire, type WireResult, type WireWatchSession } from "wire-core";
 import type { listAsanaProjects, listAsanaTasks, moveAsanaTask, showAsanaProject } from "provider-asana";
+import type { searchNotion } from "provider-notion";
 import type { zoomProvider } from "provider-zoom";
 import type { SlackSentMessage } from "provider-slack";
 import type { Auth, AuthResult, AuthService } from "../auth.js";
 import { type readAgenda } from "./calendar.js";
+import { type listDocComments, type changeDocComment } from "./doc-comments.js";
 export type WireRoot = Group;
 export type TextInputReader = () => Promise<string>;
 export type WireRootOptions = Readonly<{
     allowPaste: boolean;
+    searchNotion?: (query: string, options: Parameters<typeof searchNotion>[2]) => ReturnType<typeof searchNotion>;
+    codeSignalEdit?: (url: string, path: string, file: string) => ReturnType<typeof editCodeSignal>;
+    codeSignalRun?: (url: string) => ReturnType<typeof runCodeSignal>;
+    shareNotionWithOrg?: (id: string) => Promise<string>;
+    scrapeClaude?: () => Promise<string>;
+    listDocComments?: (url: string) => ReturnType<typeof listDocComments>;
+    changeDocComment?: (action: Parameters<typeof changeDocComment>[1], url: string, value?: string) => ReturnType<typeof changeDocComment>;
+    ashby?: (action: string, arg?: string) => Promise<string>;
+    previewDrive?: (url: string) => Promise<string>;
+    scrapeDrive?: (url?: string, deleteVerifiedPdfs?: boolean, deleteVerifiedDocx?: boolean) => Promise<string>;
     calendarAgenda?: (date?: string, calendarId?: string) => ReturnType<typeof readAgenda>;
     latticeSync?: (url: string | undefined, file?: string) => Promise<string>;
     latticeRequests?: (url: string) => Promise<string>;
@@ -46,6 +59,10 @@ type AsanaExplorer = {
     tasks(project: string): ReturnType<typeof listAsanaTasks>;
     show(task: string): Promise<FetchedDocument>;
     writes?: {
+        depend?(task: string, dependency: string): Promise<{
+            task: string;
+            dependency: string;
+        }>;
         create?(project: string, title: string, section: string, body?: string, assignee?: string): Promise<JsonObject>;
         move(task: string, project: string, section: string): ReturnType<typeof moveAsanaTask>;
         edit(task: string, fields: JsonObject): Promise<JsonObject>;

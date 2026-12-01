@@ -1,6 +1,9 @@
 import { defineService } from "wire-core";
+import { docBlocks, mergeDocBlocks } from "./doc-blocks.js";
+import { googleRead } from "./google-read.js";
+import { type NativeDocument, captureDuplicateIdentity, duplicateContext, hasDuplicateSlots, alreadyAppliedPlainLabelMove, nativeDocMarkdownEqual, nativeDocsGrant, StaleDocRevision, tryUploadDocBlocks } from "./native-docs.js";
 import { inflateRawSync } from "node:zlib";
-import type { FetchedDocument, JsonObject, JsonValue, RuntimeCapabilities, Source } from "wire-core";
+import type { FetchedDocument, JsonObject, JsonValue, RuntimeCapabilities, Source, SynchronizedDocument } from "wire-core";
 
 async function cookieHeader(runtime: RuntimeCapabilities): Promise<string> {
   const cookies = await runtime.cookies.loadSaved("google-docs");
@@ -21,21 +24,49 @@ function filenameTitle(value: string, label: string): string {
   return filename.replace(/\.(csv|html|md|pptx|txt|xlsx)$/i, "");
 }
 
-async function googleExport(runtime: RuntimeCapabilities, url: string, label: string): Promise<Readonly<{ title: string; text: string }>> {
-  const response = await runtime.http.request(url, { headers: { Cookie: await cookieHeader(runtime) } });
-  if (response.status === 401 || response.status === 403) throw cookieAuthenticationError();
+async function docExportRequest(runtime: RuntimeCapabilities, url: string, token: string | null): Promise<Response> {
+  if (token === null) {
+    const init = { headers: { Cookie: await cookieHeader(runtime) } };
+    return url.startsWith("https://docs.google.com/document/") ? googleRead(runtime, url, init) : runtime.http.request(url, init);
+  }
+  // The tab-specific export accepts OAuth and returns a signed download URL.
+  // Never forward the access token to the download host or to a login page.
+  const first = await googleRead(runtime, url, { headers: { Authorization: "Bearer " + token }, redirect: "manual" });
+  if (first.status < 300 || first.status >= 400) return first;
+  const location = first.headers.get("location");
+  if (!location) throw new Error("Google Docs export did not include a download URL");
+  const target = new URL(location);
+  if (target.protocol !== "https:" || !target.hostname.endsWith(".googleusercontent.com") || target.username || target.password || target.port) throw new Error("Google Docs export returned an unexpected download URL");
+  return googleRead(runtime, target, { redirect: "error" });
+}
+
+async function googleExport(runtime: RuntimeCapabilities, url: string, label: string, token: string | null = null): Promise<Readonly<{ title: string; text: string }>> {
+  const response = await docExportRequest(runtime, url, token);
+  if (response.status === 401 || response.status === 403) {
+    if (token !== null) throw new Error(`Google ${label} failed: OAuth access denied (HTTP ${response.status})`);
+    throw cookieAuthenticationError();
+  }
   if (!response.ok) throw new Error(`Google ${label} failed: HTTP ${response.status}`);
   const disposition = response.headers.get("content-disposition");
-  if (disposition === null) throw cookieAuthenticationError();
+  if (disposition === null) {
+    if (token !== null) throw new Error(`Google ${label} did not include a filename`);
+    throw cookieAuthenticationError();
+  }
   return Object.freeze({ title: filenameTitle(disposition, label), text: await response.text() });
 }
 
-async function googleExportBytes(runtime: RuntimeCapabilities, url: string, label: string): Promise<Readonly<{ title: string; bytes: Uint8Array }>> {
-  const response = await runtime.http.request(url, { headers: { Cookie: await cookieHeader(runtime) } });
-  if (response.status === 401 || response.status === 403) throw cookieAuthenticationError();
+async function googleExportBytes(runtime: RuntimeCapabilities, url: string, label: string, token: string | null = null): Promise<Readonly<{ title: string; bytes: Uint8Array }>> {
+  const response = await docExportRequest(runtime, url, token);
+  if (response.status === 401 || response.status === 403) {
+    if (token !== null) throw new Error(`Google ${label} failed: OAuth access denied (HTTP ${response.status})`);
+    throw cookieAuthenticationError();
+  }
   if (!response.ok) throw new Error(`Google ${label} failed: HTTP ${response.status}`);
   const disposition = response.headers.get("content-disposition");
-  if (disposition === null) throw cookieAuthenticationError();
+  if (disposition === null) {
+    if (token !== null) throw new Error(`Google ${label} did not include a filename`);
+    throw cookieAuthenticationError();
+  }
   return Object.freeze({ title: filenameTitle(disposition, label), bytes: new Uint8Array(await response.arrayBuffer()) });
 }
 
@@ -199,13 +230,6 @@ function sheetEditUrl(documentId: string, gid: string | null, key: string | null
   return url.toString();
 }
 
-function docEditUrl(documentId: string, key: string | null, tab: string): string {
-  const url = new URL(`https://docs.google.com/document/d/${encodeURIComponent(documentId)}/edit`);
-  url.searchParams.set("tab", tab);
-  if (key !== null) url.searchParams.set("resourcekey", key);
-  return url.toString();
-}
-
 function documentTab(source: Source): string | null {
   const tab = source["document_tab"];
   return typeof tab === "string" && tab !== "" ? tab : null;
@@ -330,7 +354,7 @@ function zipEndOfCentralDirectory(bytes: Uint8Array): number {
   for (let index = bytes.length - 22; index >= Math.max(0, bytes.length - 65557); index -= 1) {
     if (bytes[index] === 0x50 && bytes[index + 1] === 0x4b && bytes[index + 2] === 0x05 && bytes[index + 3] === 0x06) return index;
   }
-  throw new Error("PPTX ZIP missing central directory");
+  throw new Error("Google export ZIP missing central directory");
 }
 
 function unzipFiles(bytes: Uint8Array): ReadonlyMap<string, Uint8Array> {
@@ -341,7 +365,7 @@ function unzipFiles(bytes: Uint8Array): ReadonlyMap<string, Uint8Array> {
   const files = new Map<string, Uint8Array>();
   const decoder = new TextDecoder();
   for (let entryIndex = 0; entryIndex < totalEntries; entryIndex += 1) {
-    if (view.getUint32(centralOffset, true) !== 0x02014b50) throw new Error("PPTX ZIP central directory entry is invalid");
+    if (view.getUint32(centralOffset, true) !== 0x02014b50) throw new Error("Google export ZIP central directory entry is invalid");
     const method = view.getUint16(centralOffset + 10, true);
     const compressedSize = view.getUint32(centralOffset + 20, true);
     const nameLength = view.getUint16(centralOffset + 28, true);
@@ -349,17 +373,88 @@ function unzipFiles(bytes: Uint8Array): ReadonlyMap<string, Uint8Array> {
     const commentLength = view.getUint16(centralOffset + 32, true);
     const localOffset = view.getUint32(centralOffset + 42, true);
     const name = decoder.decode(bytes.subarray(centralOffset + 46, centralOffset + 46 + nameLength));
-    if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("PPTX ZIP local file entry is invalid");
+    if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("Google export ZIP local file entry is invalid");
     const localNameLength = view.getUint16(localOffset + 26, true);
     const localExtraLength = view.getUint16(localOffset + 28, true);
     const dataStart = localOffset + 30 + localNameLength + localExtraLength;
     const compressed = bytes.subarray(dataStart, dataStart + compressedSize);
     if (method === 0) files.set(name, compressed);
     else if (method === 8) files.set(name, inflateRawSync(compressed));
-    else throw new Error(`PPTX ZIP compression method is unsupported: ${method}`);
+    else throw new Error(`Google export ZIP compression method is unsupported: ${method}`);
     centralOffset += 46 + nameLength + extraLength + commentLength;
   }
   return files;
+}
+
+export function googleDocOriginalImages(bytes: Uint8Array) {
+  const files = unzipFiles(bytes);
+  const pages = [...files.keys()].filter(name => /\.html?$/i.test(name));
+  if (pages.length !== 1) throw new Error("Expected one page in Google Docs HTML export");
+  const html = new TextDecoder().decode(files.get(pages[0]!)!);
+  return [...html.matchAll(/(?:<span\b((?:[^>"']|"[^"]*"|'[^']*')*)>\s*)?<img\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi)].map(match => {
+    const attrs = parseAttributes(match[2]!.replace(/\/\s*$/, ""));
+    const path = decodeURIComponent(attrs.get("src") ?? "");
+    const data = files.get(path);
+    const ext = /\.(png|jpe?g|gif|webp)$/i.exec(path)?.[1]?.toLowerCase();
+    if (!data || !ext) throw new Error("Missing or unsupported original image in Google Docs HTML export: " + path);
+    return { data, ext: ext === "jpg" ? "jpeg" : ext, alt: attrs.get("alt"), style: attrs.get("style") ?? "",
+      frame: parseAttributes(match[1] ?? "").get("style") ?? "" };
+  });
+}
+
+const embeddedImage = /data:image\/(?:png|jpeg|gif|webp);base64,[a-zA-Z0-9+/]+=*/;
+const imageDefinition = new RegExp("^\\[(image\\d+)\\]:[ \\t]*<?(" + embeddedImage.source + ")>?[ \\t]*\\r?$", "gm");
+const imageUse = new RegExp("!\\[((?:\\\\.|[^\\]\\\\\\n])*)\\](?:\\[(image\\d+)\\]|\\(<?(" + embeddedImage.source + ")>?\\))", "g");
+
+// Only copy numeric layout from Google's HTML, never arbitrary HTML or CSS.
+function imageLayout(style: string) {
+  return style.split(";").map(part => part.trim()).filter(part =>
+    /^(?:width|height|margin-top|margin-left): *-?\d+(?:\.\d+)?px$/.test(part) ||
+    /^transform: *rotate\(-?\d+(?:\.\d+)?rad\) translateZ\(0px\)$/.test(part));
+}
+
+async function docImages(markdown: string, archive: () => Promise<Uint8Array>) {
+  if (!markdown.includes("data:image/")) return markdown;
+  // Ignore Markdown examples, including reference definitions inside fences.
+  const sections = docBlocks(markdown).flatMap(block => {
+    if (/^ {0,3}(?:`{3,}|~{3,})/.test(block)) return [{ literal: true, text: block }];
+    const parts: { literal: boolean; text: string }[] = [];
+    let from = 0;
+    for (const code of block.matchAll(/(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)/g)) {
+      parts.push({ literal: false, text: block.slice(from, code.index) }, { literal: true, text: code[0] });
+      from = code.index + code[0].length;
+    }
+    parts.push({ literal: false, text: block.slice(from) });
+    return parts;
+  });
+  const active = sections.filter(s => !s.literal);
+  const defs = new Set(active.flatMap(s => [...s.text.matchAll(imageDefinition)].map(m => m[1]!)));
+  const count = active.reduce((sum, s) => sum + [...s.text.matchAll(imageUse)].filter(m => !m[2] || defs.has(m[2])).length, 0);
+  if (!count) return markdown;
+  const images = googleDocOriginalImages(await archive());
+  if (images.length !== count) throw new Error("Image count differs between Google Docs Markdown and HTML exports; kept local copy.");
+  let index = 0;
+  const used = new Set<string>();
+  for (const section of active) section.text = section.text.replace(imageUse, (match, alt: string, label?: string) => {
+    if (label && !defs.has(label)) return match;
+    if (label) used.add(label);
+    const { data, ext, style, frame, alt: htmlAlt } = images[index++]!;
+    const labelText = markdownEntities(alt.replace(/\\([^\w\s])/g, "$1"));
+    if (labelText && htmlAlt && labelText !== htmlAlt) throw new Error("Image descriptions differ between Google Docs Markdown and HTML exports; kept local copy.");
+    const escaped = labelText.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\|/g, "&#124;");
+    const layout = imageLayout(style), outer = imageLayout(frame);
+    // Readers that strip CSS can still honor the ordinary HTML dimensions.
+    const size = layout.flatMap(part => {
+      const m = /^(width|height): *(\d+(?:\.\d+)?)px$/.exec(part);
+      return m ? [` ${m[1]}="${Math.round(Number(m[2]))}"`] : [];
+    }).join("");
+    const img = '<img alt="' + escaped + '"' + size + (layout.length ? ' style="' + layout.join("; ") + '"' : "") + ' src="data:image/' + ext + ";base64," + Buffer.from(data).toString("base64") + '">';
+    return outer.length ? '<span style="display: inline-block; overflow: hidden; ' + outer.join("; ") + '">' + img + '</span>' : img;
+  });
+  // Leave definitions used by ordinary Markdown links in place.
+  const body = active.map(s => s.text.replace(imageDefinition, "")).join("");
+  for (const section of active) section.text = section.text.replace(imageDefinition, (line, label) => used.has(label) && !body.includes("[" + label + "]") ? "" : line);
+  return sections.map(s => s.text).join("");
 }
 
 function zipText(files: ReadonlyMap<string, Uint8Array>, name: string): string {
@@ -532,26 +627,6 @@ async function uploadSheetRows(runtime: RuntimeCapabilities, documentId: string,
   if (result["revisionRanges"] === undefined) throw new Error("Google Sheets save failed: missing revision ranges");
 }
 
-function docSession(html: string): Readonly<{ token: string; ouid: string; revision: number; text: string }> {
-  const tokenMatch = /"info_params":\{"token":"([^"]+)"/.exec(html);
-  if (tokenMatch === null) throw cookieAuthenticationError();
-  const token = tokenMatch[1]!;
-  const ouidMatch = /"ouid":"([^"]+)"/.exec(html);
-  const revisionMatch = /DOCS_warmStartDocumentLoader\.startLoad\(\s*([0-9.]+)/.exec(html);
-  if (ouidMatch === null || revisionMatch === null) throw new Error("Google Docs editor did not include save metadata");
-  const ouid = ouidMatch[1]!;
-  const revision = Number(revisionMatch[1]!);
-  const chunks: string[] = [];
-  const pattern = /DOCS_modelChunk = (\{[\s\S]*?\}); DOCS_modelChunkLoadStart/g;
-  let match = pattern.exec(html);
-  while (match !== null) {
-    const chunk = JSON.parse(match[1]!) as { readonly chunk: readonly JsonObject[] };
-    for (const command of chunk.chunk) if (command["ty"] === "is") chunks.push(command["s"] as string);
-    match = pattern.exec(html);
-  }
-  return Object.freeze({ token, ouid, revision, text: chunks.join("") });
-}
-
 function markdownDocTable(value: string): string {
   const lines = value.trimEnd().split(/\r?\n/);
   const separator = lines.findIndex((line) => markdownTableRow(line).every((cell) => /^:?-{3,}:?$/.test(cell)));
@@ -575,201 +650,152 @@ function markdownText(value: string): string {
   return markdownEntities(markdownHtmlTags(markdownCombinedEmphasis(value.replace(/[ \t]{2,}(?=\r?\n|$)/g, "").replace(/(?:^[ \t]*\|.*\|[ \t]*(?:\r?\n|$)){2,}/gm, markdownDocTable).replace(/^```[^\n]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/gm, "$1").replace(/^[ \t]*!\[[^\]\n]*\]\([^)]+\)[ \t]*(?:\r?\n)?/gm, "").replace(/^[ \t]{0,3}\[[^\]\n]+\]:[ \t]+[^\n]*(?:\r?\n)?/gm, "").replace(/^[ \t]{0,3}(?:-{3,}|\*{3,}|_{3,})[ \t]*(?:\r?\n)*/gm, "").replace(/[ \t]*!\[[^\]\n]*\]\([^)]+\)[ \t]*/g, " ").replace(/[ \t]*!\[[^\]\n]*\]\[[^\]\n]*\][ \t]*/g, " ").replace(/\\([\\`*_{}\[\]()#+\-.!|=~])/g, "$1").replace(/^[ \t]*>+[ \t]?/gm, "").replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/gm, "").replace(/^\[(?: |x|X)\][ \t]+/gm, "").replace(/`([^`\n]+)`/g, "$1").replace(/~~([^~\n]+)~~/g, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/\*([^*\n]+)\*/g, "$1").replace(/(^|[^\w])__([^_\n]+?)__(?=[^\w]|$)/g, "$1$2").replace(/(^|[^\w])_([^_\n]+?)_(?=[^\w]|$)/g, "$1$2").replace(/^#+ /gm, "").replace(/<((?:https?|mailto):[^>\s]+)>/g, "$1").replace(/\[([^\]\n]+)\]\[[^\]\n]*\]/g, "$1").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"))));
 }
 
-function comparableDocMarkdown(value: string): string {
-  return markdownEntities(markdownHtmlTags(markdownCombinedEmphasis(value.replace(/[ \t]{2,}(?=\r?\n|$)/g, "").replace(/\\([\\`*_{}\[\]()#+\-.!|=~])/g, "$1").replace(/\s+$/g, ""))));
+// Docs can export a real outer bullet as "> *" while leaving its children
+// unquoted. A Markdown quote looks identical, so consult the native paragraphs.
+export async function googleDocListMarkdown(markdown: string, wordExport: () => Promise<Uint8Array>): Promise<string> {
+  if (!/^> (?:\*|\d+\.) /m.test(markdown)) return markdown;
+  const doc = parseXml(zipText(unzipFiles(await wordExport()), "word/document.xml"));
+  const outer = new Set<string>(), other = new Set<string>();
+  const key = (s: string) => s.replace(/\s+/g, " ").trim();
+  for (const p of xmlDescendants(doc, "w:p")) {
+    const props = xmlChildren(p, "w:pPr")[0];
+    const numbering = props && xmlChildren(props, "w:numPr")[0];
+    const level = numbering && xmlChildren(numbering, "w:ilvl")[0]?.attributes.get("w:val");
+    const style = props && xmlChildren(props, "w:pStyle")[0]?.attributes.get("w:val");
+    const text = key(xmlDescendants(p, "w:t").map(xmlText).join(""));
+    (level === "0" && !/quote/i.test(style ?? "") ? outer : other).add(text);
+  }
+  let fence = "";
+  return markdown.split("\n").map(line => {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (marker) {
+      if (!fence) fence = marker[1]!;
+      else if (marker[1]!.startsWith(fence) && !marker[2]!.trim()) fence = "";
+      return line;
+    }
+    if (fence || !/^> (?:\*|\d+\.) /.test(line)) return line;
+    const text = key(markdownText(line));
+    return text && outer.has(text) && !other.has(text) ? line.slice(2) : line;
+  }).join("\n");
 }
 
-function docMarkdownEqual(left: string, right: string): boolean {
-  return comparableDocMarkdown(left) === comparableDocMarkdown(right);
-}
+type GoogleReadResult = FetchedDocument & { readRevision?: string };
 
-type TextEdit = Readonly<{ base: string; local: string; before: string; localBefore: string; after: string; localAfter: string }>;
-type MarkdownSpan = Readonly<{ start: number; end: number }>;
+async function fetchGoogleDocument(runtime: RuntimeCapabilities, source: Source, previous?: JsonValue, reuseNative?: (doc:NativeDocument)=>void, verifyRevision = false): Promise<GoogleReadResult> {
+  const id = (source["document_id"] as string | undefined) ?? source.identifier;
+  const key = resourceKey(source);
+  const gid = source["sheet_gid"] as string | null | undefined;
+  const tab = documentTab(source);
+  const query = new URLSearchParams();
+  if (gid !== undefined || source.type === "presentation") {
+    const slide = source.type === "presentation";
+    query.set("format", slide ? "pptx" : "csv");
+    if (gid != null) query.set("gid", gid);
+    if (key) query.set("resourcekey", key);
+    const url = `https://docs.google.com/${slide ? "presentation" : "spreadsheets"}/d/${encodeURIComponent(id)}/export?${query}`;
+    if (slide) {
+      const { bytes, title } = await googleExportBytes(runtime, url, "Slides PPTX export");
+      const markdown = slidesMarkdown(bytes);
+      return { title, markdown, data: { document_id: id, title, output_path: null, sheet_gid: null, markdown, rows: null, presentation: true } };
+    }
+    const { text, title } = await googleExport(runtime, url, "Sheets CSV export");
+    const rows = parseCsv(text), markdown = sheetMarkdown(rows);
+    return { title, markdown, data: { document_id: id, title, output_path: null, sheet_gid: gid ?? null, markdown, rows } };
+  }
 
-function textEdit(base: string, local: string): TextEdit {
-  let start = 0;
-  while (start < base.length && start < local.length && base[start] === local[start]) start += 1;
-  for (let window = 80; window >= 10; window -= 10) {
-    for (let baseEnd = start; baseEnd <= Math.min(base.length - window, start + 2000); baseEnd += 1) {
-      const anchor = base.slice(baseEnd, baseEnd + window);
-      const localEnd = local.indexOf(anchor, start);
-      if (localEnd !== -1 && localEnd <= start + 2000) return Object.freeze({ base: base.slice(start, baseEnd), local: local.slice(start, localEnd), before: base.slice(0, start), localBefore: "", after: base.slice(baseEnd), localAfter: local.slice(localEnd) });
+  const grant = await nativeDocsGrant(runtime, true);
+  const read = async (url: string) => {
+    const response = await googleRead(runtime, url, { headers: { Authorization: "Bearer " + grant!.token, ...(key && { "X-Goog-Drive-Resource-Keys": id + "/" + key }) }, redirect: "error" });
+    if (!response.ok) throw new Error("Google Docs export failed: HTTP " + response.status);
+    return response;
+  };
+  const snapshot = previous === undefined ? {} : objectValue(previous);
+  const identityFor = async (md: string, revision: string) => {
+    if (!grant?.canWrite || !hasDuplicateSlots(md)) return;
+    if (snapshot["position_revision"]===revision && snapshot["document_id"]===id && (snapshot["document_tab"]??null)===tab &&
+        snapshot["markdown"]===md && duplicateContext(md,md,revision,snapshot["duplicate_identity"]).identity) return snapshot["duplicate_identity"];
+    const native=await (await read("https://docs.googleapis.com/v1/documents/"+encodeURIComponent(id)+"?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE")).json() as NativeDocument;
+    const identity=captureDuplicateIdentity(native,id,revision,tab,md);
+    reuseNative?.(native);
+    return identity;
+  };
+  let readRevision: string | undefined, docTitle: string | undefined, legacyImages: string | undefined;
+  if (grant && (previous !== undefined || grant.canWrite)) {
+    const url = "https://docs.googleapis.com/v1/documents/" + encodeURIComponent(id) + "?fields=documentId,title,revisionId";
+    const meta = await (await read(url)).json() as { documentId?: string; title?: string; revisionId?: string };
+    if (meta.documentId !== id || typeof meta.title !== "string") throw new Error("Google Docs export returned unexpected document metadata");
+    readRevision = meta.revisionId; docTitle = meta.title;
+    // Only a successfully verified, revision-controlled batch sets this key.
+    // Never use Drive's version, ETag, or modifiedTime as a document revision.
+    if (readRevision && snapshot["verified_revision"] === readRevision && snapshot["document_id"] === id && (snapshot["document_tab"] ?? null) === tab && typeof snapshot["markdown"] === "string") {
+      if (snapshot["original_images"] === true || !snapshot["markdown"].includes("data:image/")) {
+        const identity=await identityFor(snapshot["markdown"],readRevision);
+        return { title: docTitle, markdown: snapshot["markdown"], readRevision, data: { ...snapshot, title: docTitle,
+          ...(identity ? {duplicate_identity:identity,position_revision:readRevision} : {}) } };
+      }
+      // Old verified snapshots embedded Google's display-size thumbnails.
+      legacyImages = snapshot["markdown"];
     }
   }
-  let baseEnd = base.length;
-  let localEnd = local.length;
-  while (baseEnd > start && localEnd > start && base[baseEnd - 1] === local[localEnd - 1]) { baseEnd -= 1; localEnd -= 1; }
-  return Object.freeze({ base: base.slice(start, baseEnd), local: local.slice(start, localEnd), before: base.slice(0, start), localBefore: "", after: base.slice(baseEnd), localAfter: local.slice(localEnd) });
-}
 
-function textEdits(base: string, local: string): readonly TextEdit[] {
-  const edits: TextEdit[] = [];
-  let basePrefix = "";
-  let localPrefix = "";
-  let baseRest = base;
-  let localRest = local;
-  while (baseRest !== localRest) {
-    const edit = textEdit(baseRest, localRest);
-    const before = `${basePrefix}${edit.before}`;
-    const localBefore = `${localPrefix}${edit.before}`;
-    edits.push(Object.freeze({ ...edit, before, localBefore }));
-    basePrefix = base.slice(0, base.length - edit.after.length);
-    localPrefix = local.slice(0, local.length - edit.localAfter.length);
-    baseRest = edit.after;
-    localRest = edit.localAfter;
-  }
-  return edits;
-}
-
-function inlineMarkdownSpans(value: string): readonly MarkdownSpan[] {
-  const spans: MarkdownSpan[] = [];
-  for (const pattern of [/\[[^\]\n]+\]\([^)]+\)/g, /!\[[^\]\n]*\]\([^)]+\)/g, /`[^`\n]+`/g, /~~[^~\n]+~~/g, /\*\*[^*\n]+\*\*/g, /\*[^*\n]+\*/g, /(^|[^\w])__[^_\n]+__(?=[^\w]|$)/g, /(^|[^\w])_[^_\n]+_(?=[^\w]|$)/g, /<((?:https?|mailto):[^>\s]+)>/g, /<\/?(?:u|sup|sub|mark|span)(?:\s+[^>]*)?>/gi]) {
-    let match = pattern.exec(value);
-    while (match !== null) {
-      spans.push(Object.freeze({ start: match.index, end: match.index + match[0]!.length }));
-      match = pattern.exec(value);
+  let title: string, markdown: string, archive: () => Promise<Uint8Array>;
+  if (grant?.driveExport && tab === null) {
+    // Drive export is unscoped and includes every tab. Never route an explicit
+    // tab, including t.0, through this endpoint.
+    const url = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id);
+    if (docTitle !== undefined) title = docTitle;
+    else {
+      const meta = await (await read(url + "?fields=id,name&supportsAllDrives=true")).json() as { id?: string; name?: string };
+      if (meta.id !== id || typeof meta.name !== "string") throw new Error("Google Docs export returned unexpected Drive file metadata");
+      title = meta.name;
     }
-  }
-  return spans;
-}
-
-function editTouchesMarkdownSpan(before: string, value: string, edited: string): boolean {
-  const start = before.length;
-  const end = start + edited.length;
-  return inlineMarkdownSpans(value).some((span) => start === end ? start > span.start && start < span.end : start < span.end && end > span.start);
-}
-
-function context(value: string, side: "before" | "after", length: number): string {
-  return side === "before" ? value.slice(Math.max(0, value.length - length)) : value.slice(0, length);
-}
-
-function followingWhitespaceEnd(text: string, index: number): number {
-  let end = index;
-  while (end < text.length && /\s/.test(text[end]!)) end += 1;
-  return end;
-}
-
-function docTextRange(text: string, edit: Readonly<{ base: string; before: string; after: string }>): Readonly<{ start: number; end: number }> {
-  const base = markdownText(edit.base);
-  const beforeText = markdownText(edit.before);
-  const afterText = markdownText(edit.after);
-  const candidates: number[] = [];
-  if (base === "") {
-    if (beforeText !== "") {
-      const anchor = context(beforeText, "before", Math.min(80, beforeText.length));
-      const trimmed = anchor.replace(/\s+$/g, "");
-      let index = 0;
-      for (;;) {
-        const found = text.indexOf(anchor, index);
-        if (found === -1) break;
-        candidates.push(found + anchor.length);
-        index = found + 1;
-      }
-      if (trimmed !== anchor) {
-        index = 0;
-        for (;;) {
-          const found = text.indexOf(trimmed, index);
-          if (found === -1) break;
-          candidates.push(followingWhitespaceEnd(text, found + trimmed.length));
-          index = found + 1;
-        }
-      }
-    }
-    if (afterText === "") {
-      candidates.push(text.length);
-    } else {
-      const anchor = context(afterText, "after", Math.min(80, afterText.length));
-      let index = 0;
-      for (;;) {
-        const found = text.indexOf(anchor, index);
-        if (found === -1) break;
-        candidates.push(found);
-        index = found + 1;
-      }
-    }
+    const format = (mime: string) => read(url + "/export?" + new URLSearchParams({ mimeType: mime }));
+    archive = async () => new Uint8Array(await (await format("application/zip")).arrayBuffer());
+    const text = await (await format("text/markdown")).text();
+    markdown = await googleDocListMarkdown(text, async () => new Uint8Array(await (await format("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).arrayBuffer()));
   } else {
-    let index = 0;
-    for (;;) {
-      const found = text.indexOf(base, index);
-      if (found === -1) break;
-      candidates.push(found);
-      index = found + 1;
-    }
+    query.set("format", "md");
+    if (key) query.set("resourcekey", key);
+    if (tab) query.set("tab", tab);
+    const url = `https://docs.google.com/document/d/${encodeURIComponent(id)}/export?${query}`;
+    const exp = await googleExport(runtime, url, "Docs Markdown export", grant?.token ?? null);
+    archive = async () => {
+      const zipped = new URL(url); zipped.searchParams.set("format", "zip");
+      return (await googleExportBytes(runtime, zipped.toString(), "Docs HTML archive", grant?.token ?? null)).bytes;
+    };
+    title = exp.title;
+    markdown = await googleDocListMarkdown(exp.text, async () => {
+      const word = new URL(url);
+      word.searchParams.set("format", "docx");
+      return (await googleExportBytes(runtime, word.toString(), "Docs Word export", grant?.token ?? null)).bytes;
+    });
   }
-  const uniqueCandidates = [...new Set(candidates)];
-  for (const length of [80, 40, 20, 10, 0]) {
-    const before = context(beforeText, "before", length);
-    const after = context(afterText, "after", length);
-    const matched = uniqueCandidates.filter((index) => text.slice(Math.max(0, index - before.length), index) === before && text.slice(index + base.length, index + base.length + after.length) === after);
-    if (matched.length === 1) return Object.freeze({ start: matched[0]!, end: matched[0]! + base.length });
+  // Bind the Markdown and original images to one revision before using them as a sync base.
+  const exported = markdown;
+  markdown = await docImages(markdown, archive);
+  if ((verifyRevision || markdown !== exported) && readRevision) {
+    const end = await (await read("https://docs.googleapis.com/v1/documents/" + encodeURIComponent(id) + "?fields=revisionId")).json() as { revisionId?: string };
+    if (end.revisionId !== readRevision) throw new StaleDocRevision(markdown !== exported
+      ? "Google Docs changed during image export; local copy preserved. Sync again."
+      : "Google Docs changed during Markdown export; local copy preserved. Sync again.");
   }
-  throw new Error("Google Docs local edit cannot be mapped to the live document text");
+  // Fetch the native formats only for a newly observed bounded duplicate.
+  const duplicateIdentity=readRevision ? await identityFor(markdown,readRevision) : undefined;
+  return { title, markdown, ...(readRevision ? { readRevision } : {}), data: { document_id: id, title, output_path: null, sheet_gid: null, markdown, rows: null, ...(duplicateIdentity ? {duplicate_identity:duplicateIdentity,verified_revision:readRevision!} : {}), ...(markdown.includes("data:image/") ? { original_images: true } : {}), ...(readRevision ? {position_revision: readRevision} : {}), ...(legacyImages === exported && readRevision ? {verified_revision: readRevision} : {}), ...(tab === null ? {} : { document_tab: tab }) } };
 }
 
-async function uploadDocText(runtime: RuntimeCapabilities, documentId: string, key: string | null, tab: string, baseMarkdown: string, localMarkdown: string): Promise<void> {
-  const edits = textEdits(baseMarkdown, localMarkdown);
-  if (edits.some((edit) => editTouchesMarkdownSpan(edit.before, baseMarkdown, edit.base) || editTouchesMarkdownSpan(edit.localBefore, localMarkdown, edit.local))) throw new Error("Google Docs sync cannot preserve formatting in edited text");
-  const editUrl = docEditUrl(documentId, key, tab);
-  const session = docSession(await googleText(runtime, editUrl, "Docs editor"));
-  const ranges = edits.map((edit) => ({ edit, range: docTextRange(session.text, edit) })).sort((left, right) => right.range.start - left.range.start);
-  const sid = runtime.clock.now().getTime().toString(16).padStart(16, "0").slice(-16);
-  const commands = ranges.flatMap(({ edit, range }) => [
-    ...(range.start === range.end ? [] : [{ ty: "ds", si: range.start + 1, ei: range.end }]),
-    ...(edit.local === "" ? [] : [{ ty: "is", ibi: range.start + 1, s: markdownText(edit.local) }]),
-  ]);
-  const params = new URLSearchParams({ id: documentId, sid, vc: "1", c: "1", w: "1", flr: "0", smv: "2147483647", smb: "[2147483647, AAE=]", token: session.token, ouid: session.ouid, includes_info_params: "true", cros_files: "false", nded: "false", tab });
-  const body = new URLSearchParams({ rev: String(session.revision), bundles: JSON.stringify([{ commands, sid, reqId: 0 }]) });
-  const response = await runtime.http.request(`https://docs.google.com/document/d/${encodeURIComponent(documentId)}/save?${params}`, { method: "POST", headers: { Cookie: await cookieHeader(runtime), "content-type": "application/x-www-form-urlencoded;charset=UTF-8", origin: "https://docs.google.com", referer: editUrl }, body: body.toString() });
-  if (response.status === 401 || response.status === 403) throw cookieAuthenticationError();
-  if (!response.ok) throw new Error(`Google Docs save failed: HTTP ${response.status}`);
-  const text = await response.text();
-  const result = saveResult(text, "Docs");
-  if (result["revisionRanges"] === undefined) throw new Error("Google Docs save failed: missing revision ranges");
-}
-
-async function fetchGoogleDocument(runtime: RuntimeCapabilities, source: Source): Promise<FetchedDocument> {
-  const documentId = (source["document_id"] as string | undefined) ?? source.identifier;
-  let sheetGid: string | null = null;
-  let exportUrl: string;
-  let label: string;
-  if (source["sheet_gid"] !== undefined) {
-    const gid = source["sheet_gid"] as string | null;
-    const query = new URLSearchParams({ format: "csv" });
-    if (gid !== null) query.set("gid", gid);
-    const key = resourceKey(source);
-    if (key !== null) query.set("resourcekey", key);
-    exportUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(documentId)}/export?${query}`;
-    label = "Sheets CSV export";
-    sheetGid = gid;
-  } else if (source.type === "presentation") {
-    const query = new URLSearchParams({ format: "pptx" });
-    const key = resourceKey(source);
-    if (key !== null) query.set("resourcekey", key);
-    exportUrl = `https://docs.google.com/presentation/d/${encodeURIComponent(documentId)}/export?${query}`;
-    label = "Slides PPTX export";
-  } else {
-    const query = new URLSearchParams({ format: "md" });
-    const key = resourceKey(source);
-    if (key !== null) query.set("resourcekey", key);
-    const tab = documentTab(source);
-    if (tab !== null) query.set("tab", tab);
-    exportUrl = `https://docs.google.com/document/d/${encodeURIComponent(documentId)}/export?${query}`;
-    label = "Docs Markdown export";
+async function synchronizeGoogleDocument(runtime: RuntimeCapabilities, url: string, source: Source, base: JsonValue, markdown: string, observeRemote?: (remote: FetchedDocument) => void | Promise<void>, requireConditionalWrite = false, retryStaleRevision = true): Promise<SynchronizedDocument> {
+  const verifyRevision = observeRemote !== undefined || requireConditionalWrite;
+  let nativeDocument: NativeDocument | undefined;
+  const retry = () => synchronizeGoogleDocument(runtime, url, source, base, markdown, observeRemote, requireConditionalWrite, false);
+  let remote: GoogleReadResult;
+  try {
+    remote = await fetchGoogleDocument(runtime, source, base, doc => { nativeDocument = doc; }, verifyRevision);
+  } catch (error) {
+    if (retryStaleRevision && error instanceof StaleDocRevision && verifyRevision) return retry();
+    throw error;
   }
-  if (source.type === "presentation") {
-    const exported = await googleExportBytes(runtime, exportUrl, label);
-    const markdown = slidesMarkdown(exported.bytes);
-    return Object.freeze({ title: exported.title, markdown, data: { document_id: documentId, title: exported.title, output_path: null, sheet_gid: sheetGid, markdown, rows: null, presentation: true } });
-  }
-  const exported = await googleExport(runtime, exportUrl, label);
-  const rows = source["sheet_gid"] === undefined ? null : parseCsv(exported.text);
-  const markdown = rows === null ? exported.text : sheetMarkdown(rows);
-  const tab = source["sheet_gid"] === undefined ? documentTab(source) : null;
-  return Object.freeze({ title: exported.title, markdown, data: { document_id: documentId, title: exported.title, output_path: null, sheet_gid: sheetGid, markdown, rows, ...(tab === null ? {} : { document_tab: tab }) } });
-}
-
-async function synchronizeGoogleDocument(runtime: RuntimeCapabilities, _url: string, source: Source, base: JsonValue, markdown: string): Promise<FetchedDocument> {
-  const remote = await fetchGoogleDocument(runtime, source);
+  await observeRemote?.(remote);
   if (source.type === "presentation") {
     const baseMarkdown = objectValue(base)["markdown"];
     if (typeof baseMarkdown !== "string") throw new Error("Google sync base must include markdown");
@@ -780,7 +806,7 @@ async function synchronizeGoogleDocument(runtime: RuntimeCapabilities, _url: str
   const baseMarkdown = objectValue(base)["markdown"];
   const label = source["sheet_gid"] === undefined ? "Google Docs" : "Google Sheets";
   if (typeof baseMarkdown !== "string") throw new Error("Google sync base must include markdown");
-  if (source["sheet_gid"] === undefined && (docMarkdownEqual(markdown, baseMarkdown) || docMarkdownEqual(markdown, remote.markdown))) return remote;
+  if (source["sheet_gid"] === undefined && (markdown.trimEnd() === baseMarkdown.trimEnd() || markdown.trimEnd() === remote.markdown.trimEnd())) return { ...remote, wroteRemote: false };
   if (source["sheet_gid"] !== undefined) {
     const baseObject = objectValue(base);
     if (baseObject["rows"] === undefined) {
@@ -796,19 +822,49 @@ async function synchronizeGoogleDocument(runtime: RuntimeCapabilities, _url: str
     if (cells.length === 0) return remote;
     const formula = cells.find((cell) => formulaLikeCell(cell.value));
     if (formula !== undefined) throw new Error(`Google Sheets sync cannot upload formula-like cell text at row ${formula.row + 1}, column ${formula.column + 1}\nPrefix it with an apostrophe or rewrite it as plain text before syncing.`);
+    if (requireConditionalWrite) throw new Error("Google Sheets cannot condition a save on the revision read. Local draft preserved; apply the edit in Google Sheets.");
     await uploadSheetRows(runtime, (source["document_id"] as string | undefined) ?? source.identifier, source["sheet_gid"] as string | null, resourceKey(source), cells);
     const uploaded = await fetchGoogleDocument(runtime, source);
     if (!rowsEqual(stringRows(objectValue(uploaded.data)["rows"]!), localRows)) throw new Error("Google Sheets save verification failed");
     return uploaded;
   }
-  if (source["sheet_gid"] === undefined && docMarkdownEqual(remote.markdown, baseMarkdown)) {
-    if (markdownText(markdown) === markdownText(baseMarkdown)) throw new Error("Google Docs sync cannot upload formatting-only Markdown edits");
-    await uploadDocText(runtime, (source["document_id"] as string | undefined) ?? source.identifier, resourceKey(source), documentTab(source) ?? "t.0", baseMarkdown, markdown);
-    const uploaded = await fetchGoogleDocument(runtime, source);
-    if (!docMarkdownEqual(uploaded.markdown, markdown)) throw new Error("Google Docs save verification failed");
-    return uploaded;
+  if (documentTab(source) === "t.0" && objectValue(base)["document_id"] && !objectValue(base)["document_tab"] && baseMarkdown !== remote.markdown) {
+    throw new Error("Google Docs saved snapshot predates explicit tab selection. Keep the local edits and reconcile them with a fresh download of this tab.");
   }
-  throw new Error(`${label} changed remotely and locally. Resolve the conflict in ${label} or the local Markdown file before syncing again.`);
+  if (baseMarkdown !== remote.markdown && alreadyAppliedPlainLabelMove(baseMarkdown, markdown, remote.markdown)) return { ...remote, wroteRemote: false };
+  const merged = mergeDocBlocks(baseMarkdown, markdown, remote.markdown, nativeDocMarkdownEqual);
+  if (merged === remote.markdown) return { ...remote, wroteRemote: false };
+  const id = (source["document_id"] as string | undefined) ?? source.identifier;
+  const key = resourceKey(source), tab = documentTab(source);
+  const snapshot = objectValue(base);
+  // A same-looking paragraph can move (or be recreated) without changing
+  // Markdown. Positional lookup needs the actual revision of the local base.
+  const sameBase = baseMarkdown === remote.markdown || (snapshot["verified_revision"] !== undefined && snapshot["verified_revision"] === objectValue(remote.data)["verified_revision"]);
+  const positionRevision = snapshot["document_id"] === id && (snapshot["document_tab"] ?? null) === tab && sameBase
+    ? snapshot["position_revision"] ?? snapshot["verified_revision"] : undefined;
+  let wroteRemote = false, writtenRevision: string | undefined;
+  let native: boolean;
+  try {
+    native = await tryUploadDocBlocks(runtime, id, key, tab, remote.markdown, merged,
+      async revision => {
+        if (remote.readRevision === revision) return remote.markdown;
+        if (remote.readRevision || requireConditionalWrite) throw new StaleDocRevision("Google Docs changed before writing; sync again.");
+        return (await fetchGoogleDocument(runtime, source)).markdown;
+      },
+      revision => { wroteRemote = true; writtenRevision = revision; }, typeof positionRevision === "string" ? positionRevision : undefined,
+      duplicateContext(baseMarkdown,markdown,snapshot["position_revision"],snapshot["document_id"]===id && (snapshot["document_tab"]??null)===tab ? snapshot["duplicate_identity"] : undefined), nativeDocument);
+  } catch (error) {
+    // Re-read and merge the original draft; never replay old offsets or an uncertain write.
+    if (retryStaleRevision && error instanceof StaleDocRevision) return retry();
+    throw error;
+  }
+  if (!native) throw new Error("Google Docs uploads require an OAuth token with drive, drive.file, or both documents and drive.readonly scopes. Set GOOGLE_DOCS_TOKEN_FILE or GOOGLE_FORMS_TOKEN_FILE. Browser login supports downloads only.");
+  const uploaded = await fetchGoogleDocument(runtime, source, {}, undefined, verifyRevision);
+  if (!nativeDocMarkdownEqual(uploaded.markdown, merged)) throw new Error("Google Docs save verification failed");
+  if (writtenRevision && writtenRevision === uploaded.readRevision) {
+    return { ...uploaded, wroteRemote, data: { ...objectValue(uploaded.data), verified_revision: writtenRevision } };
+  }
+  return { ...uploaded, wroteRemote };
 }
 
 export const googleDocsService = defineService<RuntimeCapabilities>({
@@ -827,9 +883,10 @@ export const googleDocsService = defineService<RuntimeCapabilities>({
       return Object.freeze({ service: "google-docs", identifier: `${documentId}#gid=${gid ?? "default"}`, type: "spreadsheet", document_id: documentId, sheet_gid: gid, ...resource_key });
     }
     const tab = urlParam(url, "tab");
-    if (tab !== null && tab !== "" && tab !== "t.0") return Object.freeze({ service: "google-docs", identifier: `${documentId}#tab=${tab}`, type: "document", document_id: documentId, document_tab: tab, ...resource_key });
+    if (tab !== null && tab !== "") return Object.freeze({ service: "google-docs", identifier: `${documentId}#tab=${tab}`, type: "document", document_id: documentId, document_tab: tab, ...resource_key });
     return Object.freeze({ service: "google-docs", identifier: documentId, type: "document", ...resource_key });
   },
   fetch: (runtime, _url, source) => fetchGoogleDocument(runtime, source),
-  synchronize: (runtime, url, source, base, markdown) => synchronizeGoogleDocument(runtime, url, source, base, markdown),
+  mergeDrafts: (base, editor, shell) => mergeDocBlocks(base, editor, shell),
+  synchronize: (runtime, url, source, base, markdown, _path, observeRemote, requireConditionalWrite) => synchronizeGoogleDocument(runtime, url, source, base, markdown, observeRemote, requireConditionalWrite),
 });

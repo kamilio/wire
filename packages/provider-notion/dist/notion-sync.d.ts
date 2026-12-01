@@ -1,4 +1,4 @@
-import type { DownloadedDocument, DownloadWriter, FetchedDocument, JsonObject, JsonValue, Source, UploadedDocument } from "wire-core";
+import type { AddMarkdown, DownloadedDocument, DownloadWriter, FetchedDocument, JsonObject, JsonValue, Source, SynchronizedDocument, UploadedDocument } from "wire-core";
 import type { RuntimeCapabilities } from "wire-core";
 export type NotionRichText = JsonValue[][];
 export type NotionBlock = Readonly<{
@@ -51,9 +51,32 @@ export declare function diffNotionBlockTrees(remoteTree: NotionTree, localBlocks
 }>;
 export declare function renderNotionTreeToMarkdown(tree: NotionTree, mentions?: UserMentions, emailMentions?: EmailMentions, download?: boolean): string;
 export declare function lookupNotionUsers(runtime: RuntimeCapabilities, query: string): Promise<readonly JsonObject[]>;
+export declare function searchNotion(runtime: RuntimeCapabilities, query: string, options: {
+    filters: JsonObject;
+    sort: JsonObject;
+    limit: number;
+    spaceId?: string;
+}): Promise<{
+    spaceId: string;
+    total: number;
+    results: {
+        created_by: string | undefined;
+        last_edited_by: string | undefined;
+        id: string;
+        title: string;
+        url: string;
+        excerpt: string;
+        created_by_id: string;
+        last_edited_by_id: string;
+        created_time: number;
+        last_edited_time: number;
+    }[];
+}[]>;
+export declare function shareNotionWithOrg(runtime: RuntimeCapabilities, identifier: string): Promise<string>;
 export declare function fetchNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source): Promise<FetchedDocument>;
-export declare function downloadNotionDirectory(runtime: RuntimeCapabilities, url: string, source: Source, write: DownloadWriter): Promise<DownloadedDocument | null>;
-export declare function uploadNotionDocument(runtime: RuntimeCapabilities, markdown: string, _markdownPath: string): Promise<UploadedDocument>;
-export declare function synchronizeNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, base: JsonValue, markdown: string, _markdownPath: string): Promise<FetchedDocument>;
+export declare function downloadNotionDirectory(runtime: RuntimeCapabilities, url: string, source: Source, write: DownloadWriter, _addMarkdown?: AddMarkdown, destination?: string): Promise<DownloadedDocument | null>;
+export declare function materializeNotionDocument(runtime: RuntimeCapabilities, document: FetchedDocument, markdownPath: string, previous?: JsonValue): Promise<FetchedDocument>;
+export declare function uploadNotionDocument(runtime: RuntimeCapabilities, markdown: string, markdownPath: string): Promise<UploadedDocument>;
+export declare function synchronizeNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string, observeRemote?: (remote: FetchedDocument) => void | Promise<void>, requireConditionalWrite?: boolean): Promise<SynchronizedDocument>;
 export {};
 //# sourceMappingURL=notion-sync.d.ts.map

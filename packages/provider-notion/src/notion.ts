@@ -11,6 +11,6 @@ export const notionService = defineService<RuntimeCapabilities>({
   fetch: fetchNotionDocument,
   download: downloadNotionDirectory,
   materialize: materializeNotionDocument,
-  synchronize: (runtime, url, source, base, markdown, markdownPath) => synchronizeNotionDocument(runtime, url, source, base, markdown, markdownPath),
+  synchronize: synchronizeNotionDocument,
   upload: uploadNotionDocument,
 });

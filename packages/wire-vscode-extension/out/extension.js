@@ -344,8 +344,8 @@ var require_errors = __commonJS({
       code: {
         enumerable: true,
         get: function() {
-          var code = DOMExceptionNames.indexOf(this.name);
-          if (isValidDomExceptionCode(code)) return code;
+          var code3 = DOMExceptionNames.indexOf(this.name);
+          if (isValidDomExceptionCode(code3)) return code3;
           return 0;
         }
       }
@@ -658,32 +658,32 @@ var require_dom = __commonJS({
     function validateAndExtract(namespace, qualifiedName) {
       validateQualifiedName(qualifiedName);
       namespace = namespace || null;
-      var prefix = null;
+      var prefix2 = null;
       var localName = qualifiedName;
       if (qualifiedName.indexOf(":") >= 0) {
         var splitResult = qualifiedName.split(":");
-        prefix = splitResult[0];
+        prefix2 = splitResult[0];
         localName = splitResult[1];
       }
-      if (prefix !== null && namespace === null) {
+      if (prefix2 !== null && namespace === null) {
         throw new DOMException(DOMException.NAMESPACE_ERR, "prefix is non-null and namespace is null");
       }
-      if (prefix === "xml" && namespace !== conventions.NAMESPACE.XML) {
+      if (prefix2 === "xml" && namespace !== conventions.NAMESPACE.XML) {
         throw new DOMException(DOMException.NAMESPACE_ERR, 'prefix is "xml" and namespace is not the XML namespace');
       }
-      if ((prefix === "xmlns" || qualifiedName === "xmlns") && namespace !== conventions.NAMESPACE.XMLNS) {
+      if ((prefix2 === "xmlns" || qualifiedName === "xmlns") && namespace !== conventions.NAMESPACE.XMLNS) {
         throw new DOMException(
           DOMException.NAMESPACE_ERR,
           'either qualifiedName or prefix is "xmlns" and namespace is not the XMLNS namespace'
         );
       }
-      if (namespace === conventions.NAMESPACE.XMLNS && prefix !== "xmlns" && qualifiedName !== "xmlns") {
+      if (namespace === conventions.NAMESPACE.XMLNS && prefix2 !== "xmlns" && qualifiedName !== "xmlns") {
         throw new DOMException(
           DOMException.NAMESPACE_ERR,
           'namespace is the XMLNS namespace and neither qualifiedName nor prefix is "xmlns"'
         );
       }
-      return [namespace, prefix, localName];
+      return [namespace, prefix2, localName];
     }
     function copy(src, dest) {
       for (var p in src) {
@@ -1752,13 +1752,13 @@ var require_dom = __commonJS({
        * @see https://www.w3.org/TR/DOM-Level-3-Core/core.html#Node3-lookupNamespaceURI
        * @prettierignore
        */
-      lookupNamespaceURI: function(prefix) {
+      lookupNamespaceURI: function(prefix2) {
         var el = this;
         while (el) {
           var map = el._nsMap;
           if (map) {
-            if (hasOwn(map, prefix)) {
-              return map[prefix];
+            if (hasOwn(map, prefix2)) {
+              return map[prefix2];
             }
           }
           el = el.nodeType == ATTRIBUTE_NODE ? el.ownerDocument : el.parentNode;
@@ -1787,8 +1787,8 @@ var require_dom = __commonJS({
        * @prettierignore
        */
       isDefaultNamespace: function(namespaceURI) {
-        var prefix = this.lookupPrefix(namespaceURI);
-        return prefix == null;
+        var prefix2 = this.lookupPrefix(namespaceURI);
+        return prefix2 == null;
       },
       /**
        * Compares the reference node with a node with regard to their position in the document and
@@ -1879,8 +1879,8 @@ var require_dom = __commonJS({
         }
       });
     }
-    function walkDOM(node, context2, callbacks) {
-      var stack = [{ node, context: context2, phase: walkDOM.ENTER }];
+    function walkDOM(node, context, callbacks) {
+      var stack = [{ node, context, phase: walkDOM.ENTER }];
       while (stack.length > 0) {
         var frame = stack.pop();
         if (frame.phase === walkDOM.ENTER) {
@@ -2798,11 +2798,11 @@ var require_dom = __commonJS({
       }
       var buf = [];
       var refNode = this.nodeType === DOCUMENT_NODE && this.documentElement || this;
-      var prefix = refNode.prefix;
+      var prefix2 = refNode.prefix;
       var uri = refNode.namespaceURI;
-      if (uri && prefix == null) {
-        var prefix = refNode.lookupPrefix(uri);
-        if (prefix == null) {
+      if (uri && prefix2 == null) {
+        var prefix2 = refNode.lookupPrefix(uri);
+        if (prefix2 == null) {
           var visibleNamespaces = [
             { namespace: uri, prefix: null }
             //{namespace:uri,prefix:''}
@@ -2813,18 +2813,18 @@ var require_dom = __commonJS({
       return buf.join("");
     }
     function needNamespaceDefine(node, isHTML, visibleNamespaces) {
-      var prefix = node.prefix || "";
+      var prefix2 = node.prefix || "";
       var uri = node.namespaceURI;
       if (!uri) {
         return false;
       }
-      if (prefix === "xml" && uri === NAMESPACE.XML || uri === NAMESPACE.XMLNS) {
+      if (prefix2 === "xml" && uri === NAMESPACE.XML || uri === NAMESPACE.XMLNS) {
         return false;
       }
       var i = visibleNamespaces.length;
       while (i--) {
         var ns = visibleNamespaces[i];
-        if (ns.prefix === prefix) {
+        if (ns.prefix === prefix2) {
           return ns.namespace !== uri;
         }
       }
@@ -5454,13 +5454,13 @@ var require_sax = __commonJS({
       if (source.indexOf(g2.UNICODE_REPLACEMENT_CHARACTER) >= 0) {
         errorHandler.warning("Unicode replacement character detected, source encoding issues?");
       }
-      function fixedFromCharCode(code) {
-        if (code > 65535) {
-          code -= 65536;
-          var surrogate1 = 55296 + (code >> 10), surrogate2 = 56320 + (code & 1023);
+      function fixedFromCharCode(code3) {
+        if (code3 > 65535) {
+          code3 -= 65536;
+          var surrogate1 = 55296 + (code3 >> 10), surrogate2 = 56320 + (code3 & 1023);
           return String.fromCharCode(surrogate1, surrogate2);
         } else {
-          return String.fromCharCode(code);
+          return String.fromCharCode(code3);
         }
       }
       function entityReplacer(a2) {
@@ -5576,9 +5576,9 @@ var require_sax = __commonJS({
               var localNSMap = config2.localNSMap;
               domBuilder.endElement(config2.uri, config2.localName, currentTagName);
               if (localNSMap) {
-                for (var prefix in localNSMap) {
-                  if (hasOwn(localNSMap, prefix)) {
-                    domBuilder.endPrefixMapping(prefix);
+                for (var prefix2 in localNSMap) {
+                  if (hasOwn(localNSMap, prefix2)) {
+                    domBuilder.endPrefixMapping(prefix2);
                   }
                 }
               }
@@ -5840,12 +5840,12 @@ var require_sax = __commonJS({
         var value = a.value;
         var nsp = qName.indexOf(":");
         if (nsp > 0) {
-          var prefix = a.prefix = qName.slice(0, nsp);
+          var prefix2 = a.prefix = qName.slice(0, nsp);
           var localName = qName.slice(nsp + 1);
-          var nsPrefix = prefix === "xmlns" && localName;
+          var nsPrefix = prefix2 === "xmlns" && localName;
         } else {
           localName = qName;
-          prefix = null;
+          prefix2 = null;
           nsPrefix = qName === "xmlns" && "";
         }
         a.localName = localName;
@@ -5873,20 +5873,20 @@ var require_sax = __commonJS({
       }
       var nsp = tagName.indexOf(":");
       if (nsp > 0) {
-        prefix = el.prefix = tagName.slice(0, nsp);
+        prefix2 = el.prefix = tagName.slice(0, nsp);
         localName = el.localName = tagName.slice(nsp + 1);
       } else {
-        prefix = null;
+        prefix2 = null;
         localName = el.localName = tagName;
       }
-      var ns = el.uri = currentNSMap[prefix || ""];
+      var ns = el.uri = currentNSMap[prefix2 || ""];
       domBuilder.startElement(ns, localName, tagName, el);
       if (el.closed) {
         domBuilder.endElement(ns, localName, tagName);
         if (localNSMap) {
-          for (prefix in localNSMap) {
-            if (hasOwn(localNSMap, prefix)) {
-              domBuilder.endPrefixMapping(prefix);
+          for (prefix2 in localNSMap) {
+            if (hasOwn(localNSMap, prefix2)) {
+              domBuilder.endPrefixMapping(prefix2);
             }
           }
         }
@@ -6318,9 +6318,9 @@ var require_dom_parser = __commonJS({
       endElement: function(namespaceURI, localName, qName) {
         this.currentElement = this.currentElement.parentNode;
       },
-      startPrefixMapping: function(prefix, uri) {
+      startPrefixMapping: function(prefix2, uri) {
       },
-      endPrefixMapping: function(prefix) {
+      endPrefixMapping: function(prefix2) {
       },
       processingInstruction: function(target, data) {
         var ins = this.doc.createProcessingInstruction(target, data);
@@ -6791,8 +6791,8 @@ var require_directives = __commonJS({
               if (parts.length < 2)
                 return false;
             }
-            const [handle, prefix] = parts;
-            this.tags[handle] = prefix;
+            const [handle, prefix2] = parts;
+            this.tags[handle] = prefix2;
             return true;
           }
           case "%YAML": {
@@ -6842,10 +6842,10 @@ var require_directives = __commonJS({
         const [, handle, suffix] = source.match(/^(.*!)([^!]*)$/s);
         if (!suffix)
           onError(`The ${source} tag has no suffix`);
-        const prefix = this.tags[handle];
-        if (prefix) {
+        const prefix2 = this.tags[handle];
+        if (prefix2) {
           try {
-            return prefix + decodeURIComponent(suffix);
+            return prefix2 + decodeURIComponent(suffix);
           } catch (error) {
             onError(String(error));
             return null;
@@ -6861,9 +6861,9 @@ var require_directives = __commonJS({
        * taking into account current tag prefixes and defaults.
        */
       tagString(tag) {
-        for (const [handle, prefix] of Object.entries(this.tags)) {
-          if (tag.startsWith(prefix))
-            return handle + escapeTagName(tag.substring(prefix.length));
+        for (const [handle, prefix2] of Object.entries(this.tags)) {
+          if (tag.startsWith(prefix2))
+            return handle + escapeTagName(tag.substring(prefix2.length));
         }
         return tag[0] === "!" ? tag : `!<${tag}>`;
       }
@@ -6880,11 +6880,11 @@ var require_directives = __commonJS({
           tagNames = Object.keys(tags);
         } else
           tagNames = [];
-        for (const [handle, prefix] of tagEntries) {
-          if (handle === "!!" && prefix === "tag:yaml.org,2002:")
+        for (const [handle, prefix2] of tagEntries) {
+          if (handle === "!!" && prefix2 === "tag:yaml.org,2002:")
             continue;
-          if (!doc || tagNames.some((tn) => tn.startsWith(prefix)))
-            lines.push(`%TAG ${handle} ${prefix}`);
+          if (!doc || tagNames.some((tn) => tn.startsWith(prefix2)))
+            lines.push(`%TAG ${handle} ${prefix2}`);
         }
         return lines.join("\n");
       }
@@ -6919,14 +6919,14 @@ var require_anchors = __commonJS({
       });
       return anchors;
     }
-    function findNewAnchor(prefix, exclude) {
+    function findNewAnchor(prefix2, exclude) {
       for (let i = 1; true; ++i) {
-        const name = `${prefix}${i}`;
+        const name = `${prefix2}${i}`;
         if (!exclude.has(name))
           return name;
       }
     }
-    function createNodeAnchors(doc, prefix) {
+    function createNodeAnchors(doc, prefix2) {
       const aliasObjects = [];
       const sourceObjects = /* @__PURE__ */ new Map();
       let prevAnchors = null;
@@ -6934,7 +6934,7 @@ var require_anchors = __commonJS({
         onAnchor: (source) => {
           aliasObjects.push(source);
           prevAnchors ?? (prevAnchors = anchorNames(doc));
-          const anchor = findNewAnchor(prefix, prevAnchors);
+          const anchor = findNewAnchor(prefix2, prevAnchors);
           prevAnchors.add(anchor);
           return anchor;
         },
@@ -7634,28 +7634,28 @@ var require_stringifyString = __commonJS({
       return true;
     }
     function doubleQuotedString(value, ctx) {
-      const json = JSON.stringify(value);
+      const json2 = JSON.stringify(value);
       if (ctx.options.doubleQuotedAsJSON)
-        return json;
+        return json2;
       const { implicitKey } = ctx;
       const minMultiLineLength = ctx.options.doubleQuotedMinMultiLineLength;
       const indent = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
       let str = "";
       let start = 0;
-      for (let i = 0, ch = json[i]; ch; ch = json[++i]) {
-        if (ch === " " && json[i + 1] === "\\" && json[i + 2] === "n") {
-          str += json.slice(start, i) + "\\ ";
+      for (let i = 0, ch = json2[i]; ch; ch = json2[++i]) {
+        if (ch === " " && json2[i + 1] === "\\" && json2[i + 2] === "n") {
+          str += json2.slice(start, i) + "\\ ";
           i += 1;
           start = i;
           ch = "\\";
         }
         if (ch === "\\")
-          switch (json[i + 1]) {
+          switch (json2[i + 1]) {
             case "u":
               {
-                str += json.slice(start, i);
-                const code = json.substr(i + 2, 4);
-                switch (code) {
+                str += json2.slice(start, i);
+                const code3 = json2.substr(i + 2, 4);
+                switch (code3) {
                   case "0000":
                     str += "\\0";
                     break;
@@ -7681,26 +7681,26 @@ var require_stringifyString = __commonJS({
                     str += "\\P";
                     break;
                   default:
-                    if (code.substr(0, 2) === "00")
-                      str += "\\x" + code.substr(2);
+                    if (code3.substr(0, 2) === "00")
+                      str += "\\x" + code3.substr(2);
                     else
-                      str += json.substr(i, 6);
+                      str += json2.substr(i, 6);
                 }
                 i += 5;
                 start = i + 1;
               }
               break;
             case "n":
-              if (implicitKey || json[i + 2] === '"' || json.length < minMultiLineLength) {
+              if (implicitKey || json2[i + 2] === '"' || json2.length < minMultiLineLength) {
                 i += 1;
               } else {
-                str += json.slice(start, i) + "\n\n";
-                while (json[i + 2] === "\\" && json[i + 3] === "n" && json[i + 4] !== '"') {
+                str += json2.slice(start, i) + "\n\n";
+                while (json2[i + 2] === "\\" && json2[i + 3] === "n" && json2[i + 4] !== '"') {
                   str += "\n";
                   i += 2;
                 }
                 str += indent;
-                if (json[i + 2] === " ")
+                if (json2[i + 2] === " ")
                   str += "\\";
                 i += 1;
                 start = i + 1;
@@ -7710,7 +7710,7 @@ var require_stringifyString = __commonJS({
               i += 1;
           }
       }
-      str = start ? str + json.slice(start) : json;
+      str = start ? str + json2.slice(start) : json2;
       return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_QUOTED, getFoldOptions(ctx, false));
     }
     function singleQuotedString(value, ctx) {
@@ -8925,10 +8925,10 @@ var require_int = __commonJS({
     var stringifyNumber = require_stringifyNumber();
     var intIdentify = (value) => typeof value === "bigint" || Number.isInteger(value);
     var intResolve = (str, offset, radix, { intAsBigInt }) => intAsBigInt ? BigInt(str) : parseInt(str.substring(offset), radix);
-    function intStringify(node, radix, prefix) {
+    function intStringify(node, radix, prefix2) {
       const { value } = node;
       if (intIdentify(value) && value >= 0)
-        return prefix + value.toString(radix);
+        return prefix2 + value.toString(radix);
       return stringifyNumber.stringifyNumber(node);
     }
     var intOct = {
@@ -9390,11 +9390,11 @@ var require_int2 = __commonJS({
       const n = parseInt(str, radix);
       return sign === "-" ? -1 * n : n;
     }
-    function intStringify(node, radix, prefix) {
+    function intStringify(node, radix, prefix2) {
       const { value } = node;
       if (intIdentify(value)) {
         const str = value.toString(radix);
-        return value < 0 ? "-" + prefix + str.substr(1) : prefix + str;
+        return value < 0 ? "-" + prefix2 + str.substr(1) : prefix2 + str;
       }
       return stringifyNumber.stringifyNumber(node);
     }
@@ -10132,11 +10132,11 @@ var require_Document = __commonJS({
           throw new Error(`With a null YAML version, the { schema: Schema } option is required`);
       }
       // json & jsonArg are only used from toJSON()
-      toJS({ json, jsonArg, mapAsMap, maxAliasCount, onAnchor, reviver } = {}) {
+      toJS({ json: json2, jsonArg, mapAsMap, maxAliasCount, onAnchor, reviver } = {}) {
         const ctx = {
           anchors: /* @__PURE__ */ new Map(),
           doc: this,
-          keep: !json,
+          keep: !json2,
           mapAsMap: mapAsMap === true,
           mapKeyWarned: false,
           maxAliasCount: typeof maxAliasCount === "number" ? maxAliasCount : 100
@@ -10181,22 +10181,22 @@ var require_errors2 = __commonJS({
   "../../node_modules/toolcraft/node_modules/yaml/dist/errors.js"(exports2) {
     "use strict";
     var YAMLError = class extends Error {
-      constructor(name, pos, code, message) {
+      constructor(name, pos, code3, message) {
         super();
         this.name = name;
-        this.code = code;
+        this.code = code3;
         this.message = message;
         this.pos = pos;
       }
     };
     var YAMLParseError = class extends YAMLError {
-      constructor(pos, code, message) {
-        super("YAMLParseError", pos, code, message);
+      constructor(pos, code3, message) {
+        super("YAMLParseError", pos, code3, message);
       }
     };
     var YAMLWarning = class extends YAMLError {
-      constructor(pos, code, message) {
-        super("YAMLWarning", pos, code, message);
+      constructor(pos, code3, message) {
+        super("YAMLWarning", pos, code3, message);
       }
     };
     var prettifyError = (src, lc) => (error) => {
@@ -11105,7 +11105,7 @@ var require_resolve_flow_scalar = __commonJS({
       const { offset, type, source, end } = scalar;
       let _type;
       let value;
-      const _onError = (rel, code, msg) => onError(offset + rel, code, msg);
+      const _onError = (rel, code3, msg) => onError(offset + rel, code3, msg);
       switch (type) {
         case "scalar":
           _type = Scalar.Scalar.PLAIN;
@@ -11302,9 +11302,9 @@ var require_resolve_flow_scalar = __commonJS({
     function parseCharCode(source, offset, length, onError) {
       const cc = source.substr(offset, length);
       const ok = cc.length === length && /^[0-9a-fA-F]+$/.test(cc);
-      const code = ok ? parseInt(cc, 16) : NaN;
+      const code3 = ok ? parseInt(cc, 16) : NaN;
       try {
-        return String.fromCodePoint(code);
+        return String.fromCodePoint(code3);
       } catch {
         const raw = source.substr(offset - 2, length + 2);
         onError(offset - 2, "BAD_DQ_ESCAPE", `Invalid escape sequence ${raw}`);
@@ -11626,12 +11626,12 @@ var require_composer = __commonJS({
         this.prelude = [];
         this.errors = [];
         this.warnings = [];
-        this.onError = (source, code, message, warning) => {
+        this.onError = (source, code3, message, warning) => {
           const pos = getErrorPos(source);
           if (warning)
-            this.warnings.push(new errors.YAMLWarning(pos, code, message));
+            this.warnings.push(new errors.YAMLWarning(pos, code3, message));
           else
-            this.errors.push(new errors.YAMLParseError(pos, code, message));
+            this.errors.push(new errors.YAMLParseError(pos, code3, message));
         };
         this.directives = new directives.Directives({ version: options.version || "1.2" });
         this.options = options;
@@ -11793,12 +11793,12 @@ var require_cst_scalar = __commonJS({
     var stringifyString = require_stringifyString();
     function resolveAsScalar(token, strict = true, onError) {
       if (token) {
-        const _onError = (pos, code, message) => {
+        const _onError = (pos, code3, message) => {
           const offset = typeof pos === "number" ? pos : Array.isArray(pos) ? pos[0] : pos.offset;
           if (onError)
-            onError(offset, code, message);
+            onError(offset, code3, message);
           else
-            throw new errors.YAMLParseError([offset, offset + 1], code, message);
+            throw new errors.YAMLParseError([offset, offset + 1], code3, message);
         };
         switch (token.type) {
           case "scalar":
@@ -11811,15 +11811,15 @@ var require_cst_scalar = __commonJS({
       }
       return null;
     }
-    function createScalarToken(value, context2) {
-      const { implicitKey = false, indent, inFlow = false, offset = -1, type = "PLAIN" } = context2;
+    function createScalarToken(value, context) {
+      const { implicitKey = false, indent, inFlow = false, offset = -1, type = "PLAIN" } = context;
       const source = stringifyString.stringifyString({ type, value }, {
         implicitKey,
         indent: indent > 0 ? " ".repeat(indent) : "",
         inFlow,
         options: { blockQuote: true, lineWidth: -1 }
       });
-      const end = context2.end ?? [
+      const end = context.end ?? [
         { type: "newline", offset: -1, indent, source: "\n" }
       ];
       switch (source[0]) {
@@ -11843,8 +11843,8 @@ var require_cst_scalar = __commonJS({
           return { type: "scalar", offset, indent, source, end };
       }
     }
-    function setScalarValue(token, value, context2 = {}) {
-      let { afterKey = false, implicitKey = false, inFlow = false, type } = context2;
+    function setScalarValue(token, value, context = {}) {
+      let { afterKey = false, implicitKey = false, inFlow = false, type } = context;
       let indent = "indent" in token ? token.indent : null;
       if (afterKey && typeof indent === "number")
         indent += 2;
@@ -13844,11 +13844,187 @@ __export(extension_exports, {
 });
 module.exports = __toCommonJS(extension_exports);
 var import_node_child_process3 = require("node:child_process");
-var import_node_fs4 = require("node:fs");
-var import_promises8 = require("node:fs/promises");
-var import_node_path7 = require("node:path");
-var import_node_util3 = require("node:util");
+var import_node_fs6 = require("node:fs");
+var import_promises11 = require("node:fs/promises");
+var import_node_path10 = require("node:path");
+var import_node_util4 = require("node:util");
 var vscode = __toESM(require("vscode"));
+
+// ../wire/src/adapters/codesignal.ts
+var import_node_util = require("node:util");
+var loginRequired = "codesignal cookie authentication is missing or expired. Run `wire codesignal login` once; other commands reuse saved cookies.";
+async function session(token, read) {
+  const socket = new WebSocket("wss://app.codesignal.com/websocket");
+  let sequence = 0;
+  const send = (value) => socket.send(JSON.stringify(value));
+  const exchange = (start, accept) => new Promise((resolve8, reject) => {
+    const listeners = new AbortController();
+    const finish = () => {
+      clearTimeout(timer);
+      listeners.abort();
+    };
+    const fail = () => {
+      finish();
+      reject(new Error("CodeSignal connection interrupted."));
+    };
+    const timer = setTimeout(fail, 6e4);
+    const options = { signal: listeners.signal };
+    socket.addEventListener("error", fail, options);
+    socket.addEventListener("close", fail, options);
+    socket.addEventListener(
+      "message",
+      (event) => {
+        try {
+          const frame = JSON.parse(String(event.data));
+          if (frame.msg === "ping") {
+            send({ msg: "pong", id: frame.id });
+            return;
+          }
+          const result = accept(frame);
+          if (result) {
+            finish();
+            resolve8(result.value);
+          }
+        } catch (error) {
+          finish();
+          reject(error);
+        }
+      },
+      options
+    );
+    if (socket.readyState === WebSocket.CONNECTING)
+      socket.addEventListener("open", () => send(start), options);
+    else send(start);
+  });
+  const call = (name, params) => {
+    const id = String(++sequence);
+    return exchange(
+      { msg: "method", method: name, params, id },
+      (f) => f.msg === "result" && f.id === id ? { value: f } : void 0
+    );
+  };
+  try {
+    await exchange(
+      { msg: "connect", version: "1", support: ["1"] },
+      (f) => f.msg === "connected" ? { value: true } : void 0
+    );
+    const login = await call("login", [{ resume: token }]);
+    if (login.error) return null;
+    return await read(
+      login.result.id,
+      async (name, ...params) => {
+        const result = await call(name, params);
+        if (result.error) throw new Error("CodeSignal: " + result.error.reason);
+        return result.result;
+      },
+      async (interviewId) => {
+        let current;
+        for (const name of [
+          "liveInterviews.byId",
+          "liveInterviews.finished.byId"
+        ]) {
+          const id = String(++sequence);
+          await exchange(
+            { msg: "sub", name, params: [interviewId], id },
+            (f) => {
+              if (f.msg === "added" && f.collection === "liveInterviews" && f.id === interviewId)
+                current = f.fields;
+              if (f.msg === "nosub" && f.id === id)
+                throw new Error("CodeSignal: " + f.error?.reason);
+              return f.msg === "ready" && f.subs?.includes(id) ? { value: true } : void 0;
+            }
+          );
+          if (current) break;
+        }
+        return current;
+      }
+    );
+  } finally {
+    socket.close();
+  }
+}
+var verifyCodeSignal = (token) => session(token, async (user_id) => ({
+  service: "codesignal",
+  identity: { user_id }
+}));
+function block(value) {
+  const fence = "`".repeat(
+    Math.max(3, ...Array.from(value.matchAll(/`+/g), (m2) => m2[0].length + 1))
+  );
+  return fence + "\n" + value + (value.endsWith("\n") ? "" : "\n") + fence;
+}
+function output(events) {
+  let terminals = {};
+  const runs = [];
+  for (const e of events) {
+    if (e.action === "setState" && e.terminal)
+      terminals = { ...e.terminal.terminalContents };
+    if (e.action === "terminalCreate" || e.action === "terminalReset")
+      terminals[e.id] = "";
+    if (e.action === "terminalDelete") delete terminals[e.id];
+    if (e.action === "terminalWrite")
+      terminals[e.id] = (terminals[e.id] ?? "") + e.command;
+    if (e.action === "runResult" && e.testResults) {
+      const { compilationLog, output: output2 } = JSON.parse(e.testResults);
+      runs.push(
+        ...[compilationLog, output2].filter(
+          (v2) => typeof v2 === "string" && v2.length > 0
+        )
+      );
+    }
+  }
+  const clean = (v2) => (0, import_node_util.stripVTControlCharacters)(v2).replace(/\r\n/g, "\n").replace(/[^\n]*\r/g, "").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
+  return [
+    ...Object.entries(terminals).map(
+      ([id, v2]) => "### Terminal " + id + "\n\n" + block(clean(v2))
+    ),
+    ...runs.map((v2) => "### Run output\n\n" + block(clean(v2)))
+  ];
+}
+function codeSignalInterviewId(url) {
+  return /^https:\/\/app\.codesignal\.com\/live-interview\/([a-zA-Z0-9]+)\/?(?:[?#].*)?$/.exec(
+    url
+  )?.[1];
+}
+async function previewCodeSignal(runtime2, id) {
+  const { token } = await runtime2.cookies.metadata("codesignal");
+  if (!token) throw new Error(loginRequired);
+  const result = await session(token, async (user, method, interview) => {
+    const replayUser = (await interview(id))?.candidateId;
+    const questions = await method("liveInterviewService.getSolutions", id);
+    const title2 = "CodeSignal interview " + id;
+    const parts = ["# " + title2];
+    for (const question of questions) {
+      for (const solution of "taskLevels" in question ? question.taskLevels : [question]) {
+        const state = solution.solutions.finalState ?? solution.solutions.submission;
+        parts.push("## " + solution.taskDoc.name);
+        for (const file of state?.sources ?? [])
+          if (!file.isHidden && !file.excluded)
+            parts.push("### " + file.path, block(file.source));
+        const data = await method("taskRecordingService.getRecording", {
+          taskId: solution.taskDoc._id,
+          replayUserId: replayUser ?? user,
+          context: { mode: "live-interview", liveInterviewId: id, role: null },
+          taskLevelId: solution.levelId ?? null,
+          executionEnvironment: state?.executionEnvironment,
+          clientUserId: user
+        });
+        const terminal = output(data?.recording?.events ?? []);
+        parts.push(
+          ...terminal.length ? terminal : ["No recorded terminal output."]
+        );
+      }
+    }
+    if (!questions.length) parts.push("No saved solutions.");
+    return {
+      title: title2,
+      markdown: parts.join("\n\n") + "\n",
+      data: { url: "https://app.codesignal.com/live-interview/" + id }
+    };
+  });
+  if (!result) throw new Error(loginRequired);
+  return result;
+}
 
 // ../wire-core/src/core/json.ts
 function compareStrings(left, right) {
@@ -13959,7 +14135,7 @@ function normalizeResource(resource) {
     ),
     urls: Object.freeze([...resource.urls].sort(compareStrings2)),
     filesystem_links: Object.freeze(
-      resource.filesystem_links.map((link) => Object.freeze({ path: link.path, role: link.role, data: cloneObject(link.data) })).sort((left, right) => compareStrings2(left.path, right.path) || compareStrings2(left.role, right.role))
+      resource.filesystem_links.map((link5) => Object.freeze({ path: link5.path, role: link5.role, data: cloneObject(link5.data) })).sort((left, right) => compareStrings2(left.path, right.path) || compareStrings2(left.role, right.role))
     ),
     data: Object.freeze(
       resource.data.map((item) => Object.freeze({ namespace: item.namespace, key: item.key, value: cloneValue(item.value) })).sort((left, right) => compareStrings2(left.namespace, right.namespace) || compareStrings2(left.key, right.key))
@@ -13970,6 +14146,15 @@ function normalizeResource(resource) {
       ).sort((left, right) => compareStrings2(left.type, right.type) || compareStrings2(left.target_id, right.target_id))
     )
   });
+}
+
+// ../wire-core/src/core/editor-receipts.ts
+var receiptEnvelope = /<!--[ \t]*wire-editor-basis\b/gi;
+var hasEditorReceipt = (text3) => text3.search(receiptEnvelope) >= 0;
+var invalidReceipt = () => new Error("Invalid Wire editor receipt. The file was kept. Restore its original receipt or reconcile a plain copy before syncing.");
+function plainMarkdown(text3) {
+  if (hasEditorReceipt(text3)) throw invalidReceipt();
+  return text3;
 }
 
 // ../wire-core/src/core/source.ts
@@ -14004,17 +14189,26 @@ function fetchSource(input, value, catalog) {
   const service = serviceForUrl(url, catalog);
   return service.fetch(input, value, service.parse(url));
 }
-function synchronizeSource(input, value, catalog, base, markdown, markdownPath) {
+function synchronizeSource(input, value, catalog, base, markdown, markdownPath, observeRemote, requireConditionalWrite, expectedFile) {
+  plainMarkdown(markdown);
   const url = new URL(value);
   const service = serviceForUrl(url, catalog);
   const source = service.parse(url);
-  return service.synchronize === void 0 ? service.fetch(input, value, source) : service.synchronize(input, value, source, base, markdown, markdownPath);
+  const ownedFile = service.owner && service.supportsEditorReceipts === true && source.service === "google-docs" && source.type === "document" ? expectedFile : void 0;
+  return service.synchronize === void 0 ? service.fetch(input, value, source) : service.synchronize(input, value, source, base, markdown, markdownPath, observeRemote, requireConditionalWrite, ownedFile);
 }
 function uploadSource(input, catalog, markdown, markdownPath) {
+  plainMarkdown(markdown);
+  const header = /^(?:\uFEFF)?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown)?.[1];
+  if (header && /^google_doc:/m.test(header) && /^google_drive_folder:/m.test(header)) {
+    throw new Error("This file is already bound to Google Drive. Use its existing sync owner.");
+  }
   const service = catalog.find((item) => item.name === "notion" && item.upload !== void 0);
   if (service === void 0 || service.upload === void 0) throw new Error("No Notion upload service configured");
   return service.upload(input, markdown, markdownPath);
 }
+var WireMergeConflict = class extends Error {
+};
 
 // ../wire-core/src/core/transform.ts
 function markdownFilename(title2) {
@@ -14185,6 +14379,7 @@ function serializeNetscapeCookies(cookies, metadata) {
 }
 function createCookiesCapability(filesystem, home, repositoryRoot2, overrideFile) {
   const paths = (service) => {
+    if (service === "ashby" || service === "codesignal" || service === "claude") return [cookiesFile(home(), service)];
     const overridePath = overrideFile?.(service);
     const repositoryRootPath = repositoryRoot2?.();
     return [
@@ -14213,7 +14408,7 @@ function createCookiesCapability(filesystem, home, repositoryRoot2, overrideFile
       const contents = serializeNetscapeCookies(cookies, metadata);
       const existingPaths = [];
       for (const path of candidatePaths) if (await filesystem.exists(path)) existingPaths.push(path);
-      for (const path of existingPaths.length === 0 ? [candidatePaths[0]] : existingPaths) await filesystem.writeText(path, contents);
+      for (const path of existingPaths.length === 0 ? [candidatePaths[0]] : existingPaths) await filesystem.writeText(path, contents, 384);
     },
     delete: async (service) => {
       for (const path of paths(service)) if (await filesystem.exists(path)) await filesystem.delete(path);
@@ -14284,31 +14479,31 @@ var ChromeConnection = class {
     });
   }
   opened() {
-    return new Promise((resolve5, reject) => {
-      this.socket.addEventListener("open", () => resolve5(), { once: true });
+    return new Promise((resolve8, reject) => {
+      this.socket.addEventListener("open", () => resolve8(), { once: true });
       this.socket.addEventListener("error", (event) => reject(event), { once: true });
     });
   }
   request(method, params = {}) {
     const id = this.nextId;
     this.nextId += 1;
-    return new Promise((resolve5, reject) => {
+    return new Promise((resolve8, reject) => {
       if (this.closed) {
         reject(new Error("Chrome window closed before login completed"));
         return;
       }
-      this.pending.set(id, { resolve: resolve5, reject });
+      this.pending.set(id, { resolve: resolve8, reject });
       this.socket.send(JSON.stringify({ id, method, params }));
     });
   }
   event(method) {
-    return new Promise((resolve5, reject) => {
+    return new Promise((resolve8, reject) => {
       if (this.closed) {
         reject(new Error("Chrome window closed before login completed"));
         return;
       }
       const events = this.events.get(method) ?? [];
-      events.push({ resolve: resolve5, reject });
+      events.push({ resolve: resolve8, reject });
       this.events.set(method, events);
     });
   }
@@ -14317,19 +14512,19 @@ var ChromeConnection = class {
   }
 };
 function devtoolsUrl(stderr2) {
-  return new Promise((resolve5, reject) => {
+  return new Promise((resolve8, reject) => {
     let contents = "";
     stderr2.setEncoding("utf8");
     stderr2.on("data", (chunk) => {
       contents += chunk;
       const match = /DevTools listening on (ws:\/\/[^\s]+)/.exec(contents);
-      if (match !== null) resolve5(match[1]);
+      if (match !== null) resolve8(match[1]);
     });
     stderr2.on("end", () => reject(new Error(contents === "" ? "Chrome exited before DevTools started. A Wire Chrome window is already open from a previous login; close it and retry." : contents)));
   });
 }
 async function closeChrome(chrome, connection, pageConnection) {
-  const closed = new Promise((resolve5) => chrome.once("exit", resolve5));
+  const closed = new Promise((resolve8) => chrome.once("exit", resolve8));
   if (pageConnection !== void 0) pageConnection.close();
   connection.close();
   process.kill(-chrome.pid, "SIGTERM");
@@ -14342,7 +14537,7 @@ async function pageDevtoolsUrl(browserUrl, domains) {
   endpoint2.search = "";
   endpoint2.hash = "";
   const targets = await (await fetch(endpoint2)).json();
-  return targets.find((target) => target.type === "page" && domains.some((domain) => new URL(target.url).hostname === domain || new URL(target.url).hostname.endsWith(`.${domain}`))).webSocketDebuggerUrl;
+  return targets.find((target) => target.type === "page" && URL.canParse(target.url) && domains.some((domain) => new URL(target.url).hostname === domain || new URL(target.url).hostname.endsWith(`.${domain}`)))?.webSocketDebuggerUrl;
 }
 function chromeCookies(values2, domains) {
   return Object.freeze(values2.filter((cookie) => domains.some((domain) => cookie.domain === domain || cookie.domain.endsWith(`.${domain}`))).map((cookie) => Object.freeze({
@@ -14363,7 +14558,7 @@ async function confirmSaveLogin() {
   return /^(y|yes)$/i.test(answer.trim());
 }
 function sleep(milliseconds) {
-  return new Promise((resolve5) => setTimeout(resolve5, milliseconds));
+  return new Promise((resolve8) => setTimeout(resolve8, milliseconds));
 }
 async function headlessChromeConnection(environment2) {
   const chrome = (0, import_node_child_process.spawn)(chromeExecutable, [`--user-data-dir=${chromeUserDataDir(environment2)}`, "--remote-debugging-port=0", "--headless=new", "--no-first-run", "--no-default-browser-check", "about:blank"], { detached: true, stdio: ["ignore", "ignore", "pipe"] });
@@ -14407,7 +14602,7 @@ Log in to ${extraction.service} in the opened Chrome window, then quit Chrome (C
     process.kill(-chrome.pid, "SIGTERM");
   };
   process.on("SIGINT", interrupt);
-  await new Promise((resolve5) => chrome.once("exit", resolve5));
+  await new Promise((resolve8) => chrome.once("exit", resolve8));
   process.off("SIGINT", interrupt);
   await sleep(500);
   const harvest = await headlessChromeConnection(environment2);
@@ -14432,8 +14627,8 @@ async function extractChromeCookies(environment2, extraction) {
   let interruptResult;
   let interruptResolve = () => {
   };
-  const interruptPromise = new Promise((resolve5) => {
-    interruptResolve = resolve5;
+  const interruptPromise = new Promise((resolve8) => {
+    interruptResolve = resolve8;
   });
   let captureCookies;
   const captureInterrupt = async () => {
@@ -14452,13 +14647,21 @@ async function extractChromeCookies(environment2, extraction) {
   const browserUrl = await devtoolsUrl(chrome.stderr);
   const connection = new ChromeConnection(browserUrl);
   await connection.opened();
-  const pageConnection = extraction.metadataExpression === void 0 ? void 0 : new ChromeConnection(await pageDevtoolsUrl(browserUrl, extraction.domains));
-  if (pageConnection !== void 0) await pageConnection.opened();
-  if (pageConnection !== void 0) await Promise.race([sleep(2e3), interruptPromise]);
+  let pageConnection;
+  let pageUrl;
   const currentResult = async () => {
     const result = await connection.request("Storage.getCookies");
     const cookies = chromeCookies(result.cookies, extraction.domains);
     let metadata = Object.freeze({});
+    if (extraction.metadataExpression !== void 0) {
+      const currentPageUrl = await pageDevtoolsUrl(browserUrl, extraction.domains);
+      if (currentPageUrl !== pageUrl || pageConnection?.closed) {
+        pageConnection?.close();
+        pageUrl = currentPageUrl;
+        pageConnection = pageUrl === void 0 ? void 0 : new ChromeConnection(pageUrl);
+        if (pageConnection !== void 0) await pageConnection.opened();
+      }
+    }
     if (extraction.metadataExpression !== void 0 && pageConnection !== void 0) {
       const evaluation = await pageConnection.request("Runtime.evaluate", { expression: extraction.metadataExpression, returnByValue: true });
       if (evaluation.result.value !== void 0) metadata = Object.freeze(evaluation.result.value);
@@ -14583,7 +14786,7 @@ function compareStrings3(left, right) {
 function storageResource(resource) {
   return normalizeResource({
     ...resource,
-    filesystem_links: resource.filesystem_links.map((link) => ({ ...link, path: link.path.replaceAll(import_node_path.sep, "/") }))
+    filesystem_links: resource.filesystem_links.map((link5) => ({ ...link5, path: link5.path.replaceAll(import_node_path.sep, "/") }))
   });
 }
 function fileResourceName(resourceId3) {
@@ -14599,7 +14802,7 @@ function assertUnique(values2) {
 function assertUniqueFileResource(resource) {
   assertUnique(resource.identifiers.map((identifier2) => JSON.stringify([identifier2.service, identifier2.identifier])));
   assertUnique(resource.urls);
-  assertUnique(resource.filesystem_links.map((link) => JSON.stringify([link.path, link.role])));
+  assertUnique(resource.filesystem_links.map((link5) => JSON.stringify([link5.path, link5.role])));
   assertUnique(resource.data.map((item) => JSON.stringify([item.namespace, item.key])));
   assertUnique(resource.relationships.map((relationship) => JSON.stringify([resource.id, relationship.target_id, relationship.type])));
 }
@@ -14614,8 +14817,9 @@ function missingUrl(url) {
 }
 var SqliteRegistry = class {
   path;
-  constructor(path) {
-    this.path = realpathSyncParent(path);
+  constructor(path, create = true) {
+    this.path = create ? realpathSyncParent(path) : (0, import_node_fs.realpathSync)(path);
+    if (!create) return;
     const database = this.connect();
     database.exec(`
       PRAGMA journal_mode=DELETE;
@@ -14692,7 +14896,7 @@ var SqliteRegistry = class {
     const insertUrl = database.prepare("INSERT INTO resource_urls (resource_id, url) VALUES (?, ?)");
     for (const url of normalized.urls) insertUrl.run(normalized.id, url);
     const insertLink = database.prepare("INSERT INTO filesystem_links (resource_id, path, role, data_json) VALUES (?, ?, ?, ?)");
-    for (const link of normalized.filesystem_links) insertLink.run(normalized.id, link.path, link.role, stableJsonCompact(link.data));
+    for (const link5 of normalized.filesystem_links) insertLink.run(normalized.id, link5.path, link5.role, stableJsonCompact(link5.data));
     const insertData = database.prepare("INSERT INTO resource_data (resource_id, namespace, key, value_json) VALUES (?, ?, ?, ?)");
     for (const item of normalized.data) insertData.run(normalized.id, item.namespace, item.key, stableJsonCompact(item.value));
     const insertRelationship = database.prepare("INSERT INTO resource_relationships (source_id, target_id, type, data_json) VALUES (?, ?, ?, ?)");
@@ -14701,8 +14905,25 @@ var SqliteRegistry = class {
     database.close();
     return normalized;
   }
-  async get(resourceId3) {
+  async rekey(previous, identifier2) {
     const database = this.connect();
+    const id = `${identifier2.service}:${identifier2.identifier}`;
+    try {
+      database.exec("BEGIN IMMEDIATE; PRAGMA defer_foreign_keys=ON");
+      if (stableJsonCompact(this.getResource(database, previous.id)) !== stableJsonCompact(previous)) throw new Error("The Wire record changed during migration. Retry sync.");
+      database.prepare("UPDATE resources SET id = ? WHERE id = ?").run(id, previous.id);
+      database.prepare("UPDATE resource_identifiers SET resource_id = ?, identifier = ? WHERE resource_id = ?").run(id, identifier2.identifier, previous.id);
+      for (const table of ["resource_urls", "filesystem_links", "resource_data"]) database.prepare(`UPDATE ${table} SET resource_id = ? WHERE resource_id = ?`).run(id, previous.id);
+      database.prepare("UPDATE resource_relationships SET source_id = ? WHERE source_id = ?").run(id, previous.id);
+      const migrated = this.getResource(database, id);
+      database.exec("COMMIT");
+      return migrated;
+    } finally {
+      database.close();
+    }
+  }
+  async get(resourceId3) {
+    const database = this.connect(true);
     const row = database.prepare("SELECT id FROM resources WHERE id = ?").get(resourceId3);
     if (row === void 0) {
       database.close();
@@ -14715,7 +14936,7 @@ var SqliteRegistry = class {
     return resource;
   }
   async findByIdentifier(service, identifier2) {
-    const database = this.connect();
+    const database = this.connect(true);
     database.exec("BEGIN");
     const row = database.prepare("SELECT resource_id FROM resource_identifiers WHERE service = ? AND identifier = ?").get(service, identifier2);
     if (row === void 0) {
@@ -14728,7 +14949,7 @@ var SqliteRegistry = class {
     return resource;
   }
   async findByUrl(url) {
-    const database = this.connect();
+    const database = this.connect(true);
     database.exec("BEGIN");
     const row = database.prepare("SELECT resource_id FROM resource_urls WHERE url = ?").get(url);
     if (row === void 0) {
@@ -14741,7 +14962,7 @@ var SqliteRegistry = class {
     return resource;
   }
   async findByPath(path) {
-    const database = this.connect();
+    const database = this.connect(true);
     database.exec("BEGIN");
     const rows = database.prepare("SELECT DISTINCT resource_id FROM filesystem_links WHERE path = ? ORDER BY resource_id").all(path.replaceAll(import_node_path.sep, "/"));
     const resources = rows.map((row) => this.getResource(database, row.resource_id));
@@ -14750,7 +14971,7 @@ var SqliteRegistry = class {
     return resources;
   }
   async listResources() {
-    const database = this.connect();
+    const database = this.connect(true);
     database.exec("BEGIN");
     const rows = database.prepare("SELECT id FROM resources ORDER BY id").all();
     const resources = rows.map((row) => this.getResource(database, row.id));
@@ -14776,21 +14997,21 @@ var SqliteRegistry = class {
       type: row.type,
       identifiers: identifiers.map((identifier2) => ({ service: identifier2.service, identifier: identifier2.identifier })),
       urls: urls.map((item) => item.url),
-      filesystem_links: links.map((link) => ({ path: link.path, role: link.role, data: JSON.parse(link.data_json) })),
+      filesystem_links: links.map((link5) => ({ path: link5.path, role: link5.role, data: JSON.parse(link5.data_json) })),
       data: data.map((item) => ({ namespace: item.namespace, key: item.key, value: JSON.parse(item.value_json) })),
       relationships: relationships.map((relationship) => ({ target_id: relationship.target_id, type: relationship.type, data: JSON.parse(relationship.data_json) }))
     };
   }
-  connect() {
-    const database = new (require2("node:sqlite")).DatabaseSync(this.path);
+  connect(readOnly = false) {
+    const database = new (require2("node:sqlite")).DatabaseSync(this.path, { readOnly });
     database.exec("PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON");
     return database;
   }
 };
 var FileRegistry = class {
   path;
-  constructor(path) {
-    this.path = realpathSyncDirectory(path);
+  constructor(path, create = true) {
+    this.path = create ? realpathSyncDirectory(path) : (0, import_node_fs.realpathSync)(path);
   }
   async put(resource) {
     const normalized = storageResource(resource);
@@ -14807,11 +15028,50 @@ var FileRegistry = class {
     }
     const tempPath = (0, import_node_path.join)(this.path, (0, import_node_crypto.randomUUID)());
     const handle = await (0, import_promises3.open)(tempPath, "wx", 384);
-    await handle.writeFile(`${stableJsonPretty(normalized)}
+    try {
+      try {
+        await handle.writeFile(`${stableJsonPretty(normalized)}
 `, "utf8");
-    await handle.close();
-    await (0, import_promises3.rename)(tempPath, this.resourcePath(normalized.id));
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await (0, import_promises3.rename)(tempPath, this.resourcePath(normalized.id));
+      const directory = await (0, import_promises3.open)(this.path, "r");
+      try {
+        await directory.sync();
+      } finally {
+        await directory.close();
+      }
+    } finally {
+      await (0, import_promises3.unlink)(tempPath).catch((error) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+    }
     return normalized;
+  }
+  async rekey(previous, identifier2) {
+    const migrated = storageResource({ ...previous, id: `${identifier2.service}:${identifier2.identifier}`, identifiers: [identifier2] });
+    if (stableJsonCompact(await this.get(previous.id)) !== stableJsonCompact(previous)) throw new Error("The Wire record changed during migration. Retry sync.");
+    const temp = (0, import_node_path.join)(this.path, (0, import_node_crypto.randomUUID)());
+    const handle = await (0, import_promises3.open)(temp, "wx", 384);
+    try {
+      try {
+        await handle.writeFile(`${stableJsonPretty(migrated)}
+`, "utf8");
+      } finally {
+        await handle.close();
+      }
+      try {
+        await (0, import_promises3.link)(temp, this.resourcePath(migrated.id));
+      } catch (error) {
+        if (error.code !== "EEXIST" || stableJsonCompact(await this.get(migrated.id)) !== stableJsonCompact(migrated)) throw error;
+      }
+      await (0, import_promises3.unlink)(this.resourcePath(previous.id));
+    } finally {
+      await (0, import_promises3.unlink)(temp);
+    }
+    return migrated;
   }
   async get(resourceId3) {
     if (!(0, import_node_fs.existsSync)(this.resourcePath(resourceId3))) throw missingResource(resourceId3);
@@ -14829,7 +15089,7 @@ var FileRegistry = class {
   }
   async findByPath(path) {
     const normalizedPath = path.replaceAll(import_node_path.sep, "/");
-    return (await this.listResources()).filter((resource) => resource.filesystem_links.some((link) => link.path === normalizedPath));
+    return (await this.listResources()).filter((resource) => resource.filesystem_links.some((link5) => link5.path === normalizedPath));
   }
   async listResources() {
     const filenames = (await (0, import_promises3.readdir)(this.path)).filter((filename) => (0, import_node_path.extname)(filename) === ".json").sort(compareStrings3);
@@ -14855,69 +15115,613 @@ function realpathSyncDirectory(path) {
 }
 
 // ../wire-core/src/storage/workspace.ts
+var import_node_fs3 = require("node:fs");
+var import_promises5 = require("node:fs/promises");
+var import_node_path3 = require("node:path");
+var import_node_crypto5 = require("node:crypto");
+
+// ../wire-core/src/storage/history.ts
+var import_node_crypto4 = require("node:crypto");
 var import_node_fs2 = require("node:fs");
-var import_promises4 = require("node:fs/promises");
+var import_node_os = require("node:os");
 var import_node_path2 = require("node:path");
+var import_promises4 = require("node:fs/promises");
+
+// ../wire-core/src/storage/editor-receipts.ts
+var import_node_crypto2 = require("node:crypto");
+var prefix = "wire-editor-basis:";
+function editorView(raw, receipts) {
+  if (!receipts) return { markdown: plainMarkdown(raw), shown: null, base: null };
+  const mark = /\n<!-- wire-editor-basis:v1:([a-f0-9]{48}) -->/.exec(raw);
+  if (!mark || raw.match(receiptEnvelope)?.length !== 1) throw invalidReceipt();
+  const record = receipts[mark[1]];
+  if (!record || record.crlf !== (raw[mark.index - 1] === "\r")) throw invalidReceipt();
+  const suffix = raw.slice(mark.index + mark[0].length);
+  if (suffix && !/^(?:\r\n|\n)/.test(suffix)) throw invalidReceipt();
+  return { markdown: raw.slice(0, mark.index - Number(record.crlf)) + suffix, shown: record.shown, base: record.base };
+}
+function editorFile(text3, receipts, shown, base) {
+  plainMarkdown(text3);
+  const crlf = text3.endsWith("\r") || text3.includes("\r\n");
+  const existing = Object.entries(receipts).find(([, r]) => r.shown === shown && r.base === base && r.crlf === crlf);
+  const key2 = existing?.[0] ?? (0, import_node_crypto2.randomBytes)(24).toString("hex");
+  receipts[key2] = { shown, base, crlf };
+  return text3 + (crlf ? "\r\n" : "\n") + "<!-- " + prefix + "v1:" + key2 + " -->";
+}
+
+// ../wire-core/src/storage/history-integrity.ts
+var import_node_crypto3 = require("node:crypto");
+var digest = /^[a-f0-9]{64}$/;
+var transactionId = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+function validateRefs(refs) {
+  const corrupt = () => {
+    throw new Error("Corrupt Wire history references. Restore the private history from a backup before syncing.");
+  };
+  const known = /* @__PURE__ */ new Set();
+  if (!refs || !Array.isArray(refs.revisions)) return corrupt();
+  for (const r of refs.revisions) {
+    if (!r || !digest.test(r.blob) || !Array.isArray(r.parents) || r.parents.some((p) => !known.has(p)) || known.has(r.id)) return corrupt();
+    if ((0, import_node_crypto3.createHash)("sha256").update(JSON.stringify([r.kind, r.blob, r.parents])).digest("hex") !== r.id) return corrupt();
+    known.add(r.id);
+  }
+  for (const ref of [refs.base, refs.remote, refs.draft, refs.resolutionParent, refs.editorDraft]) if (ref != null && !known.has(ref)) return corrupt();
+  for (const receipts of [refs.editorReceipts, refs.retiredEditorReceipts]) if (receipts !== void 0) {
+    if (!receipts || typeof receipts !== "object" || Array.isArray(receipts)) return corrupt();
+    for (const [key2, record] of Object.entries(receipts)) {
+      if (!/^[a-f0-9]{48}$/.test(key2) || !record || typeof record.crlf !== "boolean" || !known.has(record.shown) || !known.has(record.base)) return corrupt();
+    }
+  }
+  const c = refs.conflict;
+  if (c && !("editor" in c ? [c.editor, c.shell, c.editorBase, c.shellBase] : [c.base, c.local, c.remote]).every((ref) => known.has(ref))) return corrupt();
+}
+
+// ../wire-core/src/storage/history.ts
+var hash = (value) => (0, import_node_crypto4.createHash)("sha256").update(value).digest("hex");
+var code = (error) => error.code;
+var missing = (error) => code(error) === "ENOENT";
+async function exists(path) {
+  return (0, import_promises4.lstat)(path).then(() => true, (e) => {
+    if (missing(e)) return false;
+    throw e;
+  });
+}
+async function privateDirectory(path) {
+  try {
+    await (0, import_promises4.mkdir)(path, { mode: 448 });
+  } catch (e) {
+    if (code(e) !== "EEXIST") throw e;
+  }
+  const info = await (0, import_promises4.lstat)(path);
+  if (!info.isDirectory() || (info.mode & 63) !== 0) throw new Error("Unsafe Wire history directory: " + path);
+}
+async function requireHistoryVolume(historyDirectory, markdownDirectory) {
+  const [history, markdown] = await Promise.all([(0, import_promises4.stat)(historyDirectory), (0, import_promises4.stat)(markdownDirectory)]);
+  if (history.dev !== markdown.dev) throw new Error("Wire history and tracked Markdown must be on the same filesystem. Run wire init in the document folder on that volume, then attach the source URL there. Keep any existing edits until you have reconciled the new attachment.");
+}
+async function syncDir(path) {
+  const fd = await (0, import_promises4.open)(path, "r");
+  try {
+    await fd.sync();
+  } finally {
+    await fd.close();
+  }
+}
+async function write(path, value, mode = 384) {
+  const fd = await (0, import_promises4.open)(path, "wx", mode);
+  try {
+    await fd.writeFile(value);
+    await fd.sync();
+  } finally {
+    await fd.close();
+  }
+}
+async function json(path, value) {
+  const tmp = (0, import_node_path2.join)((0, import_node_path2.dirname)(path), (0, import_node_crypto4.randomUUID)());
+  try {
+    await write(tmp, JSON.stringify(value));
+    await (0, import_promises4.rename)(tmp, path);
+    await syncDir((0, import_node_path2.dirname)(path));
+  } finally {
+    await (0, import_promises4.rm)(tmp, { force: true });
+  }
+}
+async function working(path) {
+  let fd;
+  try {
+    fd = await (0, import_promises4.open)(path, import_node_fs2.constants.O_RDONLY | import_node_fs2.constants.O_NOFOLLOW | import_node_fs2.constants.O_NONBLOCK);
+  } catch (e) {
+    if (missing(e)) return null;
+    throw e;
+  }
+  try {
+    if (!(await fd.stat()).isFile()) throw new Error("Expected a regular Markdown file: " + path);
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await fd.readFile());
+  } finally {
+    await fd.close();
+  }
+}
+var empty = () => ({ base: null, draft: null, remote: null, conflict: null, strict: false, revisions: [], resolution: null, resolutionParent: null });
+async function claimState(path) {
+  let owner;
+  try {
+    owner = await (0, import_promises4.readlink)(path);
+  } catch (e) {
+    if (missing(e)) return "missing";
+    throw e;
+  }
+  const [host, pid] = owner.split(":");
+  if (host === (0, import_node_os.hostname)() && /^\d+$/.test(pid ?? "")) {
+    try {
+      process.kill(Number(pid), 0);
+    } catch (e) {
+      if (code(e) === "ESRCH" && await (0, import_promises4.readlink)(path).catch(() => "") === owner) return "dead";
+    }
+  }
+  return "active";
+}
+async function claim(dir, name, run) {
+  await privateDirectory(dir);
+  const owner = (0, import_node_os.hostname)() + ":" + process.pid + ":" + (0, import_node_crypto4.randomUUID)();
+  for (let n = 0; ; n++) {
+    const path = (0, import_node_path2.join)(dir, name + (n ? "." + n : ""));
+    try {
+      await (0, import_promises4.symlink)(owner, path);
+    } catch (e) {
+      if (code(e) !== "EEXIST") throw e;
+      const state = await claimState(path);
+      if (state !== "active") {
+        if (state === "missing") n--;
+        continue;
+      }
+      throw new Error("Another Wire operation owns this document. Retry when it finishes.");
+    }
+    try {
+      return await run();
+    } finally {
+      await (0, import_promises4.unlink)(path);
+    }
+  }
+}
+async function excludeClaims(dir, names) {
+  for (const name of await (0, import_promises4.readdir)(dir)) {
+    if (names.test(name) && await claimState((0, import_node_path2.join)(dir, name)) === "active") throw new Error("Wire storage is busy. Retry the backend switch or document operation when it finishes.");
+  }
+}
+async function withHistoryLock(root, key2, run) {
+  const dir = (0, import_node_path2.join)(root, "history");
+  return claim(dir, "lock-" + hash(key2), async () => {
+    await excludeClaims(dir, /^switch(?:\.\d+)?$/);
+    return run();
+  });
+}
+async function withBackendSwitch(root, run) {
+  const dir = (0, import_node_path2.join)(root, "history");
+  return claim(dir, "switch", async () => {
+    await excludeClaims(dir, /^lock-[a-f0-9]{64}(?:\.\d+)?$/);
+    return run();
+  });
+}
+var DocumentHistory = class _DocumentHistory {
+  constructor(root, id, now) {
+    this.id = id;
+    this.now = now;
+    this.dir = (0, import_node_path2.join)(root, "history", hash(id));
+  }
+  dir;
+  refs = empty();
+  static async load(root, id, now) {
+    const history = new _DocumentHistory(root, id, now);
+    await privateDirectory((0, import_node_path2.join)(root, "history"));
+    await privateDirectory(history.dir);
+    const raw = await working((0, import_node_path2.join)(history.dir, "refs.json"));
+    if (raw !== null) {
+      history.refs = JSON.parse(raw);
+      validateRefs(history.refs);
+    }
+    return history;
+  }
+  async save() {
+    await json((0, import_node_path2.join)(this.dir, "refs.json"), this.refs);
+  }
+  async revision(kind, markdown, parents) {
+    plainMarkdown(markdown);
+    const blob = hash(markdown), ancestry = [...new Set(parents.filter((p) => p !== null))];
+    const parent = ancestry.length === 1 && this.refs.revisions.find((r) => r.id === ancestry[0]);
+    const id = parent && parent.blob === blob ? parent.id : hash(JSON.stringify([kind, blob, ancestry]));
+    const path = (0, import_node_path2.join)(this.dir, blob + ".md");
+    const stored = await working(path);
+    if (stored !== markdown) {
+      if (stored !== null || this.refs.revisions.some((r) => r.blob === blob)) throw new Error("Corrupt Wire history snapshot: " + id);
+      const tmp = (0, import_node_path2.join)(this.dir, (0, import_node_crypto4.randomUUID)());
+      try {
+        await write(tmp, markdown);
+        await (0, import_promises4.rename)(tmp, path);
+      } finally {
+        await (0, import_promises4.rm)(tmp, { force: true });
+      }
+    }
+    if (!this.refs.revisions.some((r) => r.id === id)) this.refs.revisions.push({ id, kind, at: this.now().toISOString(), blob, parents: ancestry });
+    return id;
+  }
+  token(raw = null) {
+    return hash(stableJsonCompact([this.refs, raw]));
+  }
+  view(raw) {
+    const view = editorView(raw, this.refs.editorReceipts);
+    for (const ref of [view.shown, view.base]) if (ref && !this.refs.revisions.some((r) => r.id === ref)) throw new Error("Orphaned Wire editor receipt. The file was kept.");
+    return view;
+  }
+  async text(ref) {
+    const r = this.refs.revisions.find((r2) => r2.id === ref);
+    if (!r) throw new Error("Unknown document revision: " + ref);
+    const value = await working((0, import_node_path2.join)(this.dir, r.blob + ".md"));
+    if (value === null || hash(value) !== r.blob) throw new Error("Corrupt Wire history snapshot: " + ref);
+    return value;
+  }
+  async log() {
+    const known = new Set(this.refs.revisions.map((r) => r.blob));
+    const count = this.refs.revisions.length;
+    for (const name of await (0, import_promises4.readdir)(this.dir)) {
+      if (!name.endsWith(".old") || !transactionId.test(name.slice(0, -4))) continue;
+      const path = (0, import_node_path2.join)(this.dir, name);
+      let view;
+      try {
+        const raw = await working(path);
+        if (raw === null) continue;
+        view = editorView(raw, hasEditorReceipt(raw) ? { ...this.refs.retiredEditorReceipts, ...this.refs.editorReceipts } : void 0);
+        if (view.shown && !this.refs.revisions.some((r) => r.id === view.shown)) throw new Error("Orphaned receipt");
+      } catch (cause) {
+        throw new Error("A retained editor save is unreadable. Inspect the private copy: " + path, { cause });
+      }
+      const blob = hash(view.markdown);
+      if (!known.has(blob)) {
+        await this.revision("recovered", view.markdown, [view.shown]);
+        known.add(blob);
+      }
+    }
+    if (count !== this.refs.revisions.length) await this.save();
+    return this.refs.revisions.map(({ blob: _2, ...entry }) => entry).reverse();
+  }
+  async seed(markdown) {
+    if (this.refs.base === null && markdown !== null) {
+      this.refs.base = this.refs.remote = await this.revision("attach", markdown, []);
+      await this.save();
+    }
+  }
+  async checkPendingDraft(view) {
+    const shell = this.refs.editorDraft;
+    if (!shell || !view.shown || !view.base || shell === view.shown || this.refs.conflict) return;
+    const basis = Object.values(this.refs.editorReceipts ?? {}).find((r) => r.shown === shell)?.base;
+    if (!basis) throw new Error("Missing receipt for the saved shell draft. Both files were kept.");
+    const editor = await this.revision("local", view.markdown, [view.shown]);
+    this.refs.conflict = { editor, shell, editorBase: view.base, shellBase: basis };
+    await this.save();
+  }
+  commonAncestor(left, right) {
+    const graph = new Map(this.refs.revisions.map((r) => [r.id, r.parents]));
+    const ancestors = (start) => {
+      const seen = /* @__PURE__ */ new Set(), pending = [start];
+      while (pending.length) {
+        const id = pending.pop();
+        if (seen.has(id)) continue;
+        seen.add(id);
+        for (const parent of graph.get(id) ?? []) pending.push(parent);
+      }
+      return seen;
+    };
+    const a = ancestors(left), b2 = ancestors(right);
+    const common = new Set([...a].filter((id) => b2.has(id)));
+    const tips = new Set(common);
+    for (const id of common) for (const parent of graph.get(id)) tips.delete(parent);
+    return tips.size === 1 ? [...tips][0] : null;
+  }
+  async captureLocal(markdown, parent = this.refs.draft ?? this.refs.base) {
+    this.refs.draft = await this.revision("local", markdown, [parent]);
+    await this.save();
+    return this.refs.draft;
+  }
+  async observe(remote) {
+    this.refs.remote = await this.revision("remote", remote.markdown, [this.refs.remote ?? this.refs.base]);
+    return this.refs.remote;
+  }
+  async status(path) {
+    const base = this.refs.base;
+    const raw = await working(path);
+    return { path, base, modified: base === null || raw === null || this.view(raw).markdown !== await this.text(base), conflict: this.refs.conflict };
+  }
+  // Private write-ahead intent spans the worktree, registry, and revision pointers.
+  // Moving the actual old inode out first lets us verify what we displaced. link()
+  // publishes only into a vacant name; it cannot overwrite a concurrent editor save.
+  async publish(path, expected, next, refs, resource, put, acknowledged = false) {
+    await requireHistoryVolume(this.dir, (0, import_node_path2.dirname)(path));
+    const token = (0, import_node_crypto4.randomUUID)();
+    const pending = { path, expected, next, refs, resource, token, acknowledged };
+    await json((0, import_node_path2.join)(this.dir, "pending.json"), pending);
+    await this.finish(pending, put);
+  }
+  async detach(path, expected, next, refs, detached, remove) {
+    await requireHistoryVolume(this.dir, (0, import_node_path2.dirname)(path));
+    const intent = { path, expected, next, refs, detached, resource: null, token: (0, import_node_crypto4.randomUUID)(), acknowledged: false };
+    await json((0, import_node_path2.join)(this.dir, "pending.json"), intent);
+    await this.finish(intent, void 0, remove);
+  }
+  async recover(path, put, remove) {
+    const file = (0, import_node_path2.join)(this.dir, "pending.json");
+    const raw = await working(file);
+    if (raw === null) return;
+    const pending = JSON.parse(raw);
+    if (!transactionId.test(pending.token) || typeof pending.next !== "string" || pending.expected !== null && typeof pending.expected !== "string" || typeof pending.acknowledged !== "boolean") throw new Error("Corrupt Wire publication journal.");
+    validateRefs(pending.refs);
+    if (path !== void 0 && (0, import_node_path2.resolve)(path) !== pending.path) throw new Error("Wire publication pending at another path: " + pending.path);
+    if (pending.detached && (pending.detached.id !== this.id || pending.resource || pending.acknowledged || !remove)) throw new Error("Corrupt Wire detach journal.");
+    await this.finish(pending, put, remove);
+    return pending.detached;
+  }
+  async finish(p, put, remove) {
+    const pending = (0, import_node_path2.join)(this.dir, "pending.json"), stage = (0, import_node_path2.join)(this.dir, p.token + ".new"), old = (0, import_node_path2.join)(this.dir, p.token + ".old"), delivered = (0, import_node_path2.join)(this.dir, p.token + ".ok");
+    const cleanup = async () => {
+      await (0, import_promises4.unlink)(pending);
+      await syncDir(this.dir);
+      await (0, import_promises4.rm)(stage, { force: true });
+      await (0, import_promises4.rm)(delivered, { force: true });
+    };
+    const retry = async () => {
+      if (await exists(old)) {
+        try {
+          await (0, import_promises4.link)(old, p.path);
+        } catch (e) {
+          if (code(e) !== "EEXIST") throw e;
+        }
+        if ((await (0, import_promises4.lstat)(old)).isFile()) {
+          const saved = await working(old).catch((e) => {
+            if (e instanceof TypeError) return null;
+            throw e;
+          });
+          if (saved !== null && saved !== p.expected) {
+            let view;
+            try {
+              view = this.view(saved);
+            } catch {
+            }
+            if (view) await this.captureLocal(view.markdown, view.shown ?? void 0);
+          }
+        }
+      }
+      await cleanup();
+      throw new Error("Local file changed during sync: " + (0, import_node_path2.basename)(p.path) + ". Local changes were preserved. The next sync will retry.");
+    };
+    if (!p.acknowledged && !await exists(delivered)) {
+      let current = await working(p.path);
+      if (p.expected === null && current !== null) {
+        if (!await exists(stage)) return retry();
+        const staged = await (0, import_promises4.stat)(stage), installed = await (0, import_promises4.stat)(p.path);
+        if (staged.dev !== installed.dev || staged.ino !== installed.ino) return retry();
+      }
+      if (current !== p.next) {
+        if (!await exists(stage)) {
+          const mode = current === null ? 384 : (await (0, import_promises4.stat)(p.path)).mode & 511;
+          const tmp = (0, import_node_path2.join)(this.dir, (0, import_node_crypto4.randomUUID)());
+          try {
+            await write(tmp, p.next, mode);
+            await (0, import_promises4.rename)(tmp, stage);
+            await syncDir(this.dir);
+          } finally {
+            await (0, import_promises4.rm)(tmp, { force: true });
+          }
+        } else if (await working(stage) !== p.next) {
+          throw new Error("Corrupt prepared Markdown. No file was published.");
+        }
+        if (p.expected !== null && !await exists(old)) {
+          if (current !== p.expected) return retry();
+          try {
+            (0, import_node_fs2.renameSync)(p.path, old);
+          } catch (e) {
+            if (missing(e)) return retry();
+            throw e;
+          }
+          if (!(0, import_node_fs2.lstatSync)(old).isFile() || !(0, import_node_fs2.readFileSync)(old).equals(Buffer.from(p.expected))) return retry();
+          try {
+            (0, import_node_fs2.linkSync)(stage, p.path);
+          } catch (e) {
+            if (code(e) === "EEXIST") return retry();
+            throw e;
+          }
+        } else {
+          if (await exists(old) && await working(old) !== p.expected) return retry();
+          current = await working(p.path);
+          if (current !== null && current !== p.next) return retry();
+          if (current === null) {
+            try {
+              await (0, import_promises4.link)(stage, p.path);
+            } catch (e) {
+              if (code(e) === "EEXIST") return retry();
+              throw e;
+            }
+          }
+        }
+      }
+      await syncDir((0, import_node_path2.dirname)(p.path));
+      await write(delivered, "");
+      await syncDir(this.dir);
+    }
+    if (p.resource) await put(p.resource);
+    this.refs = p.refs;
+    await this.save();
+    if (p.detached) await remove(p.detached);
+    await cleanup();
+  }
+};
+
+// ../wire-core/src/storage/workspace.ts
 var defaultWireBackend = "files";
 var defaultWireRegistryPath = "records";
 function canonicalPath(path) {
-  const resolved = (0, import_node_path2.resolve)(path);
-  if ((0, import_node_fs2.existsSync)(resolved)) return (0, import_node_fs2.realpathSync)(resolved);
-  return (0, import_node_path2.join)(canonicalPath((0, import_node_path2.dirname)(resolved)), (0, import_node_path2.basename)(resolved));
+  const resolved = (0, import_node_path3.resolve)(path);
+  if ((0, import_node_fs3.existsSync)(resolved)) return (0, import_node_fs3.realpathSync)(resolved);
+  return (0, import_node_path3.join)(canonicalPath((0, import_node_path3.dirname)(resolved)), (0, import_node_path3.basename)(resolved));
+}
+function protectHistory(root, path) {
+  const history = canonicalPath((0, import_node_path3.join)(root, "history")), registry = canonicalPath(path);
+  if (registry === history || registry.startsWith(history + import_node_path3.sep) || history.startsWith(registry + import_node_path3.sep)) throw new Error("The Wire registry must not overlap private document history.");
 }
 async function discoverWireRoot(path, home) {
   const homePath = canonicalPath(home);
   let currentPath = canonicalPath(path);
-  if (!(0, import_node_fs2.existsSync)(currentPath) || !(0, import_node_fs2.statSync)(currentPath).isDirectory()) currentPath = (0, import_node_path2.dirname)(currentPath);
+  if (!(0, import_node_fs3.existsSync)(currentPath) || !(0, import_node_fs3.statSync)(currentPath).isDirectory()) currentPath = (0, import_node_path3.dirname)(currentPath);
   while (true) {
-    const wirePath = (0, import_node_path2.join)(currentPath, ".wire");
-    if ((0, import_node_fs2.existsSync)(wirePath) && (0, import_node_fs2.statSync)(wirePath).isDirectory()) return wirePath;
-    const parentPath = (0, import_node_path2.dirname)(currentPath);
-    if (parentPath === currentPath) return (0, import_node_path2.join)(homePath, ".wire");
+    const wirePath = (0, import_node_path3.join)(currentPath, ".wire");
+    if ((0, import_node_fs3.existsSync)(wirePath) && (0, import_node_fs3.statSync)(wirePath).isDirectory()) return wirePath;
+    const parentPath = (0, import_node_path3.dirname)(currentPath);
+    if (parentPath === currentPath) return (0, import_node_path3.join)(homePath, ".wire");
     currentPath = parentPath;
   }
 }
 async function configuredWireRoot(path, home) {
   const wireRoot2 = await discoverWireRoot(path, home);
-  const configPath = (0, import_node_path2.join)(wireRoot2, "config.json");
-  return (0, import_node_fs2.existsSync)(configPath) && (0, import_node_fs2.statSync)(configPath).isFile() ? wireRoot2 : null;
+  const configPath = (0, import_node_path3.join)(wireRoot2, "config.json");
+  return (0, import_node_fs3.existsSync)(configPath) && (0, import_node_fs3.statSync)(configPath).isFile() ? wireRoot2 : null;
 }
 function wireRelativePath(path, wireRoot2) {
-  return (0, import_node_path2.relative)((0, import_node_path2.dirname)(canonicalPath(wireRoot2)), canonicalPath(path)).replaceAll(import_node_path2.sep, "/");
+  return (0, import_node_path3.relative)((0, import_node_path3.dirname)(canonicalPath(wireRoot2)), canonicalPath(path)).replaceAll(import_node_path3.sep, "/");
 }
 async function loadWireConfig(wireRoot2) {
-  return JSON.parse(await (0, import_promises4.readFile)((0, import_node_path2.join)(wireRoot2, "config.json"), "utf8"));
+  return JSON.parse(await (0, import_promises5.readFile)((0, import_node_path3.join)(wireRoot2, "config.json"), "utf8"));
 }
 async function openWireRegistry(path, home) {
   const wireRoot2 = await discoverWireRoot(path, home);
   const config2 = await loadWireConfig(wireRoot2);
-  const registryPath = (0, import_node_path2.join)(wireRoot2, config2.path);
-  if (config2.backend === "sqlite") return new SqliteRegistry(registryPath);
-  if (config2.backend === "files") return new FileRegistry(registryPath);
-  throw new Error(config2.backend);
+  const registryPath = (0, import_node_path3.join)(wireRoot2, config2.path);
+  protectHistory(wireRoot2, registryPath);
+  try {
+    if (config2.backend === "sqlite") return new SqliteRegistry(registryPath, false);
+    if (config2.backend === "files") return new FileRegistry(registryPath, false);
+    throw new Error(config2.backend);
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
+    throw new Error("Configured Wire registry is missing. Restore its storage, or run wire init with the matching backend if this workspace has never stored documents.");
+  }
 }
 async function initializeWire(path, backend, registryPath) {
-  const wireRoot2 = (0, import_node_path2.join)(canonicalPath(path), ".wire");
-  await (0, import_promises4.mkdir)(wireRoot2, { recursive: true });
-  const configPath = (0, import_node_path2.join)(wireRoot2, "config.json");
-  if ((0, import_node_fs2.existsSync)(configPath) && (0, import_node_fs2.statSync)(configPath).isFile()) {
-    const existing = await loadWireConfig(wireRoot2);
-    if (existing.backend !== backend || existing.path !== registryPath) throw new Error(`Wire workspace already initialized with ${existing.backend} registry at ${existing.path}. Existing registries are not overwritten.`);
-    return { root: wireRoot2, backend: existing.backend, path: (0, import_node_path2.join)(wireRoot2, existing.path), created: false };
-  }
+  const wireRoot2 = (0, import_node_path3.join)(canonicalPath(path), ".wire");
+  await (0, import_promises5.mkdir)(wireRoot2, { recursive: true });
+  protectHistory(wireRoot2, (0, import_node_path3.join)(wireRoot2, registryPath));
+  const fullRegistryPath = (0, import_node_path3.join)(wireRoot2, registryPath);
   const config2 = { backend, path: registryPath };
-  await (0, import_promises4.writeFile)(configPath, `${stableJsonPretty(config2)}
-`, "utf8");
-  const fullRegistryPath = (0, import_node_path2.join)(wireRoot2, registryPath);
-  if (backend === "sqlite") new SqliteRegistry(fullRegistryPath);
-  else if (backend === "files") new FileRegistry(fullRegistryPath);
-  else throw new Error(backend);
-  return { root: wireRoot2, backend, path: fullRegistryPath, created: true };
+  const hasConfig = async () => {
+    const existing = await loadWireConfig(wireRoot2).catch((e) => {
+      if (e.code !== "ENOENT") throw e;
+    });
+    if (existing && (existing.backend !== backend || existing.path !== registryPath)) throw new Error(`Wire workspace already initialized with ${existing.backend} registry at ${existing.path}. Existing registries are not overwritten.`);
+    return !!existing;
+  };
+  const occupied = async (path2) => (0, import_promises5.lstat)(path2).then(() => true, (e) => {
+    if (e.code !== "ENOENT") throw e;
+    return false;
+  });
+  const result = (created) => ({ root: wireRoot2, backend, path: fullRegistryPath, created });
+  if (await hasConfig() && await occupied(fullRegistryPath)) return result(false);
+  const kept = "Configured Wire registry is missing but prior workspace storage exists. Restore the registry; wire init will not replace it.";
+  const history = (0, import_node_path3.join)(wireRoot2, "history");
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await withBackendSwitch(wireRoot2, async () => {
+        const configured = await hasConfig(), storeExists = await occupied(fullRegistryPath);
+        if (configured && storeExists) return result(false);
+        if (!storeExists) {
+          const priorFiles = await (0, import_promises5.readdir)(wireRoot2);
+          const firstNames = /* @__PURE__ */ new Set(["config.json", "auth", "hooks", "history", registryPath.split(import_node_path3.sep)[0]]);
+          if (priorFiles.some((name) => !firstNames.has(name) && !/^\.wire-init-[a-f0-9-]{36}$/.test(name)) || (await (0, import_promises5.readdir)(history)).some((name) => !/^switch(?:\.\d+)?$/.test(name))) throw new Error(kept);
+          if (backend === "sqlite") {
+            for (const suffix of ["-journal", "-wal", "-shm"]) if (await occupied(fullRegistryPath + suffix)) throw new Error(kept);
+          }
+          await (0, import_promises5.mkdir)((0, import_node_path3.dirname)(fullRegistryPath), { recursive: true });
+          if (backend === "files") await (0, import_promises5.mkdir)(fullRegistryPath, { mode: 448 });
+          else if (backend === "sqlite") {
+            const staged = (0, import_node_path3.join)((0, import_node_path3.dirname)(fullRegistryPath), ".wire-init-" + (0, import_node_crypto5.randomUUID)());
+            try {
+              new SqliteRegistry(staged);
+              await (0, import_promises5.link)(staged, fullRegistryPath);
+            } finally {
+              await (0, import_promises5.unlink)(staged).catch((e) => {
+                if (e.code !== "ENOENT") throw e;
+              });
+            }
+          } else throw new Error(backend);
+          const parent = await (0, import_promises5.open)((0, import_node_path3.dirname)(fullRegistryPath), "r");
+          try {
+            await parent.sync();
+          } finally {
+            await parent.close();
+          }
+        }
+        if (!configured) {
+          const registry = backend === "sqlite" ? new SqliteRegistry(fullRegistryPath, false) : new FileRegistry(fullRegistryPath, false);
+          await registry.listResources();
+        }
+        await markRegistryReady(wireRoot2);
+        if (!configured) await writeConfig(wireRoot2, config2);
+        return result(true);
+      });
+    } catch (e) {
+      if (!(e instanceof Error) || !e.message.startsWith("Another Wire operation owns") || attempt >= 8) throw e;
+      await new Promise((r) => setTimeout(r, 5 * (attempt + 1)));
+    }
+  }
+}
+async function markRegistryReady(wireRoot2) {
+  const history = (0, import_node_path3.join)(wireRoot2, "history");
+  await (0, import_promises5.mkdir)((0, import_node_path3.join)(history, "registry-ready"), { recursive: true, mode: 448 });
+  const dir = await (0, import_promises5.open)(history, "r");
+  try {
+    await dir.sync();
+  } finally {
+    await dir.close();
+  }
+}
+async function writeConfig(wireRoot2, config2) {
+  const nextConfig = (0, import_node_path3.join)(wireRoot2, (0, import_node_crypto5.randomUUID)());
+  try {
+    const handle = await (0, import_promises5.open)(nextConfig, "wx", 384);
+    try {
+      await handle.writeFile(stableJsonPretty(config2) + "\n");
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await (0, import_promises5.rename)(nextConfig, (0, import_node_path3.join)(wireRoot2, "config.json"));
+    const directory = await (0, import_promises5.open)(wireRoot2, "r");
+    try {
+      await directory.sync();
+    } finally {
+      await directory.close();
+    }
+  } finally {
+    await (0, import_promises5.unlink)(nextConfig).catch((e) => {
+      if (e.code !== "ENOENT") throw e;
+    });
+  }
 }
 
 // ../wire-core/src/operations.ts
-var import_node_crypto2 = require("node:crypto");
-var import_node_path3 = require("node:path");
+var import_node_crypto6 = require("node:crypto");
+var import_node_path4 = require("node:path");
+
+// ../wire-core/src/core/owner.ts
+function assertWireOwner(resources, source, service) {
+  const docs = source.service === "google-docs" && source.type === "document";
+  const doc = source["document_id"] ?? source.identifier;
+  for (const resource of resources) {
+    const related = resource.identifiers.filter((id) => id.service === source.service && (id.identifier === source.identifier || docs && resource.type === "document" && id.identifier.split("#tab=")[0] === doc));
+    if (!related.length) continue;
+    const snapshot = resource.data.find((item) => item.namespace === source.service && item.key === "snapshot")?.value;
+    const owner = snapshot && typeof snapshot === "object" && "wire_owner" in snapshot ? snapshot.wire_owner : void 0;
+    if (owner !== service.owner || owner !== void 0 && !related.every((id) => id.identifier === source.identifier)) {
+      throw new Error("Document already has a different sync owner. Use its existing registration.");
+    }
+  }
+}
+
+// ../wire-core/src/operations.ts
 var wireWatchHooks = Symbol("wireWatchHooks");
 async function wireRoot(dependencies, path) {
   const configured = await dependencies.workspace.configuredRoot(path, dependencies.home);
@@ -14932,18 +15736,18 @@ function watchConfig(config2) {
   };
 }
 function primaryLink(resource) {
-  return resource.filesystem_links.find((link) => link.role === "primary");
+  return resource.filesystem_links.find((link5) => link5.role === "primary");
 }
 function collisionFilename(title2, service, identifier2) {
   const base = markdownFilename(title2).slice(0, -3);
   const suffix = `${service}-${identifier2}`.replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^-+|-+$/g, "");
-  const compact2 = suffix.length <= 48 ? suffix : `${suffix.slice(0, 32).replace(/[-_.]+$/g, "")}-${(0, import_node_crypto2.createHash)("sha256").update(suffix).digest("hex").slice(0, 10)}`;
+  const compact2 = suffix.length <= 48 ? suffix : `${suffix.slice(0, 32).replace(/[-_.]+$/g, "")}-${(0, import_node_crypto6.createHash)("sha256").update(suffix).digest("hex").slice(0, 10)}`;
   return `${base}-${compact2}.md`;
 }
 async function availableMarkdownPath(directory, title2, service, identifier2, occupied) {
-  const cleanPath = (0, import_node_path3.join)((0, import_node_path3.resolve)(directory), markdownFilename(title2));
+  const cleanPath = (0, import_node_path4.join)((0, import_node_path4.resolve)(directory), markdownFilename(title2));
   if (!await occupied(cleanPath)) return cleanPath;
-  const fallback = (0, import_node_path3.join)((0, import_node_path3.resolve)(directory), collisionFilename(title2, service, identifier2));
+  const fallback = (0, import_node_path4.join)((0, import_node_path4.resolve)(directory), collisionFilename(title2, service, identifier2));
   let candidate = fallback;
   let number = 2;
   while (await occupied(candidate)) candidate = `${fallback.slice(0, -3)}-${number++}.md`;
@@ -14968,9 +15772,27 @@ function changeSummary(before, after) {
   const modified = Math.min(removed, added);
   return { added: added - modified, removed: removed - modified, modified };
 }
-async function existingResource(registry, service, identifier2) {
-  const resources = await registry.listResources();
-  return resources.find((resource) => resource.identifiers.some((item) => item.service === service && item.identifier === identifier2)) ?? null;
+function legacyDefaultTab(resource, catalog) {
+  if (resource.type !== "document" || !resource.id.startsWith("google-docs:") || resource.id.includes("#tab=")) return null;
+  for (const url of resource.urls) {
+    const parsed = new URL(url);
+    const service = catalog.find((item) => item.name === "google-docs" && item.matches(parsed));
+    const source = service?.parse(parsed);
+    if (source && source["document_tab"] === "t.0" && resource.id === `google-docs:${source["document_id"]}`) return source;
+  }
+  return null;
+}
+function findResource(resources, source, catalog) {
+  const current = resources.find((item) => item.identifiers.some((identifier2) => identifier2.service === source.service && identifier2.identifier === source.identifier));
+  if (source.service !== "google-docs" || source.type !== "document") return current ?? null;
+  if (current && legacyDefaultTab(current, catalog) && !source["document_tab"]) throw new Error(`The existing file ${primaryLink(current).path} is registered to the explicit default tab. Sync that path before attaching the whole document.`);
+  if (source["document_tab"] !== "t.0") return current ?? null;
+  const legacy = resources.find((item) => item.id === `google-docs:${source["document_id"]}` && legacyDefaultTab(item, catalog) !== null);
+  if (!legacy) return current ?? null;
+  if (current && stableJsonCompact({ ...legacy, id: resourceId(source), identifiers: [{ service: source.service, identifier: source.identifier }] }) !== stableJsonCompact(current)) {
+    throw new Error(`Two Wire records point to the default tab: ${primaryLink(legacy).path} and ${primaryLink(current).path}. Back up both files and reconcile them before detaching the duplicate by its resource ID (${current.id}). No files were changed.`);
+  }
+  return legacy;
 }
 function jsonObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -15009,36 +15831,76 @@ function errorMessage(error) {
   if (typeof error === "object" && error !== null) return JSON.stringify(error);
   return String(error);
 }
+var sourceLock = (source) => source.service === "google-docs" && source.type === "document" ? "google-docs:" + String(source["document_id"] ?? source.identifier.split("#tab=")[0]) : resourceId(source);
 function composeWire(dependencies) {
-  const store = async (url, path, fetched, previousMarkdown, action, fixedOutputPath, summaryMarkdown, summaryAfterMarkdown) => {
+  const durable = (registry) => registry instanceof FileRegistry || registry instanceof SqliteRegistry;
+  const locked = async (root, registry, key2, fn) => durable(registry) ? withHistoryLock(root, key2, fn) : fn();
+  const owner = async (registry, source, url) => assertWireOwner(await registry.listResources(), source, dependencies.catalog.find((s) => s.matches(new URL(url))));
+  const historyFor = async (root, registry, source) => durable(registry) ? DocumentHistory.load(root, resourceId(source), dependencies.now) : null;
+  const removeDetached = (registry) => async (before) => {
+    const current = (await registry.listResources()).find((r) => r.id === before.id);
+    if (!current) return;
+    if (stableJsonCompact(current) !== stableJsonCompact(before)) throw new Error("Registration changed during detach. The newer registration was kept.");
+    await registry.delete(before.id);
+  };
+  const restore = async (root, registry, source, path) => {
+    const history = await historyFor(root, registry, source);
+    await history?.recover(path, (r) => registry.put(r), removeDetached(registry));
+    return history;
+  };
+  const checkReceiptLink = (resource, h) => {
+    if (resource && primaryLink(resource).data["editor_receipts"] === true !== !!h?.refs.editorReceipts) throw new Error("Missing Wire editor receipt history or link registration. Restore the link and its private history before syncing.");
+  };
+  const store = async (url, path, fetched, previousMarkdown, action, fixedOutputPath, summaryMarkdown, summaryAfterMarkdown, history, enableReceipts = false, expectedRaw) => {
     const source = parseSourceUrl(url, dependencies.catalog);
+    const service = dependencies.catalog.find((s) => s.matches(new URL(url)));
+    if (service.owner !== void 0 && (!jsonObject(fetched.data) || fetched.data["wire_owner"] !== service.owner)) throw new Error("Provider returned a snapshot without its registered owner. The existing registration was kept.");
     const root = await wireRoot(dependencies, path);
     const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
-    const current = await existingResource(registry, source.service, source.identifier);
+    const current = findResource(await registry.listResources(), source, dependencies.catalog);
+    if (current && legacyDefaultTab(current, dependencies.catalog)) throw new Error(`Sync ${primaryLink(current).path} first to migrate its default-tab registration.`);
     let outputPath;
-    if (current !== null) outputPath = (0, import_node_path3.join)((0, import_node_path3.dirname)(root), primaryLink(current).path);
+    if (current !== null) outputPath = (0, import_node_path4.join)((0, import_node_path4.dirname)(root), primaryLink(current).path);
     else if (fixedOutputPath !== void 0) outputPath = fixedOutputPath;
     else {
       outputPath = await availableMarkdownPath(path, fetched.title, source.service, source.identifier, async (candidate) => await dependencies.filesystem.exists(candidate) || (await registry.findByPath(dependencies.workspace.relativePath(candidate, root))).length > 0);
     }
     const relativePath = dependencies.workspace.relativePath(outputPath, root);
-    const previous = previousMarkdown === null ? await dependencies.filesystem.exists(outputPath) ? await dependencies.filesystem.readText(outputPath) : "" : previousMarkdown;
+    checkReceiptLink(current, history);
+    plainMarkdown(fetched.markdown);
+    const raw = history ? await working(outputPath) : await dependencies.filesystem.exists(outputPath) ? await dependencies.filesystem.readText(outputPath) : null;
+    const view2 = raw === null ? null : history ? history.view(raw) : editorView(raw);
+    const onDisk = view2?.markdown ?? null;
+    if (expectedRaw !== void 0 && raw !== expectedRaw && (enableReceipts || history?.refs.editorReceipts)) throw new Error("Local file changed during sync. The next sync will retry.");
+    if (!current && fixedOutputPath === void 0 && onDisk !== null) throw new Error("Another file appeared at the proposed attachment path; retry attach.");
+    const previous = (previousMarkdown === void 0 ? onDisk : previousMarkdown) ?? "";
+    const concurrentEdit = previousMarkdown !== void 0 && onDisk !== previousMarkdown && onDisk !== fetched.markdown;
+    const retry = `Local file changed during sync: ${relativePath}. Local changes were preserved. The next sync will retry.`;
+    if (concurrentEdit && current !== null && fetched.markdown !== previousMarkdown) {
+      if (history) {
+        await history.observe(fetched);
+        await history.save();
+      }
+      throw new Error(retry);
+    }
     if (action === "attached" && current !== null) {
       const snapshot = current.data.find((item) => item.namespace === source.service && item.key === "snapshot").value;
-      const baseMarkdown = markdownSnapshot(syncBase(source.service, snapshot, current.data));
+      const baseMarkdown = markdownSnapshot(syncBase(source.service, snapshot, current.data)) ?? (history?.refs.base ? await history.text(history.refs.base) : null);
       if (baseMarkdown !== null && previous !== baseMarkdown) throw new Error(`Local edits exist for ${primaryLink(current).path}. Run \`wire sync ${primaryLink(current).path}\` before attaching this URL again.`);
     }
-    await dependencies.filesystem.writeText(outputPath, fetched.markdown);
+    const materialize = dependencies.catalog.find((service2) => service2.matches(new URL(url))).materialize;
+    if (materialize !== void 0) fetched = await materialize(dependencies.fetchInput, fetched, outputPath, current?.data.find((item) => item.namespace === source.service && item.key === "snapshot")?.value);
     const id = resourceId(source);
-    const primary = current?.filesystem_links.find((link) => link.path === relativePath && link.role === "primary");
+    const primary = current?.filesystem_links.find((link6) => link6.path === relativePath && link6.role === "primary");
+    const link5 = { path: relativePath, role: "primary", data: { ...primary?.data ?? { format: "markdown" }, ...enableReceipts ? { editor_receipts: true } : {} } };
     const resource = {
       id,
       type: source.type,
       identifiers: [{ service: source.service, identifier: source.identifier }],
       urls: [url],
-      filesystem_links: current === null ? [{ path: relativePath, role: "primary", data: { format: "markdown" } }] : [
-        ...current.filesystem_links.filter((link) => !(link.path === relativePath && link.role === "primary")),
-        primary ?? { path: relativePath, role: "primary", data: { format: "markdown" } }
+      filesystem_links: current === null ? [link5] : [
+        ...current.filesystem_links.filter((link6) => !(link6.path === relativePath && link6.role === "primary")),
+        link5
       ],
       data: [
         ...current?.data.filter((item) => item.namespace !== "wire" && !(item.namespace === source.service && item.key === "snapshot")) ?? [],
@@ -15048,24 +15910,87 @@ function composeWire(dependencies) {
       ],
       relationships: extractRelationships(fetched.markdown, id, dependencies.catalog)
     };
-    const stored = await registry.put(resource);
+    let stored;
+    if (history) {
+      if (history.refs.conflict) throw new Error("Unresolved Wire conflict. Review the saved revisions and use wire resolve.");
+      const currentBase = history.refs.base;
+      if (onDisk !== null && currentBase !== null && onDisk !== await history.text(currentBase) && (previousMarkdown === void 0 || previousMarkdown === onDisk)) await history.captureLocal(onDisk, view2?.shown ?? void 0);
+      const draft = history.refs.draft;
+      let next;
+      if (currentBase === null) {
+        const input = previousMarkdown === void 0 || previousMarkdown === null || previousMarkdown === fetched.markdown ? null : await history.revision("local", previousMarkdown, []);
+        next = await history.revision("attach", fetched.markdown, [input]);
+      } else if (draft !== null && draft !== currentBase && action !== "downloaded") {
+        const remote = history.refs.remote;
+        const merged = remote !== null && (remote !== currentBase || view2?.base != null && view2.base !== currentBase);
+        next = await history.revision(merged ? "merge" : "local", fetched.markdown, merged ? [draft, remote] : [draft]);
+      } else next = await history.observe(fetched);
+      const refs = { ...history.refs, base: next, remote: next, draft: null, strict: false, resolution: null, resolutionParent: null, conflict: null };
+      delete refs.editorDraft;
+      if (previousMarkdown === fetched.markdown && (concurrentEdit || action === "uploaded" && current !== null && !refs.editorReceipts)) {
+        await history.publish(outputPath, onDisk ?? "", onDisk ?? "", refs, resource, (r) => registry.put(r), true);
+        stored = await registry.get(resource.id);
+      } else if (concurrentEdit) {
+        if (current !== null) throw new Error(retry);
+        refs.base = previousMarkdown == null ? next : await history.revision("local", previousMarkdown, []);
+        refs.resolution = fetched;
+        refs.resolutionParent = next;
+        await history.publish(outputPath, onDisk ?? "", onDisk ?? "", refs, resource, (r) => registry.put(r), true);
+        stored = await registry.get(resource.id);
+      } else {
+        if (enableReceipts || refs.editorReceipts) refs.editorReceipts = { ...refs.editorReceipts };
+        const materialized = refs.editorReceipts ? editorFile(fetched.markdown, refs.editorReceipts, next, next) : fetched.markdown;
+        await history.publish(outputPath, raw, materialized, refs, resource, (r) => registry.put(r));
+        stored = await registry.get(resource.id);
+      }
+    } else {
+      if (!concurrentEdit && onDisk !== fetched.markdown) await dependencies.filesystem.writeText(outputPath, fetched.markdown);
+      stored = await registry.put(resource);
+    }
+    if (concurrentEdit) throw new Error(retry);
     const changes = changeSummary(summaryMarkdown ?? previous, summaryAfterMarkdown);
     const resolvedAction = action === "attached" && current !== null && previous !== "" ? changes.added === 0 && changes.modified === 0 && changes.removed === 0 ? "synced" : "downloaded" : action;
     return { resource: stored, path: outputPath, markdown: fetched.markdown, summary: { action: resolvedAction, ...changes, remote: url, local: outputPath } };
   };
-  const attach = async (url, path) => {
-    const fetched = await fetchSource(dependencies.fetchInput, url, dependencies.catalog);
-    return store(url, path, fetched, null, "attached", void 0, void 0, fetched.markdown);
+  const attach = async (url, path, editorReceipts = false) => {
+    return attachAt(url, path, void 0, editorReceipts);
+  };
+  const attachAt = async (url, path, fixed, editorReceipts = false) => {
+    const root = await wireRoot(dependencies, path), initial = await dependencies.workspace.openRegistry(root, dependencies.home);
+    const source = parseSourceUrl(url, dependencies.catalog);
+    return locked(root, initial, sourceLock(source), async () => {
+      const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
+      await owner(registry, source, url);
+      const h = await restore(root, registry, source);
+      const current = findResource(await registry.listResources(), source, dependencies.catalog);
+      checkReceiptLink(current, h);
+      const service = dependencies.catalog.find((s) => s.matches(new URL(url)));
+      if (editorReceipts && (!h || source.service !== "google-docs" || source.type !== "document" || service.owner !== void 0 && (!service.supportsEditorReceipts || fixed === void 0))) {
+        throw new Error("Editor receipts require a Google Docs Markdown link with durable history. An owned provider must explicitly support receipts and adopt the existing file.");
+      }
+      if (current && fixed !== void 0 && (0, import_node_path4.join)((0, import_node_path4.dirname)(root), primaryLink(current).path) !== fixed) throw new Error("This URL is already attached at another path.");
+      if (fixed !== void 0 && (await registry.findByPath(dependencies.workspace.relativePath(fixed, root))).some((r) => r.id !== resourceId(source))) throw new Error("This file already has another registration.");
+      if (h && current) await h.seed(markdownSnapshot(current.data.find((i) => i.namespace === source.service && i.key === "snapshot")?.value ?? null));
+      if (h?.refs.conflict) throw new Error("Unresolved Wire conflict. Use wire resolve.");
+      if (h?.refs.strict) throw new Error("Sync the pending Wire draft before attaching again.");
+      const trackedPath = current ? (0, import_node_path4.join)((0, import_node_path4.dirname)(root), primaryLink(current).path) : fixed;
+      if (h) await requireHistoryVolume(h.dir, trackedPath ? (0, import_node_path4.dirname)(trackedPath) : path);
+      const raw = trackedPath && h ? await working(trackedPath) : void 0;
+      const existing = raw == null ? raw : h.view(raw).markdown;
+      const fetched = await fetchSource(dependencies.fetchInput, url, dependencies.catalog);
+      if (fixed !== void 0 && (h ? existing : await dependencies.filesystem.readText(fixed)) !== fetched.markdown) throw new Error("Cannot adopt: the existing file differs from the remote document.");
+      return store(url, path, fetched, fixed === void 0 ? void 0 : fetched.markdown, "attached", fixed, void 0, fetched.markdown, h, editorReceipts, raw);
+    });
   };
   const create = attach;
   const view = (url) => fetchSource(dependencies.fetchInput, url, dependencies.catalog);
   const downloadSource = async (url, path) => {
     const source = parseSourceUrl(url, dependencies.catalog);
-    const directory = (0, import_node_path3.resolve)(path);
+    const directory = (0, import_node_path4.resolve)(path);
     const downloadPath = (path2) => {
-      const target = (0, import_node_path3.resolve)(directory, path2);
-      const child = (0, import_node_path3.relative)(directory, target);
-      if ((0, import_node_path3.isAbsolute)(path2) || path2.includes("\\") || child === "" || child === ".." || child.startsWith(`..${import_node_path3.sep}`)) throw new Error(`Unsafe download path: ${path2}`);
+      const target = (0, import_node_path4.resolve)(directory, path2);
+      const child = (0, import_node_path4.relative)(directory, target);
+      if ((0, import_node_path4.isAbsolute)(path2) || path2.includes("\\") || child === "" || child === ".." || child.startsWith(`..${import_node_path4.sep}`)) throw new Error(`Unsafe download path: ${path2}`);
       return target;
     };
     const service = dependencies.catalog.find((item) => item.matches(new URL(url)));
@@ -15089,10 +16014,11 @@ function composeWire(dependencies) {
         if (dependencies.filesystem.writeBytes === void 0) throw new Error("This filesystem does not support binary downloads");
         await dependencies.filesystem.writeBytes(target, contents);
       }
-    }, addMarkdown);
-    const fetched = downloaded ?? await fetchSource(dependencies.fetchInput, url, dependencies.catalog);
+    }, addMarkdown, directory);
+    let fetched = downloaded ?? await fetchSource(dependencies.fetchInput, url, dependencies.catalog);
     const outputPath = downloaded == null ? await availableMarkdownPath(directory, fetched.title, source.service, source.identifier, async (candidate) => await dependencies.filesystem.exists(candidate) && (!await dependencies.filesystem.isFile(candidate) || await dependencies.filesystem.readText(candidate) !== fetched.markdown)) : downloadPath(downloaded.path);
     const previous = !additions.get(outputPath) && await dependencies.filesystem.exists(outputPath) ? await dependencies.filesystem.readText(outputPath) : "";
+    if (service.materialize !== void 0) fetched = await service.materialize(dependencies.fetchInput, fetched, outputPath);
     if (!additions.has(outputPath)) await dependencies.filesystem.writeText(outputPath, fetched.markdown);
     const id = resourceId(source);
     const resource = {
@@ -15100,7 +16026,7 @@ function composeWire(dependencies) {
       type: source.type,
       identifiers: [{ service: source.service, identifier: source.identifier }],
       urls: [url],
-      filesystem_links: [{ path: (0, import_node_path3.relative)(directory, outputPath), role: "primary", data: { format: "markdown" } }],
+      filesystem_links: [{ path: (0, import_node_path4.relative)(directory, outputPath), role: "primary", data: { format: "markdown" } }],
       data: [
         { namespace: "wire", key: "title", value: fetched.title },
         { namespace: "wire", key: "synced_at", value: dependencies.now().toISOString() },
@@ -15114,82 +16040,237 @@ function composeWire(dependencies) {
     if (value.startsWith("http://") || value.startsWith("https://")) {
       const source = parseSourceUrl(value, dependencies.catalog);
       const resources2 = await registry.listResources();
-      const resource = resources2.find((item) => item.identifiers.some((identifier2) => identifier2.service === source.service && identifier2.identifier === source.identifier));
-      if (resource === void 0) throw new Error(`Resource URL not found: ${value}`);
+      const resource = findResource(resources2, source, dependencies.catalog);
+      if (resource === null) throw new Error(`Resource URL not found: ${value}`);
       return resource;
     }
-    const candidatePath = (0, import_node_path3.resolve)(path, value);
+    const candidatePath = (0, import_node_path4.resolve)(path, value);
     const relativePath = dependencies.workspace.relativePath(candidatePath, root);
     const resources = await registry.findByPath(relativePath);
     if (resources.length > 0 || await dependencies.filesystem.exists(candidatePath)) {
       if (resources.length === 0) throw new Error(`Resource path is not registered: ${value}`);
+      if (resources.length === 2) {
+        const tab = resources.map((item) => legacyDefaultTab(item, dependencies.catalog)).find((item) => item !== null);
+        if (tab && resources.some((item) => item.id === resourceId(tab))) return findResource(resources, tab, dependencies.catalog);
+      }
       if (resources.length > 1) throw new Error(`Ambiguous resource path ${relativePath}: ${resources.map((resource) => resource.id).join(", ")}. Use a resource id or URL.`);
       return resources[0];
     }
     if (pathLikeResourceValue(value)) throw new Error(`Resource path not found: ${value}`);
     return registry.get(value);
   };
-  const sync = async (value, path) => {
-    const candidatePath = (0, import_node_path3.resolve)(path, value);
+  const syncInner = async (value, path, shareOrg) => {
+    const candidatePath = (0, import_node_path4.resolve)(path, value);
     const root = await wireRoot(dependencies, await dependencies.filesystem.exists(candidatePath) ? candidatePath : path);
     const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
     const relativePath = dependencies.workspace.relativePath(candidatePath, root);
     const pathResources = await registry.findByPath(relativePath);
     if (pathResources.length === 0 && await dependencies.filesystem.exists(candidatePath)) {
-      const markdown2 = await dependencies.filesystem.readText(candidatePath);
-      const uploaded = await uploadSource(dependencies.fetchInput, dependencies.catalog, markdown2, candidatePath);
-      return store(uploaded.url, (0, import_node_path3.dirname)(candidatePath), uploaded, markdown2, "uploaded", candidatePath, void 0, uploaded.markdown);
+      if (durable(registry)) await requireHistoryVolume((0, import_node_path4.join)(root, "history"), (0, import_node_path4.dirname)(candidatePath));
+      const markdown2 = durable(registry) ? await working(candidatePath) : await dependencies.filesystem.readText(candidatePath);
+      if (markdown2 === null) throw new Error("Cannot upload a missing Markdown file.");
+      const uploaded2 = await uploadSource(dependencies.fetchInput, dependencies.catalog, plainMarkdown(markdown2), candidatePath);
+      const source2 = parseSourceUrl(uploaded2.url, dependencies.catalog);
+      return locked(root, registry, sourceLock(source2), async () => store(uploaded2.url, (0, import_node_path4.dirname)(candidatePath), uploaded2, markdown2, "uploaded", candidatePath, void 0, uploaded2.markdown, await restore(root, registry, source2)));
     }
-    const resource = await resolveResource(registry, value, root, path);
-    const outputPath = (0, import_node_path3.join)((0, import_node_path3.dirname)(root), primaryLink(resource).path);
-    const outputDirectory = (0, import_node_path3.dirname)(outputPath);
-    const source = parseSourceUrl(resource.urls[0], dependencies.catalog);
-    const snapshot = resource.data.find((item) => item.namespace === source.service && item.key === "snapshot").value;
+    let resource = await resolveResource(registry, value, root, path);
+    const outputPath = (0, import_node_path4.join)((0, import_node_path4.dirname)(root), primaryLink(resource).path);
+    const outputDirectory = (0, import_node_path4.dirname)(outputPath);
+    const source = legacyDefaultTab(resource, dependencies.catalog) ?? parseSourceUrl(resource.urls[0], dependencies.catalog);
+    if (shareOrg && source.service !== "notion") throw new Error("--share-org is only supported for Notion pages");
+    await owner(registry, source, resource.urls[0]);
+    const history = await restore(root, registry, source, outputPath);
+    resource = await registry.get(resource.id);
+    if (history) await requireHistoryVolume(history.dir, outputDirectory);
+    if (history?.refs.conflict && !("editor" in history.refs.conflict)) throw new Error("Unresolved Wire conflict. Inspect wire conflicts and use wire resolve.");
+    const snapshot = resource.data.find((item) => item.namespace === source.service && item.key === "snapshot")?.value;
+    if (snapshot === void 0) throw new Error(`Missing saved snapshot for ${primaryLink(resource).path}. Keep the local file and download a separate copy to reconcile before syncing.`);
     if (!await dependencies.filesystem.exists(outputPath)) throw new Error(`Linked file missing: ${primaryLink(resource).path} - restore it or run wire detach`);
-    const markdown = await dependencies.filesystem.readText(outputPath);
-    const base = syncBase(source.service, snapshot, resource.data);
-    const baseMarkdown = markdownSnapshot(base);
+    checkReceiptLink(resource, history);
+    let raw = history ? await working(outputPath) : await dependencies.filesystem.readText(outputPath);
+    if (raw === null) throw new Error("Linked file missing: " + outputPath);
+    let view2 = history ? history.view(raw) : editorView(raw);
+    const active = /* @__PURE__ */ new Map();
+    if (history) {
+      await history.seed(markdownSnapshot(snapshot));
+      for (const ref of [
+        history.refs.base,
+        history.refs.remote,
+        history.refs.draft,
+        view2.shown,
+        view2.base,
+        history.refs.resolution ? history.refs.resolutionParent : null
+      ]) {
+        if (ref && !active.has(ref)) active.set(ref, await history.text(ref));
+      }
+    }
+    await history?.checkPendingDraft(view2);
+    if (history?.refs.conflict && "editor" in history.refs.conflict) {
+      const c = history.refs.conflict;
+      const merge = dependencies.catalog.find((s) => s.matches(new URL(resource.urls[0])))?.mergeDrafts;
+      const base2 = c.editorBase === c.shellBase ? history.commonAncestor(c.editor, c.shell) : null;
+      let merged;
+      const editor = await history.text(c.editor);
+      if (merge && base2 && view2.markdown === editor && view2.base === c.editorBase) {
+        const before = await history.text(base2), shell = await history.text(c.shell);
+        try {
+          merged = merge(before, editor, shell);
+        } catch {
+        }
+      }
+      if (merged === void 0) throw new Error("Unresolved Wire conflict. The editor save and shell draft are both local. Compare them with wire diff <resource> --from editor --to shell, then use wire resolve <resource> <choice>.");
+      const draft = await history.revision("merge", merged, [c.editor, c.shell]);
+      const receipts = { ...history.refs.editorReceipts };
+      const next = editorFile(merged, receipts, draft, c.editorBase);
+      await history.publish(outputPath, raw, next, { ...history.refs, conflict: null, editorReceipts: receipts, editorDraft: draft, draft, strict: true }, null, (r) => registry.put(r));
+      raw = next;
+      view2 = history.view(raw);
+    }
+    const markdown = view2.markdown;
+    const base = view2.base && history && view2.base !== history.refs.base && view2.base !== history.refs.resolutionParent ? { markdown: active.get(view2.base) } : history?.refs.resolution && (!view2.base || view2.base === history.refs.resolutionParent) ? storedSnapshot(history.refs.resolution) : syncBase(source.service, snapshot, resource.data);
+    const baseMarkdown = markdownSnapshot(base) ?? (history?.refs.base ? active.get(history.refs.base) : null);
     const localChanged = baseMarkdown !== null && markdown !== baseMarkdown;
-    if (localChanged && !serviceCanSynchronize(resource.urls[0], dependencies.catalog)) throw new Error(`${source.service} is download-only and the local file has edits. Run \`wire download ${primaryLink(resource).path}\` to discard them.`);
-    const fetched = await synchronizeSource(dependencies.fetchInput, resource.urls[0], dependencies.catalog, base, markdown, outputPath);
-    const action = localChanged ? fetched.markdown === baseMarkdown ? "synced" : "uploaded" : fetched.markdown === markdown ? "synced" : "downloaded";
-    return store(resource.urls[0], outputDirectory, fetched, markdown, action, void 0, action === "uploaded" && baseMarkdown !== null ? baseMarkdown : void 0, action === "uploaded" ? markdown : fetched.markdown);
+    if (localChanged && !history?.refs.strict && !serviceCanSynchronize(resource.urls[0], dependencies.catalog)) throw new Error(`${source.service} is download-only and the local file has edits. Run \`wire download ${primaryLink(resource).path}\` to discard them.`);
+    if (source.service === "google-docs" && source["document_tab"] === "t.0") {
+      const registered = findResource(await registry.listResources(), source, dependencies.catalog);
+      if (registered && legacyDefaultTab(registered, dependencies.catalog)) {
+        if (registered.urls.length !== 1 || registered.identifiers.length !== 1 || registered.identifiers[0].identifier !== source["document_id"] || registered.filesystem_links.filter((link5) => link5.role === "primary").length !== 1 || !registry.rekey) {
+          throw new Error(`Cannot migrate the ambiguous default-tab registration ${registered.id}. Back up the linked files and check the URLs, primary paths, and registry backend before syncing. No files were changed.`);
+        }
+        if (baseMarkdown === null || markdown !== baseMarkdown) {
+          throw new Error(`Cannot migrate the old default-tab registration for ${primaryLink(registered).path}. Copy the local file somewhere safe, restore the linked file to its saved snapshot, then sync it and reapply only the edits for this tab. The local file and saved snapshot were kept.`);
+        }
+        await registry.rekey(registered, { service: source.service, identifier: source.identifier });
+      }
+    }
+    if (history && (localChanged || history.refs.draft !== null)) await history.captureLocal(markdown, view2.shown ?? void 0);
+    const strict = (history?.refs.strict === true || view2.base !== null) && localChanged;
+    if (history && strict && source.service !== "notion" && !(source.service === "google-docs" && source.type === "document")) {
+      const remote = await fetchSource(dependencies.fetchInput, resource.urls[0], dependencies.catalog);
+      await history.observe(remote);
+      await history.save();
+      if (remote.markdown !== markdown) throw new Error("This provider cannot conditionally publish a Wire draft. The local revision was kept. Apply it in the provider, then sync to verify.");
+      return store(resource.urls[0], outputDirectory, remote, markdown, "synced", void 0, void 0, remote.markdown, history);
+    }
+    const observed = {};
+    let observations = Promise.resolve();
+    const fork = view2.base ?? (history?.refs.resolution ? history.refs.resolutionParent : history?.refs.base);
+    let fetched;
+    try {
+      fetched = await synchronizeSource(dependencies.fetchInput, resource.urls[0], dependencies.catalog, base, markdown, outputPath, (remote) => {
+        plainMarkdown(remote.markdown);
+        observed.remote = remote;
+        observations = observations.then(async () => {
+          if (history) {
+            await history.observe(remote);
+            await history.save();
+          }
+        });
+        return observations;
+      }, strict, raw);
+      await observations;
+    } catch (error) {
+      await observations;
+      if (history && error instanceof WireMergeConflict && observed.remote && history.refs.draft && history.refs.remote) {
+        if (fork) {
+          history.refs.conflict = { base: fork, local: history.refs.draft, remote: history.refs.remote };
+          history.refs.resolution = observed.remote;
+          history.refs.resolutionParent = history.refs.remote;
+          await history.save();
+          throw new Error("Unresolved Wire conflict. " + error.message + " Inspect wire conflicts and use wire resolve.", { cause: error });
+        }
+      }
+      throw error;
+    }
+    if (history && !observed.remote && fetched.markdown !== markdown) {
+      await history.observe(fetched);
+      await history.save();
+    }
+    const uploaded = fetched.wroteRemote ?? (localChanged && fetched.markdown !== baseMarkdown);
+    const action = uploaded ? "uploaded" : fetched.markdown === markdown || localChanged && fetched.markdown === baseMarkdown ? "synced" : "downloaded";
+    return store(resource.urls[0], outputDirectory, fetched, markdown, action, void 0, action === "uploaded" && baseMarkdown !== null ? baseMarkdown : void 0, action === "uploaded" ? markdown : fetched.markdown, history, false, raw);
   };
-  const download = async (value, path) => {
-    const candidatePath = (0, import_node_path3.resolve)(path, value);
+  const underResourceLock = async (value, path, fn) => {
+    const candidate = (0, import_node_path4.resolve)(path, value);
+    const root = await wireRoot(dependencies, await dependencies.filesystem.exists(candidate) ? candidate : path), registry = await dependencies.workspace.openRegistry(root, dependencies.home);
+    const ids = await registry.findByPath(dependencies.workspace.relativePath(candidate, root));
+    const key2 = !ids.length && await dependencies.filesystem.exists(candidate) ? "path:" + dependencies.workspace.relativePath(candidate, root) : sourceLock(parseSourceUrl((await resolveResource(registry, value, root, path)).urls[0], dependencies.catalog));
+    return locked(root, registry, key2, fn);
+  };
+  const sync = (value, path, shareOrg) => underResourceLock(value, path, async () => {
+    const result = await syncInner(value, path, shareOrg !== void 0);
+    if (shareOrg) await shareOrg(parseSourceUrl(result.summary.remote, dependencies.catalog).identifier);
+    return result;
+  });
+  const downloadInner = async (value, path) => {
+    const candidatePath = (0, import_node_path4.resolve)(path, value);
     const root = await wireRoot(dependencies, await dependencies.filesystem.exists(candidatePath) ? candidatePath : path);
     const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
     const resource = await resolveResource(registry, value, root, path);
-    const outputPath = (0, import_node_path3.join)((0, import_node_path3.dirname)(root), primaryLink(resource).path);
-    const markdown = await dependencies.filesystem.exists(outputPath) ? await dependencies.filesystem.readText(outputPath) : "";
+    const outputPath = (0, import_node_path4.join)((0, import_node_path4.dirname)(root), primaryLink(resource).path);
+    const source = parseSourceUrl(resource.urls[0], dependencies.catalog);
+    await owner(registry, source, resource.urls[0]);
+    const h = await restore(root, registry, source, outputPath);
+    await h?.seed(markdownSnapshot(resource.data.find((i) => i.namespace === source.service && i.key === "snapshot")?.value ?? null));
+    if (h?.refs.conflict) throw new Error("Unresolved Wire conflict. Use wire resolve.");
+    checkReceiptLink(resource, h);
+    const raw = h ? await working(outputPath) : await dependencies.filesystem.exists(outputPath) ? await dependencies.filesystem.readText(outputPath) : null;
+    const markdown = raw === null ? null : (h ? h.view(raw) : editorView(raw)).markdown;
+    if (h?.refs.strict && h.refs.draft) throw new Error("Sync the pending Wire draft before downloading over it.");
     const fetched = await fetchSource(dependencies.fetchInput, resource.urls[0], dependencies.catalog);
-    return store(resource.urls[0], (0, import_node_path3.dirname)(outputPath), fetched, markdown, "downloaded", void 0, void 0, fetched.markdown);
+    return store(resource.urls[0], (0, import_node_path4.dirname)(outputPath), fetched, markdown, "downloaded", void 0, void 0, fetched.markdown, h, false, raw);
   };
-  const detach = async (value, path) => {
-    const candidatePath = (0, import_node_path3.resolve)(path, value);
+  const download = (v2, p) => underResourceLock(v2, p, () => downloadInner(v2, p));
+  const detachInner = async (value, path) => {
+    const candidatePath = (0, import_node_path4.resolve)(path, value);
     const root = await wireRoot(dependencies, await dependencies.filesystem.exists(candidatePath) ? candidatePath : path);
     const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
     const resource = await resolveResource(registry, value, root, path);
-    const outputPath = (0, import_node_path3.join)((0, import_node_path3.dirname)(root), primaryLink(resource).path);
-    const previous = await dependencies.filesystem.exists(outputPath) ? await dependencies.filesystem.readText(outputPath) : "";
-    const fetched = await fetchSource(dependencies.fetchInput, resource.urls[0], dependencies.catalog);
-    await dependencies.filesystem.writeText(outputPath, fetched.markdown);
-    await registry.delete(resource.id);
+    const outputPath = (0, import_node_path4.join)((0, import_node_path4.dirname)(root), primaryLink(resource).path);
+    const source = parseSourceUrl(resource.urls[0], dependencies.catalog);
+    await owner(registry, source, resource.urls[0]);
+    const h = await historyFor(root, registry, source);
+    const recovered = await h?.recover(outputPath, (r) => registry.put(r), removeDetached(registry));
+    if (recovered) {
+      const markdown = await h.text(h.refs.base);
+      return { resource: recovered, path: outputPath, markdown, summary: { action: "detached", added: 0, modified: 0, removed: 0, remote: recovered.urls[0], local: outputPath } };
+    }
+    checkReceiptLink(resource, h);
+    const initialRaw = h ? await working(outputPath) : await dependencies.filesystem.exists(outputPath) ? await dependencies.filesystem.readText(outputPath) : null;
+    const previousView = initialRaw === null ? null : h ? h.view(initialRaw) : editorView(initialRaw);
+    const previous = previousView?.markdown ?? "";
+    if (h?.refs.conflict || h?.refs.strict) throw new Error("Resolve and sync the Wire draft before detaching.");
+    let fetched = await fetchSource(dependencies.fetchInput, resource.urls[0], dependencies.catalog);
+    const materialize = dependencies.catalog.find((service) => service.matches(new URL(resource.urls[0]))).materialize;
+    if (materialize !== void 0) fetched = await materialize(dependencies.fetchInput, fetched, outputPath);
+    if (h) {
+      const onDisk = await working(outputPath);
+      if (onDisk !== initialRaw) throw new Error("Local file changed during detach; retry.");
+      if (previousView) await h.captureLocal(previousView.markdown, previousView.shown ?? void 0);
+      const next = await h.observe(fetched);
+      const { editorReceipts, ...plainRefs } = h.refs;
+      if (editorReceipts) plainRefs.retiredEditorReceipts = { ...plainRefs.retiredEditorReceipts, ...editorReceipts };
+      await h.detach(outputPath, onDisk, fetched.markdown, { ...plainRefs, base: next, remote: next, draft: null }, resource, removeDetached(registry));
+    } else {
+      await dependencies.filesystem.writeText(outputPath, fetched.markdown);
+      await registry.delete(resource.id);
+    }
     return { resource, path: outputPath, markdown: fetched.markdown, summary: { action: "detached", ...changeSummary(previous, fetched.markdown), remote: resource.urls[0], local: outputPath } };
   };
-  const unlink2 = detach;
+  const detach = (v2, p) => underResourceLock(v2, p, () => detachInner(v2, p));
+  const unlink5 = detach;
   const runWatchHooks = async (hooks, command, result) => {
     let current = result;
     for (const hook of hooks) current = await hook(command, current);
     return current;
   };
   const watchWithHooks = async (value, path, hooks) => {
-    const candidatePath = (0, import_node_path3.resolve)(path, value);
+    const candidatePath = (0, import_node_path4.resolve)(path, value);
     const root = await wireRoot(dependencies, await dependencies.filesystem.exists(candidatePath) ? candidatePath : path);
     const config2 = watchConfig(await dependencies.workspace.loadConfig(root));
     const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
     const resource = await resolveResource(registry, value, root, path);
-    const outputPath = (0, import_node_path3.join)((0, import_node_path3.dirname)(root), primaryLink(resource).path);
+    const outputPath = (0, import_node_path4.join)((0, import_node_path4.dirname)(root), primaryLink(resource).path);
     const initial = await dependencies.filesystem.exists(outputPath) ? null : await runWatchHooks(hooks, "download", await download(value, path));
     let lastSyncedMarkdown = initial === null ? await dependencies.filesystem.readText(outputPath) : initial.markdown;
     let debounce;
@@ -15198,21 +16279,44 @@ function composeWire(dependencies) {
       resolveClosed = resolveClosedPromise;
     });
     const handles = [];
-    const synchronize = async () => {
-      const result = config2.mode === "download" ? await runWatchHooks(hooks, "download", await download(value, path)) : await runWatchHooks(hooks, "sync", await sync(value, path));
-      lastSyncedMarkdown = result.markdown;
+    let active = false, pending = false, poll = false, stopped = false;
+    const synchronize = async (forcePoll) => {
+      if (stopped) return;
+      pending = true;
+      poll ||= forcePoll;
+      if (active) return;
+      active = true;
+      try {
+        while (pending && !stopped) {
+          const checkRemote = poll;
+          pending = poll = false;
+          try {
+            if (!checkRemote && await dependencies.filesystem.readText(outputPath) === lastSyncedMarkdown) continue;
+            const result = config2.mode === "download" ? await runWatchHooks(hooks, "download", await download(value, path)) : await runWatchHooks(hooks, "sync", await sync(value, path));
+            lastSyncedMarkdown = result.markdown;
+            if (primaryLink(result.resource).data["editor_receipts"] === true) {
+              const h = await historyFor(root, registry, parseSourceUrl(result.resource.urls[0], dependencies.catalog));
+              if (h?.refs.editorReceipts && h.refs.base && await h.text(h.refs.base) === result.markdown) {
+                lastSyncedMarkdown = editorFile(result.markdown, h.refs.editorReceipts, h.refs.base, h.refs.base);
+              }
+            }
+          } catch (error) {
+            console.warn(`Wire watch: ${errorMessage(error)}`);
+          }
+        }
+      } finally {
+        active = false;
+        if (stopped) resolveClosed();
+      }
     };
-    const schedule = () => {
-      if (debounce !== void 0) clearTimeout(debounce);
-      debounce = setTimeout(() => {
-        debounce = void 0;
-        void synchronize();
-      }, config2.debounceMs);
-    };
-    handles.push(dependencies.watch.every(config2.pollMs, synchronize));
+    handles.push(dependencies.watch.every(config2.pollMs, () => synchronize(true)));
     if (config2.mode === "two-way") {
-      handles.push(dependencies.watch.watchFile(outputPath, async () => {
-        if (await dependencies.filesystem.readText(outputPath) !== lastSyncedMarkdown) schedule();
+      handles.push(dependencies.watch.watchFile(outputPath, () => {
+        if (debounce !== void 0) clearTimeout(debounce);
+        debounce = setTimeout(() => {
+          debounce = void 0;
+          void synchronize(false);
+        }, config2.debounceMs);
       }));
     }
     return Object.freeze({
@@ -15223,15 +16327,16 @@ function composeWire(dependencies) {
       pollMs: config2.pollMs,
       closed,
       close: () => {
+        stopped = true;
         if (debounce !== void 0) clearTimeout(debounce);
         for (const handle of handles) handle.close();
-        resolveClosed();
+        if (!active) resolveClosed();
       }
     });
   };
   const watch = (value, path) => watchWithHooks(value, path, []);
   const openResource2 = async (value, path) => {
-    const candidatePath = (0, import_node_path3.resolve)(path, value);
+    const candidatePath = (0, import_node_path4.resolve)(path, value);
     const root = await wireRoot(dependencies, await dependencies.filesystem.exists(candidatePath) ? candidatePath : path);
     const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
     const resource = await resolveResource(registry, value, root, path);
@@ -15242,13 +16347,13 @@ function composeWire(dependencies) {
     const root = await wireRoot(dependencies, path);
     const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
     const scope = dependencies.workspace.relativePath(path, root);
-    if (relativePathEscapes(scope)) throw new Error(`Sync scope is outside the Wire workspace: root ${(0, import_node_path3.dirname)(root)}, path ${path}`);
+    if (relativePathEscapes(scope)) throw new Error(`Sync scope is outside the Wire workspace: root ${(0, import_node_path4.dirname)(root)}, path ${path}`);
     const results = [];
     for (const resource of await registry.listResources()) {
-      const outputPath = (0, import_node_path3.join)((0, import_node_path3.dirname)(root), primaryLink(resource).path);
+      const outputPath = (0, import_node_path4.join)((0, import_node_path4.dirname)(root), primaryLink(resource).path);
       if (relativePathContains(scope, primaryLink(resource).path)) {
         try {
-          results.push(await sync(resource.id, (0, import_node_path3.dirname)(outputPath)));
+          results.push(await sync(resource.id, (0, import_node_path4.dirname)(outputPath)));
         } catch (error) {
           results.push({ resource, path: outputPath, markdown: "", summary: { action: "failed", added: 0, modified: 0, removed: 0, remote: resource.urls[0], local: outputPath, error: errorMessage(error) } });
         }
@@ -15261,20 +16366,118 @@ function composeWire(dependencies) {
     return (await dependencies.workspace.openRegistry(root, dependencies.home)).listResources();
   };
   const showResource = async (value, path) => {
-    const candidatePath = (0, import_node_path3.resolve)(path, value);
+    const candidatePath = (0, import_node_path4.resolve)(path, value);
     const root = await wireRoot(dependencies, await dependencies.filesystem.exists(candidatePath) ? candidatePath : path);
     const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
     return resolveResource(registry, value, root, path);
   };
+  const withDocument = async (v2, p, run) => underResourceLock(v2, p, async () => {
+    const candidate = (0, import_node_path4.resolve)(p, v2), root = await wireRoot(dependencies, await dependencies.filesystem.exists(candidate) ? candidate : p);
+    const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
+    let r = await resolveResource(registry, v2, root, p);
+    const path = (0, import_node_path4.join)((0, import_node_path4.dirname)(root), primaryLink(r).path);
+    const source = parseSourceUrl(r.urls[0], dependencies.catalog);
+    const h = await restore(root, registry, source, path);
+    if (!h) throw new Error("This registry does not provide durable document history.");
+    r = await registry.get(r.id);
+    checkReceiptLink(r, h);
+    await h.seed(markdownSnapshot(r.data.find((i) => i.namespace === source.service && i.key === "snapshot")?.value ?? null));
+    return run(h, path, registry, r);
+  });
+  const historyStatus = (v2, p) => withDocument(v2, p, async (h, path) => {
+    const raw = await working(path);
+    if (raw !== null) await h.checkPendingDraft(h.view(raw));
+    return h.status(path);
+  });
+  const historyLog = async (v2, p, diff) => {
+    const { history, entries } = await withDocument(v2, p, async (history2) => ({ history: history2, entries: await history2.log() }));
+    if (!diff) return entries;
+    const result = [];
+    for (const entry of entries) {
+      const parent = entry.parents[0];
+      const patch = await diff(parent ?? "/dev/null", entry.id, parent ? await history.text(parent) : "", await history.text(entry.id));
+      result.push({ ...entry, patch });
+    }
+    return result;
+  };
+  const historyDiff = (v2, p, from = "base", to = "working") => withDocument(v2, p, async (h, path) => {
+    const raw = await working(path);
+    const current = raw === null ? null : h.view(raw).markdown;
+    const text3 = async (ref) => {
+      if (ref === "working") {
+        if (current === null) throw new Error("Linked Markdown is missing.");
+        return current;
+      }
+      const c = h.refs.conflict;
+      const id = c && "editor" in c && (ref === "editor" || ref === "shell") ? c[ref] : ref === "base" ? c && "base" in c ? c.base : h.refs.base : ref === "remote" ? h.refs.remote : ref === "local" ? c && "local" in c ? c.local : h.refs.draft ?? h.refs.base : ref;
+      if (!id) throw new Error("No saved " + ref + " revision.");
+      return h.text(id);
+    };
+    return { from, to, before: await text3(from), after: await text3(to), token: h.token(raw) };
+  });
+  const checkpoint = (v2, p, expected, markdown, token) => withDocument(v2, p, async (h, path, reg) => {
+    const raw = await working(path);
+    const view2 = raw === null ? null : h.view(raw);
+    if (!view2 || view2.markdown !== expected || token !== h.token(raw)) throw new Error("Stale shell edit. The document changed; rerun the command.");
+    if (expected !== markdown) {
+      await h.checkPendingDraft(view2);
+      if (h.refs.conflict && "editor" in h.refs.conflict) throw new Error("Unresolved Wire conflict. Edit the working file and run wire resolve <resource> working, or choose editor or shell before using wire shell.");
+      plainMarkdown(markdown);
+      const prior = await h.captureLocal(expected, view2.shown ?? void 0);
+      const draft = await h.revision("local", markdown, [prior]);
+      const refs = { ...h.refs, draft, strict: true, ...view2.base ? { editorDraft: draft } : {} };
+      if (refs.editorReceipts) refs.editorReceipts = { ...refs.editorReceipts };
+      const next = refs.editorReceipts && view2.base ? editorFile(markdown, refs.editorReceipts, draft, view2.base) : markdown;
+      await h.publish(path, raw, next, refs, null, (r) => reg.put(r));
+    }
+    return h.status(path);
+  });
+  const resolveConflict = (v2, p, choice) => withDocument(v2, p, async (h, path, reg) => {
+    const raw = await working(path);
+    if (raw === null) throw new Error("Linked Markdown is missing.");
+    const view2 = h.view(raw), current = view2.markdown;
+    await h.checkPendingDraft(view2);
+    const conflict2 = h.refs.conflict;
+    if (!conflict2) throw new Error("No saved conflict for this document.");
+    let next, basis, parents;
+    if ("editor" in conflict2) {
+      if (!["working", "editor", "shell"].includes(choice)) throw new Error("Both drafts are local. Choose editor, shell or working.");
+      if (choice !== "working" && current !== await h.text(conflict2.editor)) throw new Error("Working file changed since the conflict. Choose working to retain those edits.");
+      basis = choice === "shell" ? conflict2.shellBase : conflict2.editorBase;
+      if (choice === "working" && view2.base !== conflict2.editorBase) throw new Error("The working file has a different receipt. Restore the conflicted editor receipt before resolving.");
+      next = choice === "working" ? current : await h.text(choice === "shell" ? conflict2.shell : conflict2.editor);
+      parents = [conflict2.editor, conflict2.shell];
+    } else {
+      if (!h.refs.resolution) throw new Error("Missing saved provider conflict snapshot.");
+      if (!["working", "local", "remote"].includes(choice)) throw new Error("Choose local, remote or working.");
+      const local = await h.text(conflict2.local);
+      if (choice !== "working" && current !== local) throw new Error("Working file changed since the conflict. Choose working to retain those edits.");
+      next = choice === "working" ? current : choice === "local" ? local : await h.text(conflict2.remote);
+      basis = conflict2.remote;
+      parents = [conflict2.local, conflict2.remote];
+    }
+    const draft = await h.revision("resolve", next, parents);
+    const refs = { ...h.refs, draft, strict: true, conflict: null, ...h.refs.editorReceipts ? { editorDraft: draft } : {} };
+    if (refs.editorReceipts) refs.editorReceipts = { ...refs.editorReceipts };
+    const materialized = refs.editorReceipts ? editorFile(next, refs.editorReceipts, draft, basis) : next;
+    await h.publish(path, raw, materialized, refs, null, (r) => reg.put(r));
+    return h.status(path);
+  });
   return Object.freeze({
     attach,
+    adopt: (url, path, editorReceipts = false) => attachAt(url, (0, import_node_path4.dirname)((0, import_node_path4.resolve)(path)), (0, import_node_path4.resolve)(path), editorReceipts),
+    historyStatus,
+    historyDiff,
+    historyLog,
+    checkpoint,
+    resolveConflict,
     create,
     view,
     downloadSource,
     sync,
     download,
     detach,
-    unlink: unlink2,
+    unlink: unlink5,
     watch,
     openResource: openResource2,
     syncAll,
@@ -15283,10 +16486,97 @@ function composeWire(dependencies) {
     init: dependencies.workspace.initialize,
     switchBackend: async (path) => {
       const root = await wireRoot(dependencies, path);
-      return dependencies.workspace.switchBackend((0, import_node_path3.dirname)(root), dependencies.home);
+      return dependencies.workspace.switchBackend((0, import_node_path4.dirname)(root), dependencies.home);
     },
     [wireWatchHooks]: watchWithHooks
   });
+}
+
+// ../wire/src/adapters/claude.ts
+var import_node_crypto7 = require("node:crypto");
+var import_node_fs4 = require("node:fs");
+var import_promises6 = require("node:fs/promises");
+var import_node_path5 = require("node:path");
+async function claudeSession(process2, cookies, directory, action) {
+  await (0, import_promises6.mkdir)(directory, { recursive: true, mode: 448 });
+  const scratch = await (0, import_promises6.mkdtemp)((0, import_node_path5.join)(directory, ".claude-session-"));
+  const args = ["-s=wire-claude-" + (0, import_node_crypto7.randomUUID)(), "--raw"];
+  const run = (...cmd) => process2.execute("playwright-cli", [...args, ...cmd]);
+  async function get(paths) {
+    const path = (0, import_node_path5.join)(scratch, "response.json");
+    await (0, import_promises6.rm)(path, { force: true });
+    await run("eval", `async () => {
+      if(location.origin !== "https://claude.ai") throw Error("Run wire claude login to sign in.");
+      return Promise.all(${JSON.stringify(paths)}.map(async path => {
+        const r = await fetch(path);
+        if (!r.ok) throw Error("Claude HTTP " + r.status + ". Run wire claude login if the session expired.");
+        return r.json();
+      }));
+    }`, "--filename=" + path);
+    if (!(0, import_node_fs4.existsSync)(path)) throw new Error("Claude request failed. Run `wire claude login` to refresh the saved session.");
+    return JSON.parse(await (0, import_promises6.readFile)(path, "utf8"));
+  }
+  try {
+    const state = (0, import_node_path5.join)(scratch, "state.json");
+    await (0, import_promises6.writeFile)(state, JSON.stringify({ cookies: cookies.map((cookie) => ({
+      name: cookie.name,
+      value: cookie.value,
+      domain: cookie.domain,
+      path: cookie.path,
+      expires: cookie.expires === 0 ? -1 : cookie.expires,
+      httpOnly: cookie.httpOnly,
+      secure: cookie.secure,
+      sameSite: "Lax"
+    })), origins: [] }), { mode: 384 });
+    await run("open", "about:blank", "--browser=chrome", "--profile=" + (0, import_node_path5.join)(scratch, "chrome"));
+    try {
+      await run("state-load", state);
+      await run("goto", "https://claude.ai/");
+      return await action(get);
+    } finally {
+      await run("close");
+    }
+  } finally {
+    await (0, import_promises6.rm)(scratch, { recursive: true, force: true });
+  }
+}
+
+// ../wire/src/adapters/ashby.ts
+var origin = "https://app.ashbyhq.com";
+async function ashbySession(runtime2, cookies) {
+  const cookie = cookies.filter(
+    (c) => ["ashbyhq.com", "app.ashbyhq.com"].includes(c.domain.replace(/^\./, ""))
+  ).map((c) => c.name + "=" + c.value).join("; ");
+  const res = await runtime2.http.request(origin + "/api/csrf/token", {
+    headers: { cookie },
+    redirect: "error"
+  });
+  if (!res.ok)
+    throw new Error("Ashby authentication failed. Run `wire ashby login`.");
+  const { token } = await res.json();
+  const csrfCookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  return async (query, variables = {}) => {
+    const response = await runtime2.http.request(origin + "/api/graphql", {
+      method: "POST",
+      redirect: "error",
+      headers: {
+        cookie: [cookie, csrfCookie].filter(Boolean).join("; "),
+        "x-csrf-token": token,
+        "x-ashby-app": "Recruiting",
+        "content-type": "application/json",
+        origin
+      },
+      body: JSON.stringify({ query, variables })
+    });
+    if (!response.ok)
+      throw new Error("Ashby request failed (HTTP " + response.status + ").");
+    const result = await response.json();
+    if (result.errors?.length || !result.data)
+      throw new Error(
+        "Ashby rejected the request. Check your login and access to the interview."
+      );
+    return result.data;
+  };
 }
 
 // ../wire/src/auth.ts
@@ -15312,10 +16602,10 @@ async function verifyNotion(runtime2, cookies) {
 }
 async function verifySlack(runtime2, cookies, metadata) {
   const cookie = cookieHeader(cookies);
-  const origin = metadata["origin"];
+  const origin2 = metadata["origin"];
   const token = metadata["token"];
-  if (origin === void 0 || token === void 0) return null;
-  const response = await runtime2.http.request(`${origin}/api/auth.test`, { method: "POST", headers: { cookie, "content-type": "application/x-www-form-urlencoded", "user-agent": "Mozilla/5.0" }, body: new URLSearchParams({ token }) });
+  if (origin2 === void 0 || token === void 0) return null;
+  const response = await runtime2.http.request(`${origin2}/api/auth.test`, { method: "POST", headers: { cookie, "content-type": "application/x-www-form-urlencoded", "user-agent": "Mozilla/5.0" }, body: new URLSearchParams({ token }) });
   const identity = await responseJson(response);
   if (identity === null) return null;
   if (identity["ok"] !== true) return null;
@@ -15336,9 +16626,9 @@ function zoomCookieKey(cookie) {
 function zoomCookieJar(cookies) {
   return new Map(cookies.map((cookie) => [zoomCookieKey(cookie), cookie]));
 }
-function zoomDomainMatches(cookie, hostname) {
+function zoomDomainMatches(cookie, hostname3) {
   const domain = cookie.domain.startsWith(".") ? cookie.domain.slice(1) : cookie.domain;
-  return hostname === domain || cookie.includeSubdomains && hostname.endsWith(`.${domain}`);
+  return hostname3 === domain || cookie.includeSubdomains && hostname3.endsWith(`.${domain}`);
 }
 function zoomPathMatches(cookiePath2, requestPath) {
   return requestPath === cookiePath2 || requestPath.startsWith(cookiePath2.endsWith("/") ? cookiePath2 : `${cookiePath2}/`);
@@ -15450,10 +16740,10 @@ async function verifyChatgpt(runtime2, cookies) {
   } });
   const text3 = await response.text();
   if (!text3.startsWith("{")) return null;
-  const session = JSON.parse(text3);
+  const session2 = JSON.parse(text3);
   if (!response.ok) return null;
-  if ("error" in session) return null;
-  const account = session["account"];
+  if ("error" in session2) return null;
+  const account = session2["account"];
   return Object.freeze({ service: "chatgpt", identity: Object.freeze({ account_id: account["id"] }) });
 }
 async function verifyAsana(runtime2, cookies) {
@@ -15479,8 +16769,12 @@ async function verifyGoogleDocsCookies(runtime2, cookies) {
   return Object.freeze({ service: "google-docs", identity: Object.freeze(email === void 0 ? { service: "google-docs" } : { email }) });
 }
 function composeAuth(runtime2, environment2, extractCookies) {
-  const cookieDomains = Object.freeze({ asana: ".asana.com", chatgpt: ".chatgpt.com", gmail: ".google.com", "google-docs": ".google.com", notion: ".notion.so", slack: ".slack.com", zoom: ".zoom.us" });
-  const verifyCookies = (service, cookies, metadata) => service === "asana" ? verifyAsana(runtime2, cookies) : service === "chatgpt" ? verifyChatgpt(runtime2, cookies) : service === "gmail" ? verifyGmailCookies(runtime2, cookies) : service === "google-docs" ? verifyGoogleDocsCookies(runtime2, cookies) : service === "notion" ? verifyNotion(runtime2, cookies) : service === "slack" ? verifySlack(runtime2, cookies, metadata) : verifyZoom(runtime2, cookies);
+  const cookieDomains = Object.freeze({ ashby: ".ashbyhq.com", asana: ".asana.com", chatgpt: ".chatgpt.com", claude: ".claude.ai", codesignal: ".codesignal.com", gmail: ".google.com", "google-docs": ".google.com", notion: ".notion.so", slack: ".slack.com", zoom: ".zoom.us" });
+  const verifyCookies = (service, cookies, metadata) => service === "claude" ? claudeSession(runtime2.process, cookies, `${environment2["HOME"]}/.wire/auth`, async (get) => {
+    const [organizations] = await get(["/api/organizations"]);
+    const workspaces = organizations.filter((org) => org.capabilities.includes("chat")).map((org) => ({ id: org.uuid, name: org.name }));
+    return workspaces.length ? { service, identity: { workspaces } } : null;
+  }) : service === "codesignal" ? metadata.token ? verifyCodeSignal(metadata.token) : null : service === "ashby" ? ashbySession(runtime2, cookies).then((q2) => q2("query { sessionUser { id } }")).then((d) => d.sessionUser ? { service, identity: { user_id: d.sessionUser.id } } : null).catch(() => null) : service === "asana" ? verifyAsana(runtime2, cookies) : service === "chatgpt" ? verifyChatgpt(runtime2, cookies) : service === "gmail" ? verifyGmailCookies(runtime2, cookies) : service === "google-docs" ? verifyGoogleDocsCookies(runtime2, cookies) : service === "notion" ? verifyNotion(runtime2, cookies) : service === "slack" ? verifySlack(runtime2, cookies, metadata) : verifyZoom(runtime2, cookies);
   const verifyCookieState = async (service, cookies, metadata) => {
     if (service === "zoom") return verifyZoomCookieState(runtime2, cookies, metadata);
     return Object.freeze({ result: await verifyCookies(service, cookies, metadata), cookies, metadata, changed: false });
@@ -15526,8 +16820,11 @@ function composeAuth(runtime2, environment2, extractCookies) {
       await runtime2.cookies.delete(service);
       return Object.freeze({ service, deleted: true });
     },
+    extractAshby: () => extract("ashby", "https://app.ashbyhq.com/", ["ashbyhq.com"], (values2) => values2.length > 0),
     extractAsana: () => extract("asana", "https://app.asana.com/", ["asana.com"], (values2) => values2.some((cookie) => cookie.domain === ".asana.com" || cookie.domain.endsWith(".asana.com"))),
+    extractClaude: () => extract("claude", "https://claude.ai/login", ["claude.ai"], requiredReady(["sessionKey"]), `(() => location.origin === "https://claude.ai" && location.pathname === "/new" ? { url: location.href } : {})()`),
     extractChatgpt: () => extract("chatgpt", "https://chatgpt.com/", ["chatgpt.com", "openai.com"], (values2) => values2.some((cookie) => cookie.name === "oai-did") && values2.some((cookie) => cookie.name === "__Secure-next-auth.session-token" || cookie.name === "__Secure-next-auth.session-token.0"), void 0, true),
+    extractCodeSignal: () => extract("codesignal", "https://app.codesignal.com/", ["codesignal.com"], () => true, `(() => { const token = location.origin === "https://app.codesignal.com" && localStorage.getItem("Meteor.loginToken"); return token ? {token} : {}; })()`),
     extractGmail: () => extract("gmail", "https://mail.google.com/mail/u/0/", ["google.com"], googleReady),
     extractGoogleDocs: () => extract("google-docs", "https://docs.google.com/", ["google.com"], googleReady),
     extractNotion: () => extract("notion", "https://www.notion.so/login", ["notion.so", "notion.com"], requiredReady(["token_v2", "notion_user_id", "notion_users"])),
@@ -15539,38 +16836,128 @@ function composeAuth(runtime2, environment2, extractCookies) {
 
 // ../wire/src/hooks.ts
 var import_node_child_process2 = require("node:child_process");
-var import_node_fs3 = require("node:fs");
-var import_promises5 = require("node:fs/promises");
-var import_node_path4 = require("node:path");
-var import_node_util = require("node:util");
+var import_node_fs5 = require("node:fs");
+var import_promises8 = require("node:fs/promises");
+var import_node_path7 = require("node:path");
+var import_node_util2 = require("node:util");
+
+// ../wire-core/dist/storage/registry.js
+var import_node_module2 = require("node:module");
+
+// ../wire-core/dist/core/resource.js
+function resourceId2(source) {
+  return `${source.service}:${source.identifier}`;
+}
+
+// ../wire-core/dist/storage/registry.js
+var require3 = (0, import_node_module2.createRequire)("/wire-core/storage/registry.js");
+
+// ../wire-core/dist/storage/history.js
+var import_node_crypto8 = require("node:crypto");
+var import_node_os2 = require("node:os");
+var import_node_path6 = require("node:path");
+var import_promises7 = require("node:fs/promises");
+var hash2 = (value) => (0, import_node_crypto8.createHash)("sha256").update(value).digest("hex");
+var code2 = (error) => error.code;
+var missing2 = (error) => code2(error) === "ENOENT";
+async function privateDirectory2(path) {
+  try {
+    await (0, import_promises7.mkdir)(path, { mode: 448 });
+  } catch (e) {
+    if (code2(e) !== "EEXIST")
+      throw e;
+  }
+  const info = await (0, import_promises7.lstat)(path);
+  if (!info.isDirectory() || (info.mode & 63) !== 0)
+    throw new Error("Unsafe Wire history directory: " + path);
+}
+async function claimState2(path) {
+  let owner;
+  try {
+    owner = await (0, import_promises7.readlink)(path);
+  } catch (e) {
+    if (missing2(e))
+      return "missing";
+    throw e;
+  }
+  const [host, pid] = owner.split(":");
+  if (host === (0, import_node_os2.hostname)() && /^\d+$/.test(pid ?? "")) {
+    try {
+      process.kill(Number(pid), 0);
+    } catch (e) {
+      if (code2(e) === "ESRCH" && await (0, import_promises7.readlink)(path).catch(() => "") === owner)
+        return "dead";
+    }
+  }
+  return "active";
+}
+async function claim2(dir, name, run) {
+  await privateDirectory2(dir);
+  const owner = (0, import_node_os2.hostname)() + ":" + process.pid + ":" + (0, import_node_crypto8.randomUUID)();
+  for (let n = 0; ; n++) {
+    const path = (0, import_node_path6.join)(dir, name + (n ? "." + n : ""));
+    try {
+      await (0, import_promises7.symlink)(owner, path);
+    } catch (e) {
+      if (code2(e) !== "EEXIST")
+        throw e;
+      const state = await claimState2(path);
+      if (state !== "active") {
+        if (state === "missing")
+          n--;
+        continue;
+      }
+      throw new Error("Another Wire operation owns this document. Retry when it finishes.");
+    }
+    try {
+      return await run();
+    } finally {
+      await (0, import_promises7.unlink)(path);
+    }
+  }
+}
+async function excludeClaims2(dir, names) {
+  for (const name of await (0, import_promises7.readdir)(dir)) {
+    if (names.test(name) && await claimState2((0, import_node_path6.join)(dir, name)) === "active")
+      throw new Error("Wire storage is busy. Retry the backend switch or document operation when it finishes.");
+  }
+}
+async function withHistoryLock2(root, key2, run) {
+  const dir = (0, import_node_path6.join)(root, "history");
+  return claim2(dir, "lock-" + hash2(key2), async () => {
+    await excludeClaims2(dir, /^switch(?:\.\d+)?$/);
+    return run();
+  });
+}
 
 // ../wire-core/dist/core/transform.js
 var htmlEntities2 = Object.freeze({ "AElig": "\xC6", "AElig;": "\xC6", "AMP": "&", "AMP;": "&", "Aacute": "\xC1", "Aacute;": "\xC1", "Abreve;": "\u0102", "Acirc": "\xC2", "Acirc;": "\xC2", "Acy;": "\u0410", "Afr;": "\u{1D504}", "Agrave": "\xC0", "Agrave;": "\xC0", "Alpha;": "\u0391", "Amacr;": "\u0100", "And;": "\u2A53", "Aogon;": "\u0104", "Aopf;": "\u{1D538}", "ApplyFunction;": "\u2061", "Aring": "\xC5", "Aring;": "\xC5", "Ascr;": "\u{1D49C}", "Assign;": "\u2254", "Atilde": "\xC3", "Atilde;": "\xC3", "Auml": "\xC4", "Auml;": "\xC4", "Backslash;": "\u2216", "Barv;": "\u2AE7", "Barwed;": "\u2306", "Bcy;": "\u0411", "Because;": "\u2235", "Bernoullis;": "\u212C", "Beta;": "\u0392", "Bfr;": "\u{1D505}", "Bopf;": "\u{1D539}", "Breve;": "\u02D8", "Bscr;": "\u212C", "Bumpeq;": "\u224E", "CHcy;": "\u0427", "COPY": "\xA9", "COPY;": "\xA9", "Cacute;": "\u0106", "Cap;": "\u22D2", "CapitalDifferentialD;": "\u2145", "Cayleys;": "\u212D", "Ccaron;": "\u010C", "Ccedil": "\xC7", "Ccedil;": "\xC7", "Ccirc;": "\u0108", "Cconint;": "\u2230", "Cdot;": "\u010A", "Cedilla;": "\xB8", "CenterDot;": "\xB7", "Cfr;": "\u212D", "Chi;": "\u03A7", "CircleDot;": "\u2299", "CircleMinus;": "\u2296", "CirclePlus;": "\u2295", "CircleTimes;": "\u2297", "ClockwiseContourIntegral;": "\u2232", "CloseCurlyDoubleQuote;": "\u201D", "CloseCurlyQuote;": "\u2019", "Colon;": "\u2237", "Colone;": "\u2A74", "Congruent;": "\u2261", "Conint;": "\u222F", "ContourIntegral;": "\u222E", "Copf;": "\u2102", "Coproduct;": "\u2210", "CounterClockwiseContourIntegral;": "\u2233", "Cross;": "\u2A2F", "Cscr;": "\u{1D49E}", "Cup;": "\u22D3", "CupCap;": "\u224D", "DD;": "\u2145", "DDotrahd;": "\u2911", "DJcy;": "\u0402", "DScy;": "\u0405", "DZcy;": "\u040F", "Dagger;": "\u2021", "Darr;": "\u21A1", "Dashv;": "\u2AE4", "Dcaron;": "\u010E", "Dcy;": "\u0414", "Del;": "\u2207", "Delta;": "\u0394", "Dfr;": "\u{1D507}", "DiacriticalAcute;": "\xB4", "DiacriticalDot;": "\u02D9", "DiacriticalDoubleAcute;": "\u02DD", "DiacriticalGrave;": "`", "DiacriticalTilde;": "\u02DC", "Diamond;": "\u22C4", "DifferentialD;": "\u2146", "Dopf;": "\u{1D53B}", "Dot;": "\xA8", "DotDot;": "\u20DC", "DotEqual;": "\u2250", "DoubleContourIntegral;": "\u222F", "DoubleDot;": "\xA8", "DoubleDownArrow;": "\u21D3", "DoubleLeftArrow;": "\u21D0", "DoubleLeftRightArrow;": "\u21D4", "DoubleLeftTee;": "\u2AE4", "DoubleLongLeftArrow;": "\u27F8", "DoubleLongLeftRightArrow;": "\u27FA", "DoubleLongRightArrow;": "\u27F9", "DoubleRightArrow;": "\u21D2", "DoubleRightTee;": "\u22A8", "DoubleUpArrow;": "\u21D1", "DoubleUpDownArrow;": "\u21D5", "DoubleVerticalBar;": "\u2225", "DownArrow;": "\u2193", "DownArrowBar;": "\u2913", "DownArrowUpArrow;": "\u21F5", "DownBreve;": "\u0311", "DownLeftRightVector;": "\u2950", "DownLeftTeeVector;": "\u295E", "DownLeftVector;": "\u21BD", "DownLeftVectorBar;": "\u2956", "DownRightTeeVector;": "\u295F", "DownRightVector;": "\u21C1", "DownRightVectorBar;": "\u2957", "DownTee;": "\u22A4", "DownTeeArrow;": "\u21A7", "Downarrow;": "\u21D3", "Dscr;": "\u{1D49F}", "Dstrok;": "\u0110", "ENG;": "\u014A", "ETH": "\xD0", "ETH;": "\xD0", "Eacute": "\xC9", "Eacute;": "\xC9", "Ecaron;": "\u011A", "Ecirc": "\xCA", "Ecirc;": "\xCA", "Ecy;": "\u042D", "Edot;": "\u0116", "Efr;": "\u{1D508}", "Egrave": "\xC8", "Egrave;": "\xC8", "Element;": "\u2208", "Emacr;": "\u0112", "EmptySmallSquare;": "\u25FB", "EmptyVerySmallSquare;": "\u25AB", "Eogon;": "\u0118", "Eopf;": "\u{1D53C}", "Epsilon;": "\u0395", "Equal;": "\u2A75", "EqualTilde;": "\u2242", "Equilibrium;": "\u21CC", "Escr;": "\u2130", "Esim;": "\u2A73", "Eta;": "\u0397", "Euml": "\xCB", "Euml;": "\xCB", "Exists;": "\u2203", "ExponentialE;": "\u2147", "Fcy;": "\u0424", "Ffr;": "\u{1D509}", "FilledSmallSquare;": "\u25FC", "FilledVerySmallSquare;": "\u25AA", "Fopf;": "\u{1D53D}", "ForAll;": "\u2200", "Fouriertrf;": "\u2131", "Fscr;": "\u2131", "GJcy;": "\u0403", "GT": ">", "GT;": ">", "Gamma;": "\u0393", "Gammad;": "\u03DC", "Gbreve;": "\u011E", "Gcedil;": "\u0122", "Gcirc;": "\u011C", "Gcy;": "\u0413", "Gdot;": "\u0120", "Gfr;": "\u{1D50A}", "Gg;": "\u22D9", "Gopf;": "\u{1D53E}", "GreaterEqual;": "\u2265", "GreaterEqualLess;": "\u22DB", "GreaterFullEqual;": "\u2267", "GreaterGreater;": "\u2AA2", "GreaterLess;": "\u2277", "GreaterSlantEqual;": "\u2A7E", "GreaterTilde;": "\u2273", "Gscr;": "\u{1D4A2}", "Gt;": "\u226B", "HARDcy;": "\u042A", "Hacek;": "\u02C7", "Hat;": "^", "Hcirc;": "\u0124", "Hfr;": "\u210C", "HilbertSpace;": "\u210B", "Hopf;": "\u210D", "HorizontalLine;": "\u2500", "Hscr;": "\u210B", "Hstrok;": "\u0126", "HumpDownHump;": "\u224E", "HumpEqual;": "\u224F", "IEcy;": "\u0415", "IJlig;": "\u0132", "IOcy;": "\u0401", "Iacute": "\xCD", "Iacute;": "\xCD", "Icirc": "\xCE", "Icirc;": "\xCE", "Icy;": "\u0418", "Idot;": "\u0130", "Ifr;": "\u2111", "Igrave": "\xCC", "Igrave;": "\xCC", "Im;": "\u2111", "Imacr;": "\u012A", "ImaginaryI;": "\u2148", "Implies;": "\u21D2", "Int;": "\u222C", "Integral;": "\u222B", "Intersection;": "\u22C2", "InvisibleComma;": "\u2063", "InvisibleTimes;": "\u2062", "Iogon;": "\u012E", "Iopf;": "\u{1D540}", "Iota;": "\u0399", "Iscr;": "\u2110", "Itilde;": "\u0128", "Iukcy;": "\u0406", "Iuml": "\xCF", "Iuml;": "\xCF", "Jcirc;": "\u0134", "Jcy;": "\u0419", "Jfr;": "\u{1D50D}", "Jopf;": "\u{1D541}", "Jscr;": "\u{1D4A5}", "Jsercy;": "\u0408", "Jukcy;": "\u0404", "KHcy;": "\u0425", "KJcy;": "\u040C", "Kappa;": "\u039A", "Kcedil;": "\u0136", "Kcy;": "\u041A", "Kfr;": "\u{1D50E}", "Kopf;": "\u{1D542}", "Kscr;": "\u{1D4A6}", "LJcy;": "\u0409", "LT": "<", "LT;": "<", "Lacute;": "\u0139", "Lambda;": "\u039B", "Lang;": "\u27EA", "Laplacetrf;": "\u2112", "Larr;": "\u219E", "Lcaron;": "\u013D", "Lcedil;": "\u013B", "Lcy;": "\u041B", "LeftAngleBracket;": "\u27E8", "LeftArrow;": "\u2190", "LeftArrowBar;": "\u21E4", "LeftArrowRightArrow;": "\u21C6", "LeftCeiling;": "\u2308", "LeftDoubleBracket;": "\u27E6", "LeftDownTeeVector;": "\u2961", "LeftDownVector;": "\u21C3", "LeftDownVectorBar;": "\u2959", "LeftFloor;": "\u230A", "LeftRightArrow;": "\u2194", "LeftRightVector;": "\u294E", "LeftTee;": "\u22A3", "LeftTeeArrow;": "\u21A4", "LeftTeeVector;": "\u295A", "LeftTriangle;": "\u22B2", "LeftTriangleBar;": "\u29CF", "LeftTriangleEqual;": "\u22B4", "LeftUpDownVector;": "\u2951", "LeftUpTeeVector;": "\u2960", "LeftUpVector;": "\u21BF", "LeftUpVectorBar;": "\u2958", "LeftVector;": "\u21BC", "LeftVectorBar;": "\u2952", "Leftarrow;": "\u21D0", "Leftrightarrow;": "\u21D4", "LessEqualGreater;": "\u22DA", "LessFullEqual;": "\u2266", "LessGreater;": "\u2276", "LessLess;": "\u2AA1", "LessSlantEqual;": "\u2A7D", "LessTilde;": "\u2272", "Lfr;": "\u{1D50F}", "Ll;": "\u22D8", "Lleftarrow;": "\u21DA", "Lmidot;": "\u013F", "LongLeftArrow;": "\u27F5", "LongLeftRightArrow;": "\u27F7", "LongRightArrow;": "\u27F6", "Longleftarrow;": "\u27F8", "Longleftrightarrow;": "\u27FA", "Longrightarrow;": "\u27F9", "Lopf;": "\u{1D543}", "LowerLeftArrow;": "\u2199", "LowerRightArrow;": "\u2198", "Lscr;": "\u2112", "Lsh;": "\u21B0", "Lstrok;": "\u0141", "Lt;": "\u226A", "Map;": "\u2905", "Mcy;": "\u041C", "MediumSpace;": "\u205F", "Mellintrf;": "\u2133", "Mfr;": "\u{1D510}", "MinusPlus;": "\u2213", "Mopf;": "\u{1D544}", "Mscr;": "\u2133", "Mu;": "\u039C", "NJcy;": "\u040A", "Nacute;": "\u0143", "Ncaron;": "\u0147", "Ncedil;": "\u0145", "Ncy;": "\u041D", "NegativeMediumSpace;": "\u200B", "NegativeThickSpace;": "\u200B", "NegativeThinSpace;": "\u200B", "NegativeVeryThinSpace;": "\u200B", "NestedGreaterGreater;": "\u226B", "NestedLessLess;": "\u226A", "NewLine;": "\n", "Nfr;": "\u{1D511}", "NoBreak;": "\u2060", "NonBreakingSpace;": "\xA0", "Nopf;": "\u2115", "Not;": "\u2AEC", "NotCongruent;": "\u2262", "NotCupCap;": "\u226D", "NotDoubleVerticalBar;": "\u2226", "NotElement;": "\u2209", "NotEqual;": "\u2260", "NotEqualTilde;": "\u2242\u0338", "NotExists;": "\u2204", "NotGreater;": "\u226F", "NotGreaterEqual;": "\u2271", "NotGreaterFullEqual;": "\u2267\u0338", "NotGreaterGreater;": "\u226B\u0338", "NotGreaterLess;": "\u2279", "NotGreaterSlantEqual;": "\u2A7E\u0338", "NotGreaterTilde;": "\u2275", "NotHumpDownHump;": "\u224E\u0338", "NotHumpEqual;": "\u224F\u0338", "NotLeftTriangle;": "\u22EA", "NotLeftTriangleBar;": "\u29CF\u0338", "NotLeftTriangleEqual;": "\u22EC", "NotLess;": "\u226E", "NotLessEqual;": "\u2270", "NotLessGreater;": "\u2278", "NotLessLess;": "\u226A\u0338", "NotLessSlantEqual;": "\u2A7D\u0338", "NotLessTilde;": "\u2274", "NotNestedGreaterGreater;": "\u2AA2\u0338", "NotNestedLessLess;": "\u2AA1\u0338", "NotPrecedes;": "\u2280", "NotPrecedesEqual;": "\u2AAF\u0338", "NotPrecedesSlantEqual;": "\u22E0", "NotReverseElement;": "\u220C", "NotRightTriangle;": "\u22EB", "NotRightTriangleBar;": "\u29D0\u0338", "NotRightTriangleEqual;": "\u22ED", "NotSquareSubset;": "\u228F\u0338", "NotSquareSubsetEqual;": "\u22E2", "NotSquareSuperset;": "\u2290\u0338", "NotSquareSupersetEqual;": "\u22E3", "NotSubset;": "\u2282\u20D2", "NotSubsetEqual;": "\u2288", "NotSucceeds;": "\u2281", "NotSucceedsEqual;": "\u2AB0\u0338", "NotSucceedsSlantEqual;": "\u22E1", "NotSucceedsTilde;": "\u227F\u0338", "NotSuperset;": "\u2283\u20D2", "NotSupersetEqual;": "\u2289", "NotTilde;": "\u2241", "NotTildeEqual;": "\u2244", "NotTildeFullEqual;": "\u2247", "NotTildeTilde;": "\u2249", "NotVerticalBar;": "\u2224", "Nscr;": "\u{1D4A9}", "Ntilde": "\xD1", "Ntilde;": "\xD1", "Nu;": "\u039D", "OElig;": "\u0152", "Oacute": "\xD3", "Oacute;": "\xD3", "Ocirc": "\xD4", "Ocirc;": "\xD4", "Ocy;": "\u041E", "Odblac;": "\u0150", "Ofr;": "\u{1D512}", "Ograve": "\xD2", "Ograve;": "\xD2", "Omacr;": "\u014C", "Omega;": "\u03A9", "Omicron;": "\u039F", "Oopf;": "\u{1D546}", "OpenCurlyDoubleQuote;": "\u201C", "OpenCurlyQuote;": "\u2018", "Or;": "\u2A54", "Oscr;": "\u{1D4AA}", "Oslash": "\xD8", "Oslash;": "\xD8", "Otilde": "\xD5", "Otilde;": "\xD5", "Otimes;": "\u2A37", "Ouml": "\xD6", "Ouml;": "\xD6", "OverBar;": "\u203E", "OverBrace;": "\u23DE", "OverBracket;": "\u23B4", "OverParenthesis;": "\u23DC", "PartialD;": "\u2202", "Pcy;": "\u041F", "Pfr;": "\u{1D513}", "Phi;": "\u03A6", "Pi;": "\u03A0", "PlusMinus;": "\xB1", "Poincareplane;": "\u210C", "Popf;": "\u2119", "Pr;": "\u2ABB", "Precedes;": "\u227A", "PrecedesEqual;": "\u2AAF", "PrecedesSlantEqual;": "\u227C", "PrecedesTilde;": "\u227E", "Prime;": "\u2033", "Product;": "\u220F", "Proportion;": "\u2237", "Proportional;": "\u221D", "Pscr;": "\u{1D4AB}", "Psi;": "\u03A8", "QUOT": '"', "QUOT;": '"', "Qfr;": "\u{1D514}", "Qopf;": "\u211A", "Qscr;": "\u{1D4AC}", "RBarr;": "\u2910", "REG": "\xAE", "REG;": "\xAE", "Racute;": "\u0154", "Rang;": "\u27EB", "Rarr;": "\u21A0", "Rarrtl;": "\u2916", "Rcaron;": "\u0158", "Rcedil;": "\u0156", "Rcy;": "\u0420", "Re;": "\u211C", "ReverseElement;": "\u220B", "ReverseEquilibrium;": "\u21CB", "ReverseUpEquilibrium;": "\u296F", "Rfr;": "\u211C", "Rho;": "\u03A1", "RightAngleBracket;": "\u27E9", "RightArrow;": "\u2192", "RightArrowBar;": "\u21E5", "RightArrowLeftArrow;": "\u21C4", "RightCeiling;": "\u2309", "RightDoubleBracket;": "\u27E7", "RightDownTeeVector;": "\u295D", "RightDownVector;": "\u21C2", "RightDownVectorBar;": "\u2955", "RightFloor;": "\u230B", "RightTee;": "\u22A2", "RightTeeArrow;": "\u21A6", "RightTeeVector;": "\u295B", "RightTriangle;": "\u22B3", "RightTriangleBar;": "\u29D0", "RightTriangleEqual;": "\u22B5", "RightUpDownVector;": "\u294F", "RightUpTeeVector;": "\u295C", "RightUpVector;": "\u21BE", "RightUpVectorBar;": "\u2954", "RightVector;": "\u21C0", "RightVectorBar;": "\u2953", "Rightarrow;": "\u21D2", "Ropf;": "\u211D", "RoundImplies;": "\u2970", "Rrightarrow;": "\u21DB", "Rscr;": "\u211B", "Rsh;": "\u21B1", "RuleDelayed;": "\u29F4", "SHCHcy;": "\u0429", "SHcy;": "\u0428", "SOFTcy;": "\u042C", "Sacute;": "\u015A", "Sc;": "\u2ABC", "Scaron;": "\u0160", "Scedil;": "\u015E", "Scirc;": "\u015C", "Scy;": "\u0421", "Sfr;": "\u{1D516}", "ShortDownArrow;": "\u2193", "ShortLeftArrow;": "\u2190", "ShortRightArrow;": "\u2192", "ShortUpArrow;": "\u2191", "Sigma;": "\u03A3", "SmallCircle;": "\u2218", "Sopf;": "\u{1D54A}", "Sqrt;": "\u221A", "Square;": "\u25A1", "SquareIntersection;": "\u2293", "SquareSubset;": "\u228F", "SquareSubsetEqual;": "\u2291", "SquareSuperset;": "\u2290", "SquareSupersetEqual;": "\u2292", "SquareUnion;": "\u2294", "Sscr;": "\u{1D4AE}", "Star;": "\u22C6", "Sub;": "\u22D0", "Subset;": "\u22D0", "SubsetEqual;": "\u2286", "Succeeds;": "\u227B", "SucceedsEqual;": "\u2AB0", "SucceedsSlantEqual;": "\u227D", "SucceedsTilde;": "\u227F", "SuchThat;": "\u220B", "Sum;": "\u2211", "Sup;": "\u22D1", "Superset;": "\u2283", "SupersetEqual;": "\u2287", "Supset;": "\u22D1", "THORN": "\xDE", "THORN;": "\xDE", "TRADE;": "\u2122", "TSHcy;": "\u040B", "TScy;": "\u0426", "Tab;": "	", "Tau;": "\u03A4", "Tcaron;": "\u0164", "Tcedil;": "\u0162", "Tcy;": "\u0422", "Tfr;": "\u{1D517}", "Therefore;": "\u2234", "Theta;": "\u0398", "ThickSpace;": "\u205F\u200A", "ThinSpace;": "\u2009", "Tilde;": "\u223C", "TildeEqual;": "\u2243", "TildeFullEqual;": "\u2245", "TildeTilde;": "\u2248", "Topf;": "\u{1D54B}", "TripleDot;": "\u20DB", "Tscr;": "\u{1D4AF}", "Tstrok;": "\u0166", "Uacute": "\xDA", "Uacute;": "\xDA", "Uarr;": "\u219F", "Uarrocir;": "\u2949", "Ubrcy;": "\u040E", "Ubreve;": "\u016C", "Ucirc": "\xDB", "Ucirc;": "\xDB", "Ucy;": "\u0423", "Udblac;": "\u0170", "Ufr;": "\u{1D518}", "Ugrave": "\xD9", "Ugrave;": "\xD9", "Umacr;": "\u016A", "UnderBar;": "_", "UnderBrace;": "\u23DF", "UnderBracket;": "\u23B5", "UnderParenthesis;": "\u23DD", "Union;": "\u22C3", "UnionPlus;": "\u228E", "Uogon;": "\u0172", "Uopf;": "\u{1D54C}", "UpArrow;": "\u2191", "UpArrowBar;": "\u2912", "UpArrowDownArrow;": "\u21C5", "UpDownArrow;": "\u2195", "UpEquilibrium;": "\u296E", "UpTee;": "\u22A5", "UpTeeArrow;": "\u21A5", "Uparrow;": "\u21D1", "Updownarrow;": "\u21D5", "UpperLeftArrow;": "\u2196", "UpperRightArrow;": "\u2197", "Upsi;": "\u03D2", "Upsilon;": "\u03A5", "Uring;": "\u016E", "Uscr;": "\u{1D4B0}", "Utilde;": "\u0168", "Uuml": "\xDC", "Uuml;": "\xDC", "VDash;": "\u22AB", "Vbar;": "\u2AEB", "Vcy;": "\u0412", "Vdash;": "\u22A9", "Vdashl;": "\u2AE6", "Vee;": "\u22C1", "Verbar;": "\u2016", "Vert;": "\u2016", "VerticalBar;": "\u2223", "VerticalLine;": "|", "VerticalSeparator;": "\u2758", "VerticalTilde;": "\u2240", "VeryThinSpace;": "\u200A", "Vfr;": "\u{1D519}", "Vopf;": "\u{1D54D}", "Vscr;": "\u{1D4B1}", "Vvdash;": "\u22AA", "Wcirc;": "\u0174", "Wedge;": "\u22C0", "Wfr;": "\u{1D51A}", "Wopf;": "\u{1D54E}", "Wscr;": "\u{1D4B2}", "Xfr;": "\u{1D51B}", "Xi;": "\u039E", "Xopf;": "\u{1D54F}", "Xscr;": "\u{1D4B3}", "YAcy;": "\u042F", "YIcy;": "\u0407", "YUcy;": "\u042E", "Yacute": "\xDD", "Yacute;": "\xDD", "Ycirc;": "\u0176", "Ycy;": "\u042B", "Yfr;": "\u{1D51C}", "Yopf;": "\u{1D550}", "Yscr;": "\u{1D4B4}", "Yuml;": "\u0178", "ZHcy;": "\u0416", "Zacute;": "\u0179", "Zcaron;": "\u017D", "Zcy;": "\u0417", "Zdot;": "\u017B", "ZeroWidthSpace;": "\u200B", "Zeta;": "\u0396", "Zfr;": "\u2128", "Zopf;": "\u2124", "Zscr;": "\u{1D4B5}", "aacute": "\xE1", "aacute;": "\xE1", "abreve;": "\u0103", "ac;": "\u223E", "acE;": "\u223E\u0333", "acd;": "\u223F", "acirc": "\xE2", "acirc;": "\xE2", "acute": "\xB4", "acute;": "\xB4", "acy;": "\u0430", "aelig": "\xE6", "aelig;": "\xE6", "af;": "\u2061", "afr;": "\u{1D51E}", "agrave": "\xE0", "agrave;": "\xE0", "alefsym;": "\u2135", "aleph;": "\u2135", "alpha;": "\u03B1", "amacr;": "\u0101", "amalg;": "\u2A3F", "amp": "&", "amp;": "&", "and;": "\u2227", "andand;": "\u2A55", "andd;": "\u2A5C", "andslope;": "\u2A58", "andv;": "\u2A5A", "ang;": "\u2220", "ange;": "\u29A4", "angle;": "\u2220", "angmsd;": "\u2221", "angmsdaa;": "\u29A8", "angmsdab;": "\u29A9", "angmsdac;": "\u29AA", "angmsdad;": "\u29AB", "angmsdae;": "\u29AC", "angmsdaf;": "\u29AD", "angmsdag;": "\u29AE", "angmsdah;": "\u29AF", "angrt;": "\u221F", "angrtvb;": "\u22BE", "angrtvbd;": "\u299D", "angsph;": "\u2222", "angst;": "\xC5", "angzarr;": "\u237C", "aogon;": "\u0105", "aopf;": "\u{1D552}", "ap;": "\u2248", "apE;": "\u2A70", "apacir;": "\u2A6F", "ape;": "\u224A", "apid;": "\u224B", "apos;": "'", "approx;": "\u2248", "approxeq;": "\u224A", "aring": "\xE5", "aring;": "\xE5", "ascr;": "\u{1D4B6}", "ast;": "*", "asymp;": "\u2248", "asympeq;": "\u224D", "atilde": "\xE3", "atilde;": "\xE3", "auml": "\xE4", "auml;": "\xE4", "awconint;": "\u2233", "awint;": "\u2A11", "bNot;": "\u2AED", "backcong;": "\u224C", "backepsilon;": "\u03F6", "backprime;": "\u2035", "backsim;": "\u223D", "backsimeq;": "\u22CD", "barvee;": "\u22BD", "barwed;": "\u2305", "barwedge;": "\u2305", "bbrk;": "\u23B5", "bbrktbrk;": "\u23B6", "bcong;": "\u224C", "bcy;": "\u0431", "bdquo;": "\u201E", "becaus;": "\u2235", "because;": "\u2235", "bemptyv;": "\u29B0", "bepsi;": "\u03F6", "bernou;": "\u212C", "beta;": "\u03B2", "beth;": "\u2136", "between;": "\u226C", "bfr;": "\u{1D51F}", "bigcap;": "\u22C2", "bigcirc;": "\u25EF", "bigcup;": "\u22C3", "bigodot;": "\u2A00", "bigoplus;": "\u2A01", "bigotimes;": "\u2A02", "bigsqcup;": "\u2A06", "bigstar;": "\u2605", "bigtriangledown;": "\u25BD", "bigtriangleup;": "\u25B3", "biguplus;": "\u2A04", "bigvee;": "\u22C1", "bigwedge;": "\u22C0", "bkarow;": "\u290D", "blacklozenge;": "\u29EB", "blacksquare;": "\u25AA", "blacktriangle;": "\u25B4", "blacktriangledown;": "\u25BE", "blacktriangleleft;": "\u25C2", "blacktriangleright;": "\u25B8", "blank;": "\u2423", "blk12;": "\u2592", "blk14;": "\u2591", "blk34;": "\u2593", "block;": "\u2588", "bne;": "=\u20E5", "bnequiv;": "\u2261\u20E5", "bnot;": "\u2310", "bopf;": "\u{1D553}", "bot;": "\u22A5", "bottom;": "\u22A5", "bowtie;": "\u22C8", "boxDL;": "\u2557", "boxDR;": "\u2554", "boxDl;": "\u2556", "boxDr;": "\u2553", "boxH;": "\u2550", "boxHD;": "\u2566", "boxHU;": "\u2569", "boxHd;": "\u2564", "boxHu;": "\u2567", "boxUL;": "\u255D", "boxUR;": "\u255A", "boxUl;": "\u255C", "boxUr;": "\u2559", "boxV;": "\u2551", "boxVH;": "\u256C", "boxVL;": "\u2563", "boxVR;": "\u2560", "boxVh;": "\u256B", "boxVl;": "\u2562", "boxVr;": "\u255F", "boxbox;": "\u29C9", "boxdL;": "\u2555", "boxdR;": "\u2552", "boxdl;": "\u2510", "boxdr;": "\u250C", "boxh;": "\u2500", "boxhD;": "\u2565", "boxhU;": "\u2568", "boxhd;": "\u252C", "boxhu;": "\u2534", "boxminus;": "\u229F", "boxplus;": "\u229E", "boxtimes;": "\u22A0", "boxuL;": "\u255B", "boxuR;": "\u2558", "boxul;": "\u2518", "boxur;": "\u2514", "boxv;": "\u2502", "boxvH;": "\u256A", "boxvL;": "\u2561", "boxvR;": "\u255E", "boxvh;": "\u253C", "boxvl;": "\u2524", "boxvr;": "\u251C", "bprime;": "\u2035", "breve;": "\u02D8", "brvbar": "\xA6", "brvbar;": "\xA6", "bscr;": "\u{1D4B7}", "bsemi;": "\u204F", "bsim;": "\u223D", "bsime;": "\u22CD", "bsol;": "\\", "bsolb;": "\u29C5", "bsolhsub;": "\u27C8", "bull;": "\u2022", "bullet;": "\u2022", "bump;": "\u224E", "bumpE;": "\u2AAE", "bumpe;": "\u224F", "bumpeq;": "\u224F", "cacute;": "\u0107", "cap;": "\u2229", "capand;": "\u2A44", "capbrcup;": "\u2A49", "capcap;": "\u2A4B", "capcup;": "\u2A47", "capdot;": "\u2A40", "caps;": "\u2229\uFE00", "caret;": "\u2041", "caron;": "\u02C7", "ccaps;": "\u2A4D", "ccaron;": "\u010D", "ccedil": "\xE7", "ccedil;": "\xE7", "ccirc;": "\u0109", "ccups;": "\u2A4C", "ccupssm;": "\u2A50", "cdot;": "\u010B", "cedil": "\xB8", "cedil;": "\xB8", "cemptyv;": "\u29B2", "cent": "\xA2", "cent;": "\xA2", "centerdot;": "\xB7", "cfr;": "\u{1D520}", "chcy;": "\u0447", "check;": "\u2713", "checkmark;": "\u2713", "chi;": "\u03C7", "cir;": "\u25CB", "cirE;": "\u29C3", "circ;": "\u02C6", "circeq;": "\u2257", "circlearrowleft;": "\u21BA", "circlearrowright;": "\u21BB", "circledR;": "\xAE", "circledS;": "\u24C8", "circledast;": "\u229B", "circledcirc;": "\u229A", "circleddash;": "\u229D", "cire;": "\u2257", "cirfnint;": "\u2A10", "cirmid;": "\u2AEF", "cirscir;": "\u29C2", "clubs;": "\u2663", "clubsuit;": "\u2663", "colon;": ":", "colone;": "\u2254", "coloneq;": "\u2254", "comma;": ",", "commat;": "@", "comp;": "\u2201", "compfn;": "\u2218", "complement;": "\u2201", "complexes;": "\u2102", "cong;": "\u2245", "congdot;": "\u2A6D", "conint;": "\u222E", "copf;": "\u{1D554}", "coprod;": "\u2210", "copy": "\xA9", "copy;": "\xA9", "copysr;": "\u2117", "crarr;": "\u21B5", "cross;": "\u2717", "cscr;": "\u{1D4B8}", "csub;": "\u2ACF", "csube;": "\u2AD1", "csup;": "\u2AD0", "csupe;": "\u2AD2", "ctdot;": "\u22EF", "cudarrl;": "\u2938", "cudarrr;": "\u2935", "cuepr;": "\u22DE", "cuesc;": "\u22DF", "cularr;": "\u21B6", "cularrp;": "\u293D", "cup;": "\u222A", "cupbrcap;": "\u2A48", "cupcap;": "\u2A46", "cupcup;": "\u2A4A", "cupdot;": "\u228D", "cupor;": "\u2A45", "cups;": "\u222A\uFE00", "curarr;": "\u21B7", "curarrm;": "\u293C", "curlyeqprec;": "\u22DE", "curlyeqsucc;": "\u22DF", "curlyvee;": "\u22CE", "curlywedge;": "\u22CF", "curren": "\xA4", "curren;": "\xA4", "curvearrowleft;": "\u21B6", "curvearrowright;": "\u21B7", "cuvee;": "\u22CE", "cuwed;": "\u22CF", "cwconint;": "\u2232", "cwint;": "\u2231", "cylcty;": "\u232D", "dArr;": "\u21D3", "dHar;": "\u2965", "dagger;": "\u2020", "daleth;": "\u2138", "darr;": "\u2193", "dash;": "\u2010", "dashv;": "\u22A3", "dbkarow;": "\u290F", "dblac;": "\u02DD", "dcaron;": "\u010F", "dcy;": "\u0434", "dd;": "\u2146", "ddagger;": "\u2021", "ddarr;": "\u21CA", "ddotseq;": "\u2A77", "deg": "\xB0", "deg;": "\xB0", "delta;": "\u03B4", "demptyv;": "\u29B1", "dfisht;": "\u297F", "dfr;": "\u{1D521}", "dharl;": "\u21C3", "dharr;": "\u21C2", "diam;": "\u22C4", "diamond;": "\u22C4", "diamondsuit;": "\u2666", "diams;": "\u2666", "die;": "\xA8", "digamma;": "\u03DD", "disin;": "\u22F2", "div;": "\xF7", "divide": "\xF7", "divide;": "\xF7", "divideontimes;": "\u22C7", "divonx;": "\u22C7", "djcy;": "\u0452", "dlcorn;": "\u231E", "dlcrop;": "\u230D", "dollar;": "$", "dopf;": "\u{1D555}", "dot;": "\u02D9", "doteq;": "\u2250", "doteqdot;": "\u2251", "dotminus;": "\u2238", "dotplus;": "\u2214", "dotsquare;": "\u22A1", "doublebarwedge;": "\u2306", "downarrow;": "\u2193", "downdownarrows;": "\u21CA", "downharpoonleft;": "\u21C3", "downharpoonright;": "\u21C2", "drbkarow;": "\u2910", "drcorn;": "\u231F", "drcrop;": "\u230C", "dscr;": "\u{1D4B9}", "dscy;": "\u0455", "dsol;": "\u29F6", "dstrok;": "\u0111", "dtdot;": "\u22F1", "dtri;": "\u25BF", "dtrif;": "\u25BE", "duarr;": "\u21F5", "duhar;": "\u296F", "dwangle;": "\u29A6", "dzcy;": "\u045F", "dzigrarr;": "\u27FF", "eDDot;": "\u2A77", "eDot;": "\u2251", "eacute": "\xE9", "eacute;": "\xE9", "easter;": "\u2A6E", "ecaron;": "\u011B", "ecir;": "\u2256", "ecirc": "\xEA", "ecirc;": "\xEA", "ecolon;": "\u2255", "ecy;": "\u044D", "edot;": "\u0117", "ee;": "\u2147", "efDot;": "\u2252", "efr;": "\u{1D522}", "eg;": "\u2A9A", "egrave": "\xE8", "egrave;": "\xE8", "egs;": "\u2A96", "egsdot;": "\u2A98", "el;": "\u2A99", "elinters;": "\u23E7", "ell;": "\u2113", "els;": "\u2A95", "elsdot;": "\u2A97", "emacr;": "\u0113", "empty;": "\u2205", "emptyset;": "\u2205", "emptyv;": "\u2205", "emsp13;": "\u2004", "emsp14;": "\u2005", "emsp;": "\u2003", "eng;": "\u014B", "ensp;": "\u2002", "eogon;": "\u0119", "eopf;": "\u{1D556}", "epar;": "\u22D5", "eparsl;": "\u29E3", "eplus;": "\u2A71", "epsi;": "\u03B5", "epsilon;": "\u03B5", "epsiv;": "\u03F5", "eqcirc;": "\u2256", "eqcolon;": "\u2255", "eqsim;": "\u2242", "eqslantgtr;": "\u2A96", "eqslantless;": "\u2A95", "equals;": "=", "equest;": "\u225F", "equiv;": "\u2261", "equivDD;": "\u2A78", "eqvparsl;": "\u29E5", "erDot;": "\u2253", "erarr;": "\u2971", "escr;": "\u212F", "esdot;": "\u2250", "esim;": "\u2242", "eta;": "\u03B7", "eth": "\xF0", "eth;": "\xF0", "euml": "\xEB", "euml;": "\xEB", "euro;": "\u20AC", "excl;": "!", "exist;": "\u2203", "expectation;": "\u2130", "exponentiale;": "\u2147", "fallingdotseq;": "\u2252", "fcy;": "\u0444", "female;": "\u2640", "ffilig;": "\uFB03", "fflig;": "\uFB00", "ffllig;": "\uFB04", "ffr;": "\u{1D523}", "filig;": "\uFB01", "fjlig;": "fj", "flat;": "\u266D", "fllig;": "\uFB02", "fltns;": "\u25B1", "fnof;": "\u0192", "fopf;": "\u{1D557}", "forall;": "\u2200", "fork;": "\u22D4", "forkv;": "\u2AD9", "fpartint;": "\u2A0D", "frac12": "\xBD", "frac12;": "\xBD", "frac13;": "\u2153", "frac14": "\xBC", "frac14;": "\xBC", "frac15;": "\u2155", "frac16;": "\u2159", "frac18;": "\u215B", "frac23;": "\u2154", "frac25;": "\u2156", "frac34": "\xBE", "frac34;": "\xBE", "frac35;": "\u2157", "frac38;": "\u215C", "frac45;": "\u2158", "frac56;": "\u215A", "frac58;": "\u215D", "frac78;": "\u215E", "frasl;": "\u2044", "frown;": "\u2322", "fscr;": "\u{1D4BB}", "gE;": "\u2267", "gEl;": "\u2A8C", "gacute;": "\u01F5", "gamma;": "\u03B3", "gammad;": "\u03DD", "gap;": "\u2A86", "gbreve;": "\u011F", "gcirc;": "\u011D", "gcy;": "\u0433", "gdot;": "\u0121", "ge;": "\u2265", "gel;": "\u22DB", "geq;": "\u2265", "geqq;": "\u2267", "geqslant;": "\u2A7E", "ges;": "\u2A7E", "gescc;": "\u2AA9", "gesdot;": "\u2A80", "gesdoto;": "\u2A82", "gesdotol;": "\u2A84", "gesl;": "\u22DB\uFE00", "gesles;": "\u2A94", "gfr;": "\u{1D524}", "gg;": "\u226B", "ggg;": "\u22D9", "gimel;": "\u2137", "gjcy;": "\u0453", "gl;": "\u2277", "glE;": "\u2A92", "gla;": "\u2AA5", "glj;": "\u2AA4", "gnE;": "\u2269", "gnap;": "\u2A8A", "gnapprox;": "\u2A8A", "gne;": "\u2A88", "gneq;": "\u2A88", "gneqq;": "\u2269", "gnsim;": "\u22E7", "gopf;": "\u{1D558}", "grave;": "`", "gscr;": "\u210A", "gsim;": "\u2273", "gsime;": "\u2A8E", "gsiml;": "\u2A90", "gt": ">", "gt;": ">", "gtcc;": "\u2AA7", "gtcir;": "\u2A7A", "gtdot;": "\u22D7", "gtlPar;": "\u2995", "gtquest;": "\u2A7C", "gtrapprox;": "\u2A86", "gtrarr;": "\u2978", "gtrdot;": "\u22D7", "gtreqless;": "\u22DB", "gtreqqless;": "\u2A8C", "gtrless;": "\u2277", "gtrsim;": "\u2273", "gvertneqq;": "\u2269\uFE00", "gvnE;": "\u2269\uFE00", "hArr;": "\u21D4", "hairsp;": "\u200A", "half;": "\xBD", "hamilt;": "\u210B", "hardcy;": "\u044A", "harr;": "\u2194", "harrcir;": "\u2948", "harrw;": "\u21AD", "hbar;": "\u210F", "hcirc;": "\u0125", "hearts;": "\u2665", "heartsuit;": "\u2665", "hellip;": "\u2026", "hercon;": "\u22B9", "hfr;": "\u{1D525}", "hksearow;": "\u2925", "hkswarow;": "\u2926", "hoarr;": "\u21FF", "homtht;": "\u223B", "hookleftarrow;": "\u21A9", "hookrightarrow;": "\u21AA", "hopf;": "\u{1D559}", "horbar;": "\u2015", "hscr;": "\u{1D4BD}", "hslash;": "\u210F", "hstrok;": "\u0127", "hybull;": "\u2043", "hyphen;": "\u2010", "iacute": "\xED", "iacute;": "\xED", "ic;": "\u2063", "icirc": "\xEE", "icirc;": "\xEE", "icy;": "\u0438", "iecy;": "\u0435", "iexcl": "\xA1", "iexcl;": "\xA1", "iff;": "\u21D4", "ifr;": "\u{1D526}", "igrave": "\xEC", "igrave;": "\xEC", "ii;": "\u2148", "iiiint;": "\u2A0C", "iiint;": "\u222D", "iinfin;": "\u29DC", "iiota;": "\u2129", "ijlig;": "\u0133", "imacr;": "\u012B", "image;": "\u2111", "imagline;": "\u2110", "imagpart;": "\u2111", "imath;": "\u0131", "imof;": "\u22B7", "imped;": "\u01B5", "in;": "\u2208", "incare;": "\u2105", "infin;": "\u221E", "infintie;": "\u29DD", "inodot;": "\u0131", "int;": "\u222B", "intcal;": "\u22BA", "integers;": "\u2124", "intercal;": "\u22BA", "intlarhk;": "\u2A17", "intprod;": "\u2A3C", "iocy;": "\u0451", "iogon;": "\u012F", "iopf;": "\u{1D55A}", "iota;": "\u03B9", "iprod;": "\u2A3C", "iquest": "\xBF", "iquest;": "\xBF", "iscr;": "\u{1D4BE}", "isin;": "\u2208", "isinE;": "\u22F9", "isindot;": "\u22F5", "isins;": "\u22F4", "isinsv;": "\u22F3", "isinv;": "\u2208", "it;": "\u2062", "itilde;": "\u0129", "iukcy;": "\u0456", "iuml": "\xEF", "iuml;": "\xEF", "jcirc;": "\u0135", "jcy;": "\u0439", "jfr;": "\u{1D527}", "jmath;": "\u0237", "jopf;": "\u{1D55B}", "jscr;": "\u{1D4BF}", "jsercy;": "\u0458", "jukcy;": "\u0454", "kappa;": "\u03BA", "kappav;": "\u03F0", "kcedil;": "\u0137", "kcy;": "\u043A", "kfr;": "\u{1D528}", "kgreen;": "\u0138", "khcy;": "\u0445", "kjcy;": "\u045C", "kopf;": "\u{1D55C}", "kscr;": "\u{1D4C0}", "lAarr;": "\u21DA", "lArr;": "\u21D0", "lAtail;": "\u291B", "lBarr;": "\u290E", "lE;": "\u2266", "lEg;": "\u2A8B", "lHar;": "\u2962", "lacute;": "\u013A", "laemptyv;": "\u29B4", "lagran;": "\u2112", "lambda;": "\u03BB", "lang;": "\u27E8", "langd;": "\u2991", "langle;": "\u27E8", "lap;": "\u2A85", "laquo": "\xAB", "laquo;": "\xAB", "larr;": "\u2190", "larrb;": "\u21E4", "larrbfs;": "\u291F", "larrfs;": "\u291D", "larrhk;": "\u21A9", "larrlp;": "\u21AB", "larrpl;": "\u2939", "larrsim;": "\u2973", "larrtl;": "\u21A2", "lat;": "\u2AAB", "latail;": "\u2919", "late;": "\u2AAD", "lates;": "\u2AAD\uFE00", "lbarr;": "\u290C", "lbbrk;": "\u2772", "lbrace;": "{", "lbrack;": "[", "lbrke;": "\u298B", "lbrksld;": "\u298F", "lbrkslu;": "\u298D", "lcaron;": "\u013E", "lcedil;": "\u013C", "lceil;": "\u2308", "lcub;": "{", "lcy;": "\u043B", "ldca;": "\u2936", "ldquo;": "\u201C", "ldquor;": "\u201E", "ldrdhar;": "\u2967", "ldrushar;": "\u294B", "ldsh;": "\u21B2", "le;": "\u2264", "leftarrow;": "\u2190", "leftarrowtail;": "\u21A2", "leftharpoondown;": "\u21BD", "leftharpoonup;": "\u21BC", "leftleftarrows;": "\u21C7", "leftrightarrow;": "\u2194", "leftrightarrows;": "\u21C6", "leftrightharpoons;": "\u21CB", "leftrightsquigarrow;": "\u21AD", "leftthreetimes;": "\u22CB", "leg;": "\u22DA", "leq;": "\u2264", "leqq;": "\u2266", "leqslant;": "\u2A7D", "les;": "\u2A7D", "lescc;": "\u2AA8", "lesdot;": "\u2A7F", "lesdoto;": "\u2A81", "lesdotor;": "\u2A83", "lesg;": "\u22DA\uFE00", "lesges;": "\u2A93", "lessapprox;": "\u2A85", "lessdot;": "\u22D6", "lesseqgtr;": "\u22DA", "lesseqqgtr;": "\u2A8B", "lessgtr;": "\u2276", "lesssim;": "\u2272", "lfisht;": "\u297C", "lfloor;": "\u230A", "lfr;": "\u{1D529}", "lg;": "\u2276", "lgE;": "\u2A91", "lhard;": "\u21BD", "lharu;": "\u21BC", "lharul;": "\u296A", "lhblk;": "\u2584", "ljcy;": "\u0459", "ll;": "\u226A", "llarr;": "\u21C7", "llcorner;": "\u231E", "llhard;": "\u296B", "lltri;": "\u25FA", "lmidot;": "\u0140", "lmoust;": "\u23B0", "lmoustache;": "\u23B0", "lnE;": "\u2268", "lnap;": "\u2A89", "lnapprox;": "\u2A89", "lne;": "\u2A87", "lneq;": "\u2A87", "lneqq;": "\u2268", "lnsim;": "\u22E6", "loang;": "\u27EC", "loarr;": "\u21FD", "lobrk;": "\u27E6", "longleftarrow;": "\u27F5", "longleftrightarrow;": "\u27F7", "longmapsto;": "\u27FC", "longrightarrow;": "\u27F6", "looparrowleft;": "\u21AB", "looparrowright;": "\u21AC", "lopar;": "\u2985", "lopf;": "\u{1D55D}", "loplus;": "\u2A2D", "lotimes;": "\u2A34", "lowast;": "\u2217", "lowbar;": "_", "loz;": "\u25CA", "lozenge;": "\u25CA", "lozf;": "\u29EB", "lpar;": "(", "lparlt;": "\u2993", "lrarr;": "\u21C6", "lrcorner;": "\u231F", "lrhar;": "\u21CB", "lrhard;": "\u296D", "lrm;": "\u200E", "lrtri;": "\u22BF", "lsaquo;": "\u2039", "lscr;": "\u{1D4C1}", "lsh;": "\u21B0", "lsim;": "\u2272", "lsime;": "\u2A8D", "lsimg;": "\u2A8F", "lsqb;": "[", "lsquo;": "\u2018", "lsquor;": "\u201A", "lstrok;": "\u0142", "lt": "<", "lt;": "<", "ltcc;": "\u2AA6", "ltcir;": "\u2A79", "ltdot;": "\u22D6", "lthree;": "\u22CB", "ltimes;": "\u22C9", "ltlarr;": "\u2976", "ltquest;": "\u2A7B", "ltrPar;": "\u2996", "ltri;": "\u25C3", "ltrie;": "\u22B4", "ltrif;": "\u25C2", "lurdshar;": "\u294A", "luruhar;": "\u2966", "lvertneqq;": "\u2268\uFE00", "lvnE;": "\u2268\uFE00", "mDDot;": "\u223A", "macr": "\xAF", "macr;": "\xAF", "male;": "\u2642", "malt;": "\u2720", "maltese;": "\u2720", "map;": "\u21A6", "mapsto;": "\u21A6", "mapstodown;": "\u21A7", "mapstoleft;": "\u21A4", "mapstoup;": "\u21A5", "marker;": "\u25AE", "mcomma;": "\u2A29", "mcy;": "\u043C", "mdash;": "\u2014", "measuredangle;": "\u2221", "mfr;": "\u{1D52A}", "mho;": "\u2127", "micro": "\xB5", "micro;": "\xB5", "mid;": "\u2223", "midast;": "*", "midcir;": "\u2AF0", "middot": "\xB7", "middot;": "\xB7", "minus;": "\u2212", "minusb;": "\u229F", "minusd;": "\u2238", "minusdu;": "\u2A2A", "mlcp;": "\u2ADB", "mldr;": "\u2026", "mnplus;": "\u2213", "models;": "\u22A7", "mopf;": "\u{1D55E}", "mp;": "\u2213", "mscr;": "\u{1D4C2}", "mstpos;": "\u223E", "mu;": "\u03BC", "multimap;": "\u22B8", "mumap;": "\u22B8", "nGg;": "\u22D9\u0338", "nGt;": "\u226B\u20D2", "nGtv;": "\u226B\u0338", "nLeftarrow;": "\u21CD", "nLeftrightarrow;": "\u21CE", "nLl;": "\u22D8\u0338", "nLt;": "\u226A\u20D2", "nLtv;": "\u226A\u0338", "nRightarrow;": "\u21CF", "nVDash;": "\u22AF", "nVdash;": "\u22AE", "nabla;": "\u2207", "nacute;": "\u0144", "nang;": "\u2220\u20D2", "nap;": "\u2249", "napE;": "\u2A70\u0338", "napid;": "\u224B\u0338", "napos;": "\u0149", "napprox;": "\u2249", "natur;": "\u266E", "natural;": "\u266E", "naturals;": "\u2115", "nbsp": "\xA0", "nbsp;": "\xA0", "nbump;": "\u224E\u0338", "nbumpe;": "\u224F\u0338", "ncap;": "\u2A43", "ncaron;": "\u0148", "ncedil;": "\u0146", "ncong;": "\u2247", "ncongdot;": "\u2A6D\u0338", "ncup;": "\u2A42", "ncy;": "\u043D", "ndash;": "\u2013", "ne;": "\u2260", "neArr;": "\u21D7", "nearhk;": "\u2924", "nearr;": "\u2197", "nearrow;": "\u2197", "nedot;": "\u2250\u0338", "nequiv;": "\u2262", "nesear;": "\u2928", "nesim;": "\u2242\u0338", "nexist;": "\u2204", "nexists;": "\u2204", "nfr;": "\u{1D52B}", "ngE;": "\u2267\u0338", "nge;": "\u2271", "ngeq;": "\u2271", "ngeqq;": "\u2267\u0338", "ngeqslant;": "\u2A7E\u0338", "nges;": "\u2A7E\u0338", "ngsim;": "\u2275", "ngt;": "\u226F", "ngtr;": "\u226F", "nhArr;": "\u21CE", "nharr;": "\u21AE", "nhpar;": "\u2AF2", "ni;": "\u220B", "nis;": "\u22FC", "nisd;": "\u22FA", "niv;": "\u220B", "njcy;": "\u045A", "nlArr;": "\u21CD", "nlE;": "\u2266\u0338", "nlarr;": "\u219A", "nldr;": "\u2025", "nle;": "\u2270", "nleftarrow;": "\u219A", "nleftrightarrow;": "\u21AE", "nleq;": "\u2270", "nleqq;": "\u2266\u0338", "nleqslant;": "\u2A7D\u0338", "nles;": "\u2A7D\u0338", "nless;": "\u226E", "nlsim;": "\u2274", "nlt;": "\u226E", "nltri;": "\u22EA", "nltrie;": "\u22EC", "nmid;": "\u2224", "nopf;": "\u{1D55F}", "not": "\xAC", "not;": "\xAC", "notin;": "\u2209", "notinE;": "\u22F9\u0338", "notindot;": "\u22F5\u0338", "notinva;": "\u2209", "notinvb;": "\u22F7", "notinvc;": "\u22F6", "notni;": "\u220C", "notniva;": "\u220C", "notnivb;": "\u22FE", "notnivc;": "\u22FD", "npar;": "\u2226", "nparallel;": "\u2226", "nparsl;": "\u2AFD\u20E5", "npart;": "\u2202\u0338", "npolint;": "\u2A14", "npr;": "\u2280", "nprcue;": "\u22E0", "npre;": "\u2AAF\u0338", "nprec;": "\u2280", "npreceq;": "\u2AAF\u0338", "nrArr;": "\u21CF", "nrarr;": "\u219B", "nrarrc;": "\u2933\u0338", "nrarrw;": "\u219D\u0338", "nrightarrow;": "\u219B", "nrtri;": "\u22EB", "nrtrie;": "\u22ED", "nsc;": "\u2281", "nsccue;": "\u22E1", "nsce;": "\u2AB0\u0338", "nscr;": "\u{1D4C3}", "nshortmid;": "\u2224", "nshortparallel;": "\u2226", "nsim;": "\u2241", "nsime;": "\u2244", "nsimeq;": "\u2244", "nsmid;": "\u2224", "nspar;": "\u2226", "nsqsube;": "\u22E2", "nsqsupe;": "\u22E3", "nsub;": "\u2284", "nsubE;": "\u2AC5\u0338", "nsube;": "\u2288", "nsubset;": "\u2282\u20D2", "nsubseteq;": "\u2288", "nsubseteqq;": "\u2AC5\u0338", "nsucc;": "\u2281", "nsucceq;": "\u2AB0\u0338", "nsup;": "\u2285", "nsupE;": "\u2AC6\u0338", "nsupe;": "\u2289", "nsupset;": "\u2283\u20D2", "nsupseteq;": "\u2289", "nsupseteqq;": "\u2AC6\u0338", "ntgl;": "\u2279", "ntilde": "\xF1", "ntilde;": "\xF1", "ntlg;": "\u2278", "ntriangleleft;": "\u22EA", "ntrianglelefteq;": "\u22EC", "ntriangleright;": "\u22EB", "ntrianglerighteq;": "\u22ED", "nu;": "\u03BD", "num;": "#", "numero;": "\u2116", "numsp;": "\u2007", "nvDash;": "\u22AD", "nvHarr;": "\u2904", "nvap;": "\u224D\u20D2", "nvdash;": "\u22AC", "nvge;": "\u2265\u20D2", "nvgt;": ">\u20D2", "nvinfin;": "\u29DE", "nvlArr;": "\u2902", "nvle;": "\u2264\u20D2", "nvlt;": "<\u20D2", "nvltrie;": "\u22B4\u20D2", "nvrArr;": "\u2903", "nvrtrie;": "\u22B5\u20D2", "nvsim;": "\u223C\u20D2", "nwArr;": "\u21D6", "nwarhk;": "\u2923", "nwarr;": "\u2196", "nwarrow;": "\u2196", "nwnear;": "\u2927", "oS;": "\u24C8", "oacute": "\xF3", "oacute;": "\xF3", "oast;": "\u229B", "ocir;": "\u229A", "ocirc": "\xF4", "ocirc;": "\xF4", "ocy;": "\u043E", "odash;": "\u229D", "odblac;": "\u0151", "odiv;": "\u2A38", "odot;": "\u2299", "odsold;": "\u29BC", "oelig;": "\u0153", "ofcir;": "\u29BF", "ofr;": "\u{1D52C}", "ogon;": "\u02DB", "ograve": "\xF2", "ograve;": "\xF2", "ogt;": "\u29C1", "ohbar;": "\u29B5", "ohm;": "\u03A9", "oint;": "\u222E", "olarr;": "\u21BA", "olcir;": "\u29BE", "olcross;": "\u29BB", "oline;": "\u203E", "olt;": "\u29C0", "omacr;": "\u014D", "omega;": "\u03C9", "omicron;": "\u03BF", "omid;": "\u29B6", "ominus;": "\u2296", "oopf;": "\u{1D560}", "opar;": "\u29B7", "operp;": "\u29B9", "oplus;": "\u2295", "or;": "\u2228", "orarr;": "\u21BB", "ord;": "\u2A5D", "order;": "\u2134", "orderof;": "\u2134", "ordf": "\xAA", "ordf;": "\xAA", "ordm": "\xBA", "ordm;": "\xBA", "origof;": "\u22B6", "oror;": "\u2A56", "orslope;": "\u2A57", "orv;": "\u2A5B", "oscr;": "\u2134", "oslash": "\xF8", "oslash;": "\xF8", "osol;": "\u2298", "otilde": "\xF5", "otilde;": "\xF5", "otimes;": "\u2297", "otimesas;": "\u2A36", "ouml": "\xF6", "ouml;": "\xF6", "ovbar;": "\u233D", "par;": "\u2225", "para": "\xB6", "para;": "\xB6", "parallel;": "\u2225", "parsim;": "\u2AF3", "parsl;": "\u2AFD", "part;": "\u2202", "pcy;": "\u043F", "percnt;": "%", "period;": ".", "permil;": "\u2030", "perp;": "\u22A5", "pertenk;": "\u2031", "pfr;": "\u{1D52D}", "phi;": "\u03C6", "phiv;": "\u03D5", "phmmat;": "\u2133", "phone;": "\u260E", "pi;": "\u03C0", "pitchfork;": "\u22D4", "piv;": "\u03D6", "planck;": "\u210F", "planckh;": "\u210E", "plankv;": "\u210F", "plus;": "+", "plusacir;": "\u2A23", "plusb;": "\u229E", "pluscir;": "\u2A22", "plusdo;": "\u2214", "plusdu;": "\u2A25", "pluse;": "\u2A72", "plusmn": "\xB1", "plusmn;": "\xB1", "plussim;": "\u2A26", "plustwo;": "\u2A27", "pm;": "\xB1", "pointint;": "\u2A15", "popf;": "\u{1D561}", "pound": "\xA3", "pound;": "\xA3", "pr;": "\u227A", "prE;": "\u2AB3", "prap;": "\u2AB7", "prcue;": "\u227C", "pre;": "\u2AAF", "prec;": "\u227A", "precapprox;": "\u2AB7", "preccurlyeq;": "\u227C", "preceq;": "\u2AAF", "precnapprox;": "\u2AB9", "precneqq;": "\u2AB5", "precnsim;": "\u22E8", "precsim;": "\u227E", "prime;": "\u2032", "primes;": "\u2119", "prnE;": "\u2AB5", "prnap;": "\u2AB9", "prnsim;": "\u22E8", "prod;": "\u220F", "profalar;": "\u232E", "profline;": "\u2312", "profsurf;": "\u2313", "prop;": "\u221D", "propto;": "\u221D", "prsim;": "\u227E", "prurel;": "\u22B0", "pscr;": "\u{1D4C5}", "psi;": "\u03C8", "puncsp;": "\u2008", "qfr;": "\u{1D52E}", "qint;": "\u2A0C", "qopf;": "\u{1D562}", "qprime;": "\u2057", "qscr;": "\u{1D4C6}", "quaternions;": "\u210D", "quatint;": "\u2A16", "quest;": "?", "questeq;": "\u225F", "quot": '"', "quot;": '"', "rAarr;": "\u21DB", "rArr;": "\u21D2", "rAtail;": "\u291C", "rBarr;": "\u290F", "rHar;": "\u2964", "race;": "\u223D\u0331", "racute;": "\u0155", "radic;": "\u221A", "raemptyv;": "\u29B3", "rang;": "\u27E9", "rangd;": "\u2992", "range;": "\u29A5", "rangle;": "\u27E9", "raquo": "\xBB", "raquo;": "\xBB", "rarr;": "\u2192", "rarrap;": "\u2975", "rarrb;": "\u21E5", "rarrbfs;": "\u2920", "rarrc;": "\u2933", "rarrfs;": "\u291E", "rarrhk;": "\u21AA", "rarrlp;": "\u21AC", "rarrpl;": "\u2945", "rarrsim;": "\u2974", "rarrtl;": "\u21A3", "rarrw;": "\u219D", "ratail;": "\u291A", "ratio;": "\u2236", "rationals;": "\u211A", "rbarr;": "\u290D", "rbbrk;": "\u2773", "rbrace;": "}", "rbrack;": "]", "rbrke;": "\u298C", "rbrksld;": "\u298E", "rbrkslu;": "\u2990", "rcaron;": "\u0159", "rcedil;": "\u0157", "rceil;": "\u2309", "rcub;": "}", "rcy;": "\u0440", "rdca;": "\u2937", "rdldhar;": "\u2969", "rdquo;": "\u201D", "rdquor;": "\u201D", "rdsh;": "\u21B3", "real;": "\u211C", "realine;": "\u211B", "realpart;": "\u211C", "reals;": "\u211D", "rect;": "\u25AD", "reg": "\xAE", "reg;": "\xAE", "rfisht;": "\u297D", "rfloor;": "\u230B", "rfr;": "\u{1D52F}", "rhard;": "\u21C1", "rharu;": "\u21C0", "rharul;": "\u296C", "rho;": "\u03C1", "rhov;": "\u03F1", "rightarrow;": "\u2192", "rightarrowtail;": "\u21A3", "rightharpoondown;": "\u21C1", "rightharpoonup;": "\u21C0", "rightleftarrows;": "\u21C4", "rightleftharpoons;": "\u21CC", "rightrightarrows;": "\u21C9", "rightsquigarrow;": "\u219D", "rightthreetimes;": "\u22CC", "ring;": "\u02DA", "risingdotseq;": "\u2253", "rlarr;": "\u21C4", "rlhar;": "\u21CC", "rlm;": "\u200F", "rmoust;": "\u23B1", "rmoustache;": "\u23B1", "rnmid;": "\u2AEE", "roang;": "\u27ED", "roarr;": "\u21FE", "robrk;": "\u27E7", "ropar;": "\u2986", "ropf;": "\u{1D563}", "roplus;": "\u2A2E", "rotimes;": "\u2A35", "rpar;": ")", "rpargt;": "\u2994", "rppolint;": "\u2A12", "rrarr;": "\u21C9", "rsaquo;": "\u203A", "rscr;": "\u{1D4C7}", "rsh;": "\u21B1", "rsqb;": "]", "rsquo;": "\u2019", "rsquor;": "\u2019", "rthree;": "\u22CC", "rtimes;": "\u22CA", "rtri;": "\u25B9", "rtrie;": "\u22B5", "rtrif;": "\u25B8", "rtriltri;": "\u29CE", "ruluhar;": "\u2968", "rx;": "\u211E", "sacute;": "\u015B", "sbquo;": "\u201A", "sc;": "\u227B", "scE;": "\u2AB4", "scap;": "\u2AB8", "scaron;": "\u0161", "sccue;": "\u227D", "sce;": "\u2AB0", "scedil;": "\u015F", "scirc;": "\u015D", "scnE;": "\u2AB6", "scnap;": "\u2ABA", "scnsim;": "\u22E9", "scpolint;": "\u2A13", "scsim;": "\u227F", "scy;": "\u0441", "sdot;": "\u22C5", "sdotb;": "\u22A1", "sdote;": "\u2A66", "seArr;": "\u21D8", "searhk;": "\u2925", "searr;": "\u2198", "searrow;": "\u2198", "sect": "\xA7", "sect;": "\xA7", "semi;": ";", "seswar;": "\u2929", "setminus;": "\u2216", "setmn;": "\u2216", "sext;": "\u2736", "sfr;": "\u{1D530}", "sfrown;": "\u2322", "sharp;": "\u266F", "shchcy;": "\u0449", "shcy;": "\u0448", "shortmid;": "\u2223", "shortparallel;": "\u2225", "shy": "\xAD", "shy;": "\xAD", "sigma;": "\u03C3", "sigmaf;": "\u03C2", "sigmav;": "\u03C2", "sim;": "\u223C", "simdot;": "\u2A6A", "sime;": "\u2243", "simeq;": "\u2243", "simg;": "\u2A9E", "simgE;": "\u2AA0", "siml;": "\u2A9D", "simlE;": "\u2A9F", "simne;": "\u2246", "simplus;": "\u2A24", "simrarr;": "\u2972", "slarr;": "\u2190", "smallsetminus;": "\u2216", "smashp;": "\u2A33", "smeparsl;": "\u29E4", "smid;": "\u2223", "smile;": "\u2323", "smt;": "\u2AAA", "smte;": "\u2AAC", "smtes;": "\u2AAC\uFE00", "softcy;": "\u044C", "sol;": "/", "solb;": "\u29C4", "solbar;": "\u233F", "sopf;": "\u{1D564}", "spades;": "\u2660", "spadesuit;": "\u2660", "spar;": "\u2225", "sqcap;": "\u2293", "sqcaps;": "\u2293\uFE00", "sqcup;": "\u2294", "sqcups;": "\u2294\uFE00", "sqsub;": "\u228F", "sqsube;": "\u2291", "sqsubset;": "\u228F", "sqsubseteq;": "\u2291", "sqsup;": "\u2290", "sqsupe;": "\u2292", "sqsupset;": "\u2290", "sqsupseteq;": "\u2292", "squ;": "\u25A1", "square;": "\u25A1", "squarf;": "\u25AA", "squf;": "\u25AA", "srarr;": "\u2192", "sscr;": "\u{1D4C8}", "ssetmn;": "\u2216", "ssmile;": "\u2323", "sstarf;": "\u22C6", "star;": "\u2606", "starf;": "\u2605", "straightepsilon;": "\u03F5", "straightphi;": "\u03D5", "strns;": "\xAF", "sub;": "\u2282", "subE;": "\u2AC5", "subdot;": "\u2ABD", "sube;": "\u2286", "subedot;": "\u2AC3", "submult;": "\u2AC1", "subnE;": "\u2ACB", "subne;": "\u228A", "subplus;": "\u2ABF", "subrarr;": "\u2979", "subset;": "\u2282", "subseteq;": "\u2286", "subseteqq;": "\u2AC5", "subsetneq;": "\u228A", "subsetneqq;": "\u2ACB", "subsim;": "\u2AC7", "subsub;": "\u2AD5", "subsup;": "\u2AD3", "succ;": "\u227B", "succapprox;": "\u2AB8", "succcurlyeq;": "\u227D", "succeq;": "\u2AB0", "succnapprox;": "\u2ABA", "succneqq;": "\u2AB6", "succnsim;": "\u22E9", "succsim;": "\u227F", "sum;": "\u2211", "sung;": "\u266A", "sup1": "\xB9", "sup1;": "\xB9", "sup2": "\xB2", "sup2;": "\xB2", "sup3": "\xB3", "sup3;": "\xB3", "sup;": "\u2283", "supE;": "\u2AC6", "supdot;": "\u2ABE", "supdsub;": "\u2AD8", "supe;": "\u2287", "supedot;": "\u2AC4", "suphsol;": "\u27C9", "suphsub;": "\u2AD7", "suplarr;": "\u297B", "supmult;": "\u2AC2", "supnE;": "\u2ACC", "supne;": "\u228B", "supplus;": "\u2AC0", "supset;": "\u2283", "supseteq;": "\u2287", "supseteqq;": "\u2AC6", "supsetneq;": "\u228B", "supsetneqq;": "\u2ACC", "supsim;": "\u2AC8", "supsub;": "\u2AD4", "supsup;": "\u2AD6", "swArr;": "\u21D9", "swarhk;": "\u2926", "swarr;": "\u2199", "swarrow;": "\u2199", "swnwar;": "\u292A", "szlig": "\xDF", "szlig;": "\xDF", "target;": "\u2316", "tau;": "\u03C4", "tbrk;": "\u23B4", "tcaron;": "\u0165", "tcedil;": "\u0163", "tcy;": "\u0442", "tdot;": "\u20DB", "telrec;": "\u2315", "tfr;": "\u{1D531}", "there4;": "\u2234", "therefore;": "\u2234", "theta;": "\u03B8", "thetasym;": "\u03D1", "thetav;": "\u03D1", "thickapprox;": "\u2248", "thicksim;": "\u223C", "thinsp;": "\u2009", "thkap;": "\u2248", "thksim;": "\u223C", "thorn": "\xFE", "thorn;": "\xFE", "tilde;": "\u02DC", "times": "\xD7", "times;": "\xD7", "timesb;": "\u22A0", "timesbar;": "\u2A31", "timesd;": "\u2A30", "tint;": "\u222D", "toea;": "\u2928", "top;": "\u22A4", "topbot;": "\u2336", "topcir;": "\u2AF1", "topf;": "\u{1D565}", "topfork;": "\u2ADA", "tosa;": "\u2929", "tprime;": "\u2034", "trade;": "\u2122", "triangle;": "\u25B5", "triangledown;": "\u25BF", "triangleleft;": "\u25C3", "trianglelefteq;": "\u22B4", "triangleq;": "\u225C", "triangleright;": "\u25B9", "trianglerighteq;": "\u22B5", "tridot;": "\u25EC", "trie;": "\u225C", "triminus;": "\u2A3A", "triplus;": "\u2A39", "trisb;": "\u29CD", "tritime;": "\u2A3B", "trpezium;": "\u23E2", "tscr;": "\u{1D4C9}", "tscy;": "\u0446", "tshcy;": "\u045B", "tstrok;": "\u0167", "twixt;": "\u226C", "twoheadleftarrow;": "\u219E", "twoheadrightarrow;": "\u21A0", "uArr;": "\u21D1", "uHar;": "\u2963", "uacute": "\xFA", "uacute;": "\xFA", "uarr;": "\u2191", "ubrcy;": "\u045E", "ubreve;": "\u016D", "ucirc": "\xFB", "ucirc;": "\xFB", "ucy;": "\u0443", "udarr;": "\u21C5", "udblac;": "\u0171", "udhar;": "\u296E", "ufisht;": "\u297E", "ufr;": "\u{1D532}", "ugrave": "\xF9", "ugrave;": "\xF9", "uharl;": "\u21BF", "uharr;": "\u21BE", "uhblk;": "\u2580", "ulcorn;": "\u231C", "ulcorner;": "\u231C", "ulcrop;": "\u230F", "ultri;": "\u25F8", "umacr;": "\u016B", "uml": "\xA8", "uml;": "\xA8", "uogon;": "\u0173", "uopf;": "\u{1D566}", "uparrow;": "\u2191", "updownarrow;": "\u2195", "upharpoonleft;": "\u21BF", "upharpoonright;": "\u21BE", "uplus;": "\u228E", "upsi;": "\u03C5", "upsih;": "\u03D2", "upsilon;": "\u03C5", "upuparrows;": "\u21C8", "urcorn;": "\u231D", "urcorner;": "\u231D", "urcrop;": "\u230E", "uring;": "\u016F", "urtri;": "\u25F9", "uscr;": "\u{1D4CA}", "utdot;": "\u22F0", "utilde;": "\u0169", "utri;": "\u25B5", "utrif;": "\u25B4", "uuarr;": "\u21C8", "uuml": "\xFC", "uuml;": "\xFC", "uwangle;": "\u29A7", "vArr;": "\u21D5", "vBar;": "\u2AE8", "vBarv;": "\u2AE9", "vDash;": "\u22A8", "vangrt;": "\u299C", "varepsilon;": "\u03F5", "varkappa;": "\u03F0", "varnothing;": "\u2205", "varphi;": "\u03D5", "varpi;": "\u03D6", "varpropto;": "\u221D", "varr;": "\u2195", "varrho;": "\u03F1", "varsigma;": "\u03C2", "varsubsetneq;": "\u228A\uFE00", "varsubsetneqq;": "\u2ACB\uFE00", "varsupsetneq;": "\u228B\uFE00", "varsupsetneqq;": "\u2ACC\uFE00", "vartheta;": "\u03D1", "vartriangleleft;": "\u22B2", "vartriangleright;": "\u22B3", "vcy;": "\u0432", "vdash;": "\u22A2", "vee;": "\u2228", "veebar;": "\u22BB", "veeeq;": "\u225A", "vellip;": "\u22EE", "verbar;": "|", "vert;": "|", "vfr;": "\u{1D533}", "vltri;": "\u22B2", "vnsub;": "\u2282\u20D2", "vnsup;": "\u2283\u20D2", "vopf;": "\u{1D567}", "vprop;": "\u221D", "vrtri;": "\u22B3", "vscr;": "\u{1D4CB}", "vsubnE;": "\u2ACB\uFE00", "vsubne;": "\u228A\uFE00", "vsupnE;": "\u2ACC\uFE00", "vsupne;": "\u228B\uFE00", "vzigzag;": "\u299A", "wcirc;": "\u0175", "wedbar;": "\u2A5F", "wedge;": "\u2227", "wedgeq;": "\u2259", "weierp;": "\u2118", "wfr;": "\u{1D534}", "wopf;": "\u{1D568}", "wp;": "\u2118", "wr;": "\u2240", "wreath;": "\u2240", "wscr;": "\u{1D4CC}", "xcap;": "\u22C2", "xcirc;": "\u25EF", "xcup;": "\u22C3", "xdtri;": "\u25BD", "xfr;": "\u{1D535}", "xhArr;": "\u27FA", "xharr;": "\u27F7", "xi;": "\u03BE", "xlArr;": "\u27F8", "xlarr;": "\u27F5", "xmap;": "\u27FC", "xnis;": "\u22FB", "xodot;": "\u2A00", "xopf;": "\u{1D569}", "xoplus;": "\u2A01", "xotime;": "\u2A02", "xrArr;": "\u27F9", "xrarr;": "\u27F6", "xscr;": "\u{1D4CD}", "xsqcup;": "\u2A06", "xuplus;": "\u2A04", "xutri;": "\u25B3", "xvee;": "\u22C1", "xwedge;": "\u22C0", "yacute": "\xFD", "yacute;": "\xFD", "yacy;": "\u044F", "ycirc;": "\u0177", "ycy;": "\u044B", "yen": "\xA5", "yen;": "\xA5", "yfr;": "\u{1D536}", "yicy;": "\u0457", "yopf;": "\u{1D56A}", "yscr;": "\u{1D4CE}", "yucy;": "\u044E", "yuml": "\xFF", "yuml;": "\xFF", "zacute;": "\u017A", "zcaron;": "\u017E", "zcy;": "\u0437", "zdot;": "\u017C", "zeetrf;": "\u2128", "zeta;": "\u03B6", "zfr;": "\u{1D537}", "zhcy;": "\u0436", "zigrarr;": "\u21DD", "zopf;": "\u{1D56B}", "zscr;": "\u{1D4CF}", "zwj;": "\u200D", "zwnj;": "\u200C" });
 
 // ../wire-core/dist/operations.js
 var wireWatchHooks2 = Symbol("wireWatchHooks");
+var sourceLock2 = (source) => source.service === "google-docs" && source.type === "document" ? "google-docs:" + String(source["document_id"] ?? source.identifier.split("#tab=")[0]) : resourceId2(source);
 
 // ../wire/src/hooks.ts
-var execFileAsync = (0, import_node_util.promisify)(import_node_child_process2.execFile);
+var execFileAsync = (0, import_node_util2.promisify)(import_node_child_process2.execFile);
 function primaryFilesystemLink(resource) {
-  return resource.filesystem_links.find((link) => link.role === "primary");
+  return resource.filesystem_links.find((link5) => link5.role === "primary");
 }
 function wireTitle(resource) {
   return resource.data.find((item) => item.namespace === "wire" && item.key === "title").value;
 }
 async function hookCommandPaths(wireRoot2, event) {
-  const hooksPath = (0, import_node_path4.join)(wireRoot2, "hooks");
-  const eventPath = (0, import_node_path4.join)(hooksPath, event);
+  const hooksPath = (0, import_node_path7.join)(wireRoot2, "hooks");
+  const eventPath = (0, import_node_path7.join)(hooksPath, event);
   const paths = [];
-  if ((0, import_node_fs3.existsSync)(eventPath)) paths.push(eventPath);
-  const directoryPath = (0, import_node_path4.join)(hooksPath, `${event}.d`);
-  if ((0, import_node_fs3.existsSync)(directoryPath)) {
-    const directory = (0, import_node_fs3.statSync)(directoryPath);
+  if ((0, import_node_fs5.existsSync)(eventPath)) paths.push(eventPath);
+  const directoryPath = (0, import_node_path7.join)(hooksPath, `${event}.d`);
+  if ((0, import_node_fs5.existsSync)(directoryPath)) {
+    const directory = (0, import_node_fs5.statSync)(directoryPath);
     if (!directory.isDirectory()) throw new Error(`Wire hook path is not a directory: ${directoryPath}`);
-    for (const filename of (await (0, import_promises5.readdir)(directoryPath)).sort()) paths.push((0, import_node_path4.join)(directoryPath, filename));
+    for (const filename of (await (0, import_promises8.readdir)(directoryPath)).sort()) paths.push((0, import_node_path7.join)(directoryPath, filename));
   }
   for (const path of paths) {
-    const file = (0, import_node_fs3.statSync)(path);
+    const file = (0, import_node_fs5.statSync)(path);
     if (!file.isFile()) throw new Error(`Wire hook path is not a file: ${path}`);
     if ((file.mode & 73) === 0) throw new Error(`Wire hook is not executable: ${path}`);
   }
@@ -15591,7 +16978,7 @@ function resourceEnvironment(command, currentDirectory, wireRoot2, result) {
     WIRE_EVENT: "post-resource",
     WIRE_COMMAND: command,
     WIRE_CWD: currentDirectory,
-    WIRE_WORKSPACE: (0, import_node_path4.dirname)(wireRoot2),
+    WIRE_WORKSPACE: (0, import_node_path7.dirname)(wireRoot2),
     WIRE_ROOT: wireRoot2,
     WIRE_RESOURCE_ID: result.resource.id,
     WIRE_SERVICE: service,
@@ -15610,7 +16997,7 @@ function summaryEnvironment(event, command, currentDirectory, wireRoot2, results
     WIRE_EVENT: event,
     WIRE_COMMAND: command,
     WIRE_CWD: currentDirectory,
-    WIRE_WORKSPACE: (0, import_node_path4.dirname)(wireRoot2),
+    WIRE_WORKSPACE: (0, import_node_path7.dirname)(wireRoot2),
     WIRE_ROOT: wireRoot2,
     WIRE_RESULT_COUNT: String(results.length),
     WIRE_CHANGED_COUNT: String(results.filter(changedWireResult).length),
@@ -15626,21 +17013,21 @@ function outputEnvironment(stdout) {
   }
   return values2;
 }
-async function updateMovedResult(options, wireRoot2, result, movedPath) {
-  const workspace2 = (0, import_node_path4.dirname)(wireRoot2);
-  const outputPath = (0, import_node_path4.isAbsolute)(movedPath) ? movedPath : (0, import_node_path4.resolve)(workspace2, movedPath);
+async function updateMovedResult(options, wireRoot2, result, movedPath, tracked) {
+  const workspace2 = (0, import_node_path7.dirname)(wireRoot2);
+  const outputPath = (0, import_node_path7.isAbsolute)(movedPath) ? movedPath : (0, import_node_path7.resolve)(workspace2, movedPath);
   const relativePath = wireRelativePath(outputPath, wireRoot2);
   const primary = primaryFilesystemLink(result.resource);
-  const resource = {
-    ...result.resource,
-    filesystem_links: [
-      ...result.resource.filesystem_links.filter((link) => !(link.path === primary.path && link.role === "primary")),
-      { ...primary, path: relativePath }
-    ]
-  };
-  if (result.summary.action !== "detached") {
-    const registry = await openWireRegistry(wireRoot2, options.home);
-    if ((await registry.listResources()).some((item) => item.id === result.resource.id)) await registry.put(resource);
+  const moveLink = (r) => ({ ...r, filesystem_links: r.filesystem_links.map((link5) => link5.role === "primary" && link5.path === primary.path ? { ...link5, path: relativePath } : link5) });
+  let resource = moveLink(result.resource);
+  if (result.summary.action !== "detached" && tracked) {
+    const source = result.resource.identifiers.find((i) => i.service + ":" + i.identifier === result.resource.id);
+    resource = await withHistoryLock2(wireRoot2, sourceLock2({ ...source, type: result.resource.type }), async () => {
+      const registry = await openWireRegistry(wireRoot2, options.home);
+      const latest = await registry.get(result.resource.id);
+      if (primaryFilesystemLink(latest).path !== primary.path) throw new Error("The registered path changed while the hook was running. Wire kept the newer path.");
+      return registry.put(moveLink(latest));
+    });
   }
   return { ...result, resource, path: outputPath, summary: { ...result.summary, local: outputPath } };
 }
@@ -15651,12 +17038,12 @@ async function hookEnvironment(options, wireRoot2) {
 async function runHookCommands(wireRoot2, event, environment2) {
   let current = { ...environment2 };
   for (const path of await hookCommandPaths(wireRoot2, event)) {
-    const result = await execFileAsync(path, [], { cwd: (0, import_node_path4.dirname)(wireRoot2), env: current, encoding: "utf8" });
+    const result = await execFileAsync(path, [], { cwd: (0, import_node_path7.dirname)(wireRoot2), env: current, encoding: "utf8" });
     current = { ...current, ...outputEnvironment(result.stdout) };
   }
   return current;
 }
-async function runResourceHooks(options, command, result) {
+async function runResourceHooks(options, command, result, tracked = true) {
   const wireRoot2 = await configuredWireRoot(result.path, options.home);
   if (wireRoot2 === null) return { result, environment: {} };
   let currentResult = result;
@@ -15665,12 +17052,12 @@ async function runResourceHooks(options, command, result) {
     ...resourceEnvironment(command, options.currentDirectory, wireRoot2, currentResult)
   };
   for (const path of await hookCommandPaths(wireRoot2, "post-resource")) {
-    const hookResult = await execFileAsync(path, [], { cwd: (0, import_node_path4.dirname)(wireRoot2), env: environment2, encoding: "utf8" });
-    const output = outputEnvironment(hookResult.stdout);
-    environment2 = { ...environment2, ...output };
-    const outputPath = output["WIRE_PATH"];
-    if (outputPath !== void 0 && (0, import_node_path4.resolve)((0, import_node_path4.dirname)(wireRoot2), outputPath) !== currentResult.path) {
-      currentResult = await updateMovedResult(options, wireRoot2, currentResult, outputPath);
+    const hookResult = await execFileAsync(path, [], { cwd: (0, import_node_path7.dirname)(wireRoot2), env: environment2, encoding: "utf8" });
+    const output2 = outputEnvironment(hookResult.stdout);
+    environment2 = { ...environment2, ...output2 };
+    const outputPath = output2["WIRE_PATH"];
+    if (outputPath !== void 0 && (0, import_node_path7.resolve)((0, import_node_path7.dirname)(wireRoot2), outputPath) !== currentResult.path) {
+      currentResult = await updateMovedResult(options, wireRoot2, currentResult, outputPath, tracked);
       environment2 = { ...environment2, ...resourceEnvironment(command, options.currentDirectory, wireRoot2, currentResult) };
     }
   }
@@ -15685,8 +17072,8 @@ async function runSummaryHooks(options, event, command, rootPath, results, envir
     ...summaryEnvironment(event, command, options.currentDirectory, wireRoot2, results)
   });
 }
-async function runSingleResultHooks(options, command, result) {
-  const state = result.summary.action === "failed" ? { result, environment: {} } : await runResourceHooks(options, command, result);
+async function runSingleResultHooks(options, command, result, tracked = true) {
+  const state = result.summary.action === "failed" ? { result, environment: {} } : await runResourceHooks(options, command, result, tracked);
   await runSummaryHooks(options, "post-command", command, state.result.path, [state.result], state.environment);
   return state.result;
 }
@@ -15711,10 +17098,10 @@ function withWireHooks(wire2, options) {
   const watchSyncHook = (command, result) => runSingleResultHooks(options, command, result);
   return Object.freeze({
     ...wire2,
-    attach: async (url, path) => runSingleResultHooks(options, "attach", await wire2.attach(url, path)),
+    attach: async (url, path, editorReceipts) => runSingleResultHooks(options, "attach", await wire2.attach(url, path, editorReceipts)),
     create: async (url, path) => runSingleResultHooks(options, "attach", await wire2.create(url, path)),
     sync: async (value, path) => runSingleResultHooks(options, "sync", await wire2.sync(value, path)),
-    downloadSource: async (url, path) => runSingleResultHooks(options, "download", await wire2.downloadSource(url, path)),
+    downloadSource: async (url, path) => runSingleResultHooks(options, "download", await wire2.downloadSource(url, path), false),
     download: async (value, path) => runSingleResultHooks(options, "download", await wire2.download(value, path)),
     detach: async (value, path) => runSingleResultHooks(options, "detach", await wire2.detach(value, path)),
     unlink: async (value, path) => runSingleResultHooks(options, "detach", await wire2.unlink(value, path)),
@@ -15724,7 +17111,7 @@ function withWireHooks(wire2, options) {
 }
 
 // ../provider-asana/src/asana-http.ts
-var import_node_util2 = require("node:util");
+var import_node_util3 = require("node:util");
 async function asanaHttp(runtime2, url, init) {
   for (let attempt = 0; ; attempt++) {
     const response = await runtime2.http.request(url, init);
@@ -15732,7 +17119,7 @@ async function asanaHttp(runtime2, url, init) {
     const header = response.headers.get("retry-after");
     if (header === null || !/^\d+$/.test(header) || Number(header) > 120) return response;
     await response.body?.cancel();
-    await new Promise((resolve5) => setTimeout(resolve5, Number(header) * 1e3));
+    await new Promise((resolve8) => setTimeout(resolve8, Number(header) * 1e3));
   }
 }
 function asanaAuthError() {
@@ -15747,7 +17134,7 @@ async function request(runtime2, method, path, parameters, data) {
     if (!token) {
       const tokenFile = runtime2.configuration?.getOptional?.("ASANA_TOKEN_FILE");
       if (tokenFile) {
-        token = (0, import_node_util2.parseEnv)(await runtime2.filesystem.readText(tokenFile))["ASANA_ACCESS_TOKEN"];
+        token = (0, import_node_util3.parseEnv)(await runtime2.filesystem.readText(tokenFile))["ASANA_ACCESS_TOKEN"];
         if (!token) throw new Error(`${method} ${path} failed: 401 ASANA_TOKEN_FILE must contain ASANA_ACCESS_TOKEN.`);
       }
     }
@@ -17393,8 +18780,8 @@ ${el.tagName === "h1" ? "#" : "##"} ${content()}
       case "ul":
       case "ol": {
         const rows = Array.from(el.childNodes).filter((item) => item.nodeName === "li").map((li, i) => {
-          const prefix = el.tagName === "ol" ? `${i + 1}. ` : "- ";
-          return prefix + children(li).trim().replace(/\n/g, "\n" + " ".repeat(prefix.length));
+          const prefix2 = el.tagName === "ol" ? `${i + 1}. ` : "- ";
+          return prefix2 + children(li).trim().replace(/\n/g, "\n" + " ".repeat(prefix2.length));
         });
         return "\n" + rows.join("\n") + "\n";
       }
@@ -17442,7 +18829,7 @@ async function asana(runtime2, path, parameters) {
 }
 async function fetchTask(runtime2, identifier2) {
   return object2((await asana(runtime2, `/tasks/${identifier2}`, {
-    opt_fields: "gid,name,notes,html_notes,completed,completed_at,created_at,modified_at,due_on,due_at,permalink_url,assignee,assignee.name,assignee.email,memberships.project.gid,memberships.project.name,memberships.section.name,projects.name,tags.name,start_on,start_at,resource_subtype,approval_status,custom_type.name,custom_type_status_option.name,custom_fields.name,custom_fields.resource_subtype,custom_fields.display_value,custom_fields.is_value_read_only,custom_fields.enabled,custom_fields.enum_options.name,custom_fields.enum_options.enabled,custom_fields.text_value,custom_fields.html_text_value,custom_fields.number_value,custom_fields.enum_value.name,custom_fields.multi_enum_values.name,custom_fields.date_value,custom_fields.people_value.name,custom_fields.reference_value.name"
+    opt_fields: "gid,name,notes,html_notes,completed,completed_at,created_at,modified_at,due_on,due_at,permalink_url,assignee,assignee.name,assignee.email,dependencies,memberships.project.gid,memberships.project.name,memberships.section.name,projects.name,tags.name,start_on,start_at,resource_subtype,approval_status,custom_type.name,custom_type_status_option.name,custom_fields.name,custom_fields.resource_subtype,custom_fields.display_value,custom_fields.is_value_read_only,custom_fields.enabled,custom_fields.enum_options.name,custom_fields.enum_options.enabled,custom_fields.text_value,custom_fields.html_text_value,custom_fields.number_value,custom_fields.enum_value.name,custom_fields.multi_enum_values.name,custom_fields.date_value,custom_fields.people_value.name,custom_fields.reference_value.name"
   }))["data"]);
 }
 async function fetchStories(runtime2, identifier2) {
@@ -17484,6 +18871,8 @@ async function showAsanaTask(runtime2, identifier2) {
   const assignee = task["assignee"];
   const lines = [`# ${task["name"]}`, "", `- Source: ${task["permalink_url"]}`, `- Completed: ${task["completed"] ? "True" : "False"}`];
   if (assignee !== null) lines.push(`- Assignee: ${assignee["name"]}${assignee["email"] ? ` <${assignee["email"]}>` : ""}`);
+  const dependencies = task["dependencies"];
+  if (dependencies) for (const dependency of dependencies) lines.push(`- Depends on: [${dependency["gid"]}](https://app.asana.com/0/0/${dependency["gid"]})`);
   for (const { project, section } of task["memberships"] ?? []) {
     lines.push(`- Project: ${project["name"]} \u2192 ${section?.["name"] ?? "No section"}`);
   }
@@ -17533,7 +18922,7 @@ var asanaProvider = Object.freeze({
 });
 
 // ../provider-chatgpt/src/cooldown.ts
-var import_promises6 = require("node:timers/promises");
+var import_promises9 = require("node:timers/promises");
 var ChatgptCooldownError = class extends Error {
   constructor(cooldown) {
     super(`ChatGPT is still rate-limited after ${cooldown.attempt} attempts. No further requests were sent. Retry no earlier than ${cooldown.retry_at} (${cooldown.source}).`);
@@ -17559,18 +18948,18 @@ function responseCooldown(response, now, attempt, endpoint2) {
   return { endpoint: endpoint2, status: response.status, attempt, delay_ms: milliseconds, retry_at: new Date(now + milliseconds).toISOString(), source };
 }
 function createChatgptRequester(http, onCooldown = async () => {
-}, timing = { now: () => Date.now(), sleep: (milliseconds) => (0, import_promises6.setTimeout)(milliseconds) }) {
+}, timing = { now: () => Date.now(), sleep: (milliseconds) => (0, import_promises9.setTimeout)(milliseconds) }) {
   const deadlines = /* @__PURE__ */ new Map();
   let stopped;
   return async (url, headers, endpoint2) => {
     if (stopped !== void 0) throw stopped;
-    const origin = new URL(url).origin;
+    const origin2 = new URL(url).origin;
     for (let attempt = 1; ; attempt++) {
-      while (timing.now() < (deadlines.get(origin) ?? 0)) await timing.sleep(Math.min(2147483647, deadlines.get(origin) - timing.now()));
+      while (timing.now() < (deadlines.get(origin2) ?? 0)) await timing.sleep(Math.min(2147483647, deadlines.get(origin2) - timing.now()));
       const response = await http.request(url, { headers, redirect: "manual", signal: AbortSignal.timeout(6e4) });
       if (![429, 500, 502, 503, 504].includes(response.status)) return response;
       const cooldown = responseCooldown(response, timing.now(), attempt, endpoint2);
-      deadlines.set(origin, Math.max(deadlines.get(origin) ?? 0, Date.parse(cooldown.retry_at)));
+      deadlines.set(origin2, Math.max(deadlines.get(origin2) ?? 0, Date.parse(cooldown.retry_at)));
       await onCooldown(cooldown);
       if (attempt === 5) {
         if (response.status !== 429) return response;
@@ -17618,16 +19007,16 @@ async function connectChatgpt(runtime2, referer, onCooldown) {
   const response = await runtime2.http.request("https://chatgpt.com/api/auth/session", { headers, signal: AbortSignal.timeout(6e4), redirect: "error" });
   const contents = await response.text();
   if (!response.ok || !contents.trimStart().startsWith("{")) throw authError();
-  const session = object3(JSON.parse(contents));
-  if (session["error"] !== void 0 || text(session["accessToken"]) === void 0 || session["account"] == null) throw authError();
-  const account = object3(session["account"]);
+  const session2 = object3(JSON.parse(contents));
+  if (session2["error"] !== void 0 || text(session2["accessToken"]) === void 0 || session2["account"] == null) throw authError();
+  const account = object3(session2["account"]);
   const accountId = text(account["id"]);
   if (accountId === void 0) throw authError();
-  headers["authorization"] = `Bearer ${session["accessToken"]}`;
+  headers["authorization"] = `Bearer ${session2["accessToken"]}`;
   const request2 = createChatgptRequester(runtime2.http, onCooldown);
   const forAccount = (id) => {
     const authenticated = { ...headers, "chatgpt-account-id": id };
-    const json = async (endpoint2) => {
+    const json2 = async (endpoint2) => {
       if (!endpoint2.startsWith("/backend-api/")) throw new Error("Invalid ChatGPT API endpoint");
       const result = await request2(`https://chatgpt.com${endpoint2}`, authenticated, endpoint2);
       if (!result.ok) throw new ChatgptRequestError(result.status, endpoint2);
@@ -17651,16 +19040,16 @@ async function connectChatgpt(runtime2, referer, onCooldown) {
       }
       throw new Error("Too many ChatGPT file redirects");
     };
-    return { id, json, bytes };
+    return { id, json: json2, bytes };
   };
   return { accountId, forAccount };
 }
 
 // ../provider-chatgpt/src/download.ts
-var import_node_crypto3 = require("node:crypto");
+var import_node_crypto9 = require("node:crypto");
 function segment(value) {
   const safe = value.replace(/[^\p{L}\p{N}._-]/gu, "-").slice(0, 64);
-  return safe === value && safe !== "." && safe !== ".." && safe !== "" ? safe : `${safe || "item"}-${(0, import_node_crypto3.createHash)("sha256").update(value).digest("hex").slice(0, 12)}`;
+  return safe === value && safe !== "." && safe !== ".." && safe !== "" ? safe : `${safe || "item"}-${(0, import_node_crypto9.createHash)("sha256").update(value).digest("hex").slice(0, 12)}`;
 }
 function items(value) {
   if (!Array.isArray(value)) throw new Error("ChatGPT list response is missing items");
@@ -17674,25 +19063,25 @@ function identifier(value) {
 function endpoint(path, query) {
   return `${path}?${new URLSearchParams(query)}`;
 }
-function assets(value, context2) {
+function assets(value, context) {
   const found = /* @__PURE__ */ new Map();
   const addFile = (id, name) => {
     const queryIndex = id.indexOf("?");
     const fileId = (queryIndex === -1 ? id : id.slice(0, queryIndex)).replaceAll("#", "*");
     const query = Object.fromEntries(new URLSearchParams(queryIndex === -1 ? "" : id.slice(queryIndex + 1)));
-    if (context2.conversation !== void 0) query["conversation_id"] = context2.conversation;
-    if (context2.project !== void 0) query["gizmo_id"] = context2.project;
+    if (context.conversation !== void 0) query["conversation_id"] = context.conversation;
+    if (context.project !== void 0) query["gizmo_id"] = context.project;
     const key2 = `file:${id}`;
     found.set(key2, { key: key2, name: name ?? fileId, endpoint: endpoint(`/backend-api/files/download/${encodeURIComponent(fileId)}`, query) });
   };
   const visit = (node, message) => {
     if (typeof node === "string") {
       if (node.startsWith("file-service://") || node.startsWith("sediment://")) addFile(node.slice(node.indexOf("://") + 3));
-      if (context2.conversation !== void 0 && message !== void 0) {
+      if (context.conversation !== void 0 && message !== void 0) {
         for (const match of node.matchAll(/sandbox:(\/[^\s)\]<>"']+)/g)) {
           const path = match[1];
           const key2 = `sandbox:${message}:${path}`;
-          found.set(key2, { key: key2, name: path.split("/").pop() || "file", endpoint: endpoint(`/backend-api/conversation/${encodeURIComponent(context2.conversation)}/interpreter/download`, { message_id: message, sandbox_path: path }) });
+          found.set(key2, { key: key2, name: path.split("/").pop() || "file", endpoint: endpoint(`/backend-api/conversation/${encodeURIComponent(context.conversation)}/interpreter/download`, { message_id: message, sandbox_path: path }) });
         }
       }
     } else if (Array.isArray(node)) {
@@ -17710,12 +19099,12 @@ function assets(value, context2) {
       for (const child of Object.values(record)) visit(child, currentMessage);
     }
   };
-  visit(value, context2.message);
+  visit(value, context.message);
   return [...found.values()];
 }
 var DownloadWriteError = class extends Error {
 };
-async function downloadChatgpt(runtime2, url, source, write, render2) {
+async function downloadChatgpt(runtime2, url, source, write2, render2) {
   if (source.type !== "project") return null;
   const wholeHistory = source.identifier === "history";
   const base = wholeHistory ? "chatgpt" : `chatgpt/projects/${segment(source.identifier)}`;
@@ -17728,12 +19117,12 @@ async function downloadChatgpt(runtime2, url, source, write, render2) {
   const started = runtime2.clock.now().toISOString();
   const save = async (path2, contents) => {
     try {
-      await write(path2, contents);
+      await write2(path2, contents);
     } catch (error) {
       throw new DownloadWriteError(`Could not write ${path2}: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
-  const json = (path2, value) => save(path2, `${JSON.stringify(value, null, 2)}
+  const json2 = (path2, value) => save(path2, `${JSON.stringify(value, null, 2)}
 `);
   const attempt = async (resource, action) => {
     try {
@@ -17744,12 +19133,12 @@ async function downloadChatgpt(runtime2, url, source, write, render2) {
       return void 0;
     }
   };
-  const session = await connectChatgpt(runtime2, url, async (cooldown) => {
+  const session2 = await connectChatgpt(runtime2, url, async (cooldown) => {
     cooldowns.push(cooldown);
-    await json(`${base}/manifest.json`, { status: "cooldown", source: url, started_at: started, records, files, errors, skipped, cooldowns, retry_at: cooldown.retry_at });
+    await json2(`${base}/manifest.json`, { status: "cooldown", source: url, started_at: started, records, files, errors, skipped, cooldowns, retry_at: cooldown.retry_at });
   });
-  await json(`${base}/manifest.json`, { status: "in_progress", source: url, started_at: started });
-  const paged = async (client, path2, query, output, consume, offsetMode = false, filter) => {
+  await json2(`${base}/manifest.json`, { status: "in_progress", source: url, started_at: started });
+  const paged = async (client, path2, query, output2, consume, offsetMode = false, filter) => {
     const seen = /* @__PURE__ */ new Set();
     let cursor;
     let offset = 0;
@@ -17758,7 +19147,7 @@ async function downloadChatgpt(runtime2, url, source, write, render2) {
       const parameters = { ...query, ...offsetMode ? { offset: String(offset) } : cursor === void 0 ? {} : { cursor } };
       const page = object3(await client.json(endpoint(path2, parameters)));
       const entries = items(page["items"]);
-      await json(`${output}/${pageNumber++}.json`, filter === void 0 ? page : { ...page, items: entries.filter(filter) });
+      await json2(`${output2}/${pageNumber++}.json`, filter === void 0 ? page : { ...page, items: entries.filter(filter) });
       for (const item of entries) consume(item);
       if (offsetMode) {
         if (page["offset"] !== void 0 && page["offset"] !== offset) throw new Error(`ChatGPT returned a different offset for ${path2}`);
@@ -17793,10 +19182,10 @@ async function downloadChatgpt(runtime2, url, source, write, render2) {
         const downloadUrl = text(metadata["download_url"]) ?? text(metadata["content_url"]);
         if (downloadUrl === void 0) throw new Error(`ChatGPT file is unavailable (${String(metadata["status"] ?? "missing URL")})`);
         const bytes = await client.bytes(downloadUrl);
-        const name = `${(0, import_node_crypto3.createHash)("sha256").update(asset.key).digest("hex").slice(0, 12)}-${segment(asset.name)}`;
+        const name = `${(0, import_node_crypto9.createHash)("sha256").update(asset.key).digest("hex").slice(0, 12)}-${segment(asset.name)}`;
         const path2 = `${directory}/assets/${name}`;
         await save(path2, bytes);
-        files.push({ path: path2, source: asset.endpoint, bytes: bytes.byteLength, sha256: (0, import_node_crypto3.createHash)("sha256").update(bytes).digest("hex") });
+        files.push({ path: path2, source: asset.endpoint, bytes: bytes.byteLength, sha256: (0, import_node_crypto9.createHash)("sha256").update(bytes).digest("hex") });
         links.push(`- [${asset.name.replace(/[\[\]\r\n]/g, " ")}](assets/${encodeURIComponent(name)})`);
       });
     }
@@ -17838,7 +19227,7 @@ async function downloadChatgpt(runtime2, url, source, write, render2) {
       let instructions = "";
       let fileLinks = [];
       if (detail !== void 0) {
-        await json(`${projectDirectory2}/project.json`, detail);
+        await json2(`${projectDirectory2}/project.json`, detail);
         await attempt(`${id}: project metadata`, async () => {
           const wrapper = object3(detail);
           const project = object3(wrapper["gizmo"]);
@@ -17851,7 +19240,7 @@ async function downloadChatgpt(runtime2, url, source, write, render2) {
       await attempt(`${id}: project sources`, () => paged(client, `/backend-api/projects/${encodeURIComponent(id)}/connector_scopes`, { limit: "100" }, `${projectDirectory2}/sources`, () => {
       }));
       const ids = [...projectConversations.get(id) ?? []];
-      const prefix = projectId === void 0 ? "../../" : "";
+      const prefix2 = projectId === void 0 ? "../../" : "";
       const markdown2 = `# ${projectTitle}
 
 ## Instructions
@@ -17860,7 +19249,7 @@ ${instructions || "No project instructions."}
 
 ## Conversations
 
-${ids.map((conversationId) => `- [${conversationId}](${prefix}conversations/${segment(conversationId)}/index.md)`).join("\n") || "No conversations."}
+${ids.map((conversationId) => `- [${conversationId}](${prefix2}conversations/${segment(conversationId)}/index.md)`).join("\n") || "No conversations."}
 
 ## Files
 
@@ -17871,15 +19260,15 @@ ${fileLinks.join("\n") || "See project.json and sources for source metadata."}
     }
     for (const [id, listing] of conversations) {
       const conversationDirectory = `${directory}/conversations/${segment(id)}`;
-      await json(`${conversationDirectory}/listing.json`, listing);
+      await json2(`${conversationDirectory}/listing.json`, listing);
       await attempt(`${client.id}: conversation ${id}`, async () => {
         const conversation = object3(await client.json(`/backend-api/conversation/${encodeURIComponent(id)}`));
-        await json(`${conversationDirectory}/conversation.json`, conversation);
+        await json2(`${conversationDirectory}/conversation.json`, conversation);
         records.push({ type: "conversation", account_id: client.id, id, title: text(conversation["title"]) ?? id, path: `${conversationDirectory}/index.md`, raw: `${conversationDirectory}/conversation.json` });
         const fileLinks = await downloadAssets(client, assets(conversation, { conversation: id }), conversationDirectory);
         await attempt(`${id}: canvases`, async () => {
           const canvases = await client.json(`/backend-api/conversation/${encodeURIComponent(id)}/textdocs`);
-          await json(`${conversationDirectory}/textdocs.json`, canvases);
+          await json2(`${conversationDirectory}/textdocs.json`, canvases);
           for (const canvas of items(canvases)) {
             const content = text(canvas["content"]);
             if (content !== void 0) await save(`${conversationDirectory}/canvases/${segment(identifier(canvas))}.txt`, content);
@@ -17916,7 +19305,7 @@ ${fileLinks.join("\n")}
       }
       for (const [id, entry] of library) {
         const fileDirectory = `${directory}/library/files/${segment(id)}`;
-        await json(`${fileDirectory}/metadata.json`, entry);
+        await json2(`${fileDirectory}/metadata.json`, entry);
         const links = await downloadAssets(client, [{ key: `library:${id}`, name: text(entry["name"]) ?? id, endpoint: `/backend-api/files/library/files/${encodeURIComponent(id)}/content_url` }], fileDirectory);
         await save(`${fileDirectory}/index.md`, `# ${text(entry["name"]) ?? id}
 
@@ -17924,20 +19313,20 @@ ${links.join("\n")}
 `);
       }
       for (const path2 of ["me", "user_system_messages", "settings/user"]) {
-        await attempt(`${client.id}: ${path2}`, async () => json(`${directory}/account/${path2.replaceAll("/", "-")}.json`, await client.json(`/backend-api/${path2}`)));
+        await attempt(`${client.id}: ${path2}`, async () => json2(`${directory}/account/${path2.replaceAll("/", "-")}.json`, await client.json(`/backend-api/${path2}`)));
       }
     }
   };
   const exportAll = async () => {
     if (!wholeHistory) {
-      await exportAccount(session.forAccount(session.accountId), base, source.identifier);
+      await exportAccount(session2.forAccount(session2.accountId), base, source.identifier);
       return;
     }
-    const current = session.forAccount(session.accountId);
+    const current = session2.forAccount(session2.accountId);
     const accounts = await attempt("accounts", () => current.json("/backend-api/accounts/check/v4-2023-04-27"));
-    const accountIds = /* @__PURE__ */ new Set([session.accountId]);
+    const accountIds = /* @__PURE__ */ new Set([session2.accountId]);
     if (accounts !== void 0) {
-      await json(`${base}/accounts.json`, accounts);
+      await json2(`${base}/accounts.json`, accounts);
       await attempt("account listing", async () => {
         for (const value of Object.values(object3(object3(accounts)["accounts"]))) {
           const entry = object3(value);
@@ -17949,7 +19338,7 @@ ${links.join("\n")}
         }
       });
     }
-    for (const id of accountIds) await exportAccount(session.forAccount(id), `${base}/accounts/${segment(id)}`);
+    for (const id of accountIds) await exportAccount(session2.forAccount(id), `${base}/accounts/${segment(id)}`);
   };
   try {
     await exportAll();
@@ -17959,7 +19348,7 @@ ${links.join("\n")}
   }
   const status = errors.length === 0 ? "complete" : "partial";
   const manifest = { status, source: url, started_at: started, finished_at: runtime2.clock.now().toISOString(), records, files, errors, skipped, cooldowns };
-  await json(`${base}/manifest.json`, manifest);
+  await json2(`${base}/manifest.json`, manifest);
   const relative3 = (path2) => path2.slice(base.length + 1);
   const lines = records.map((record) => `- ${record["type"]}: [${String(record["title"]).replace(/[\[\]\r\n]/g, " ")}](${relative3(record["path"])})`);
   const markdown = `# ${title2}
@@ -18111,11 +19500,11 @@ var chatgptService = defineService({
     if (project !== null) return Object.freeze({ service: "chatgpt", identifier: project[1], type: "project" });
     return Object.freeze({ service: "chatgpt", identifier: /\/c\/([^/]+)\/?$/.exec(url.pathname)[1], type: "message-thread" });
   },
-  download: (runtime2, url, source, write) => downloadChatgpt(runtime2, url, source, write, conversationMarkdown),
+  download: (runtime2, url, source, write2) => downloadChatgpt(runtime2, url, source, write2, conversationMarkdown),
   fetch: async (runtime2, url, source) => {
     if (source.type === "project") throw new Error("Use `wire download <url>` to export ChatGPT history or projects as a directory.");
-    const session = await connectChatgpt(runtime2, url);
-    const conversation = await session.forAccount(session.accountId).json(`/backend-api/conversation/${encodeURIComponent(source.identifier)}`);
+    const session2 = await connectChatgpt(runtime2, url);
+    const conversation = await session2.forAccount(session2.accountId).json(`/backend-api/conversation/${encodeURIComponent(source.identifier)}`);
     return fetchedConversation(object3(conversation));
   }
 });
@@ -18130,7 +19519,7 @@ function decode(data) {
   return Buffer.from(data.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
 }
 function entities(text3) {
-  return text3.replace(/&nbsp;/g, "\xA0").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code))).replace(/&#x([0-9a-f]+);/gi, (_match, code) => String.fromCodePoint(Number.parseInt(code, 16)));
+  return text3.replace(/&nbsp;/g, "\xA0").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_match, code3) => String.fromCodePoint(Number(code3))).replace(/&#x([0-9a-f]+);/gi, (_match, code3) => String.fromCodePoint(Number.parseInt(code3, 16)));
 }
 function stripTags(html) {
   return html.replace(/<[^>]+>/g, "");
@@ -18210,6 +19599,936 @@ var gmailProvider = Object.freeze({
   services: [gmailService]
 });
 
+// ../provider-google-docs/src/doc-blocks.ts
+function docBlocks(markdown) {
+  const result = [];
+  const lines = markdown.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  for (let i = 0; i < lines.length; i++) {
+    let block2 = lines[i];
+    const fence = /^ {0,3}(`{3,}|~{3,})/.exec(block2)?.[1];
+    if (fence) {
+      const close = new RegExp("^ {0,3}" + fence[0] + "{" + fence.length + ",}\\s*$");
+      while (i + 1 < lines.length) {
+        const next = lines[++i];
+        block2 += next;
+        if (close.test(next)) break;
+      }
+    } else if (/^\s*\|/.test(block2)) {
+      while (i + 1 < lines.length && /^\s*\|/.test(lines[i + 1])) block2 += lines[++i];
+    }
+    result.push(block2);
+  }
+  return result;
+}
+function occurrences(blocks, start, end) {
+  const positions = /* @__PURE__ */ new Map();
+  for (let i = start; i < end; i++) positions.set(blocks[i], positions.has(blocks[i]) ? -1 : i);
+  return positions;
+}
+function docChanges(base, side) {
+  const changes = [];
+  let start = 0, s = 0, end = base.length, e = side.length;
+  const gap = (a, b2, c, d) => {
+    while (a < b2 && c < d && base[a] === side[c]) {
+      a++;
+      c++;
+    }
+    while (a < b2 && c < d && base[b2 - 1] === side[d - 1]) {
+      b2--;
+      d--;
+    }
+    if (a === b2 && c === d) return;
+    if (b2 - a === d - c) {
+      for (; a < b2; a++, c++) if (base[a] !== side[c]) changes.push({ start: a, end: a + 1, replacement: [side[c]] });
+    } else changes.push({ start: a, end: b2, replacement: side.slice(c, d) });
+  };
+  while (start < end && s < e && base[start] === side[s]) {
+    start++;
+    s++;
+  }
+  while (start < end && s < e && base[end - 1] === side[e - 1]) {
+    end--;
+    e--;
+  }
+  const old = occurrences(base, start, end), next = occurrences(side, s, e);
+  const anchors = [...old].filter(([value, i]) => i >= 0 && (next.get(value) ?? -1) >= 0);
+  if (anchors.some(([value], i) => i > 0 && next.get(value) < next.get(anchors[i - 1][0]))) {
+    changes.push({ start, end, replacement: side.slice(s, e) });
+    return changes;
+  }
+  for (const [value, i] of anchors) {
+    const j2 = next.get(value);
+    gap(start, i, s, j2);
+    start = i + 1;
+    s = j2 + 1;
+  }
+  gap(start, end, s, e);
+  return changes;
+}
+function boundedDeletion(base, side, other, i) {
+  const left = base[i - 1], value = base[i], right = base[i + 1];
+  if (!left?.trim() || !value?.trim() || !right?.trim() || left === right) return false;
+  const old = occurrences(base, 0, base.length);
+  if (old.get(left) !== i - 1 || old.get(right) !== i + 1) return false;
+  for (const rows of [side, other]) {
+    const next = occurrences(rows, 0, rows.length);
+    const lo = next.get(left) ?? -1, hi = next.get(right) ?? -1;
+    if (lo < 0 || hi !== lo + (rows === side ? 1 : 2) || rows === other && rows[lo + 1] !== value) return false;
+    let last = -1;
+    for (const [line, n] of old) {
+      const j2 = next.get(line) ?? -1;
+      if (n < 0 || j2 < 0) continue;
+      if (j2 <= last) return false;
+      last = j2;
+    }
+  }
+  const count = (rows) => rows.reduce((n, r) => n + Number(r === value), 0);
+  return count(side) === count(base) - 1;
+}
+function checkBlankRuns(blocks, local, remote) {
+  const runAt = /* @__PURE__ */ new Map();
+  for (let i = 1; i < blocks.length; i++) {
+    if (blocks[i] !== blocks[i - 1] || blocks[i].trim()) continue;
+    const run = runAt.get(i - 1) ?? i - 1;
+    runAt.set(i - 1, run);
+    runAt.set(i, run);
+  }
+  if (!runAt.size) return;
+  const changesByRun = (changes) => {
+    const touched = /* @__PURE__ */ new Map();
+    const mark = (run, ambiguous) => {
+      if (run !== void 0) touched.set(run, ambiguous || touched.get(run) === true);
+    };
+    for (const { start, end, replacement } of changes) {
+      for (let i = start; i < end; i++) mark(runAt.get(i), end - start > replacement.length);
+      if (start !== end) continue;
+      const left = runAt.get(start - 1), right = runAt.get(start);
+      if (left === right) mark(left, replacement.includes(blocks[start]));
+      if (replacement[0] === blocks[start - 1]) mark(left, true);
+      if (replacement.at(-1) === blocks[start]) mark(right, true);
+    }
+    return touched;
+  };
+  const other = changesByRun(remote);
+  for (const [run, ambiguous] of changesByRun(local)) {
+    if (other.has(run) && (ambiguous || other.get(run))) conflict();
+  }
+}
+function conflict(location = "") {
+  throw new WireMergeConflict(`Google Docs changed remotely and locally.${location} Resolve the conflict in Google Docs or the local Markdown file before syncing again.`);
+}
+function mergeDocBlocks(base, local, remote, sameRendering = (a, b2) => a === b2) {
+  if (base === remote || local === remote) return local;
+  if (base === local) return remote;
+  const blocks = docBlocks(base);
+  const localBlocks = docBlocks(local), remoteBlocks = docBlocks(remote);
+  const remoteChanges = docChanges(blocks, remoteBlocks);
+  const remoteAt = new Map(remoteChanges.map((change) => [change.start, change]));
+  const shared = /* @__PURE__ */ new Set();
+  const localChanges = docChanges(blocks, localBlocks).filter((change) => {
+    const other = remoteAt.get(change.start);
+    if (!other || other.end !== change.end || !sameRendering(change.replacement.join(""), other.replacement.join(""))) return true;
+    shared.add(other);
+    return false;
+  });
+  if (!localChanges.length) return remote;
+  checkBlankRuns(blocks, localChanges, remoteChanges.filter((change) => !shared.has(change)));
+  const positions = occurrences(blocks, 0, blocks.length);
+  for (const [side, changes] of [[localBlocks, localChanges], [remoteBlocks, remoteChanges]]) {
+    const sidePositions = occurrences(side, 0, side.length);
+    for (const change of changes) {
+      if (change.end - change.start === change.replacement.length) continue;
+      const repeated = [...blocks.slice(change.start, change.end), ...change.replacement].some((block2) => block2.trim() && (positions.get(block2) === -1 || positions.has(block2) && sidePositions.get(block2) === -1));
+      if (repeated && !(change.end === change.start + 1 && !change.replacement.length && boundedDeletion(blocks, side, side === localBlocks ? remoteBlocks : localBlocks, change.start))) conflict();
+    }
+  }
+  const all = [...localChanges, ...remoteChanges].sort((a, b2) => a.start - b2.start || a.end - b2.end);
+  let pos = 0, previous;
+  const result = [];
+  for (const change of all) {
+    if (change.start < pos || previous && previous.start === previous.end && change.start === change.end && previous.start === change.start) {
+      if (previous?.start === change.start && previous.end === change.end && change.end === change.start + 1) {
+        const unique = (rows, i) => i >= 0 && rows.every((row, n) => n === i || !sameRendering(row.replace(/\r?\n$/, ""), rows[i].replace(/\r?\n$/, "")));
+        const replacement = localChanges.find((c) => c.start === change.start)?.replacement;
+        if (replacement?.length === 1 && unique(blocks, change.start)) {
+          const block2 = replacement[0], index = localBlocks.indexOf(block2);
+          if (unique(localBlocks, index)) {
+            const first = 1 + localBlocks.slice(0, index).reduce((n, b2) => n + b2.split("\n").length - 1, 0);
+            const last = first + block2.replace(/\n$/, "").split("\n").length - 1;
+            if (last - first > 5) conflict(` Local Markdown line ${first} (start of block).`);
+            conflict(first === last ? ` Local Markdown line ${first}.` : ` Local Markdown lines ${first}-${last}.`);
+          }
+        }
+      }
+      conflict();
+    }
+    result.push(blocks.slice(pos, change.start).join(""), change.replacement.join(""));
+    pos = change.end;
+    previous = change;
+  }
+  return result.join("") + blocks.slice(pos).join("");
+}
+
+// ../provider-google-docs/src/google-read.ts
+var transient = /* @__PURE__ */ new Set(["ECONNRESET", "EPIPE", "ETIMEDOUT", "EAI_AGAIN", "UND_ERR_SOCKET", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT"]);
+var permanent = /* @__PURE__ */ new Set(["ENOTFOUND", "CERT_HAS_EXPIRED", "DEPTH_ZERO_SELF_SIGNED_CERT", "ERR_TLS_CERT_ALTNAME_INVALID", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"]);
+async function googleRead(runtime2, url, init) {
+  for (let attempt = 0; ; attempt++) {
+    let response;
+    try {
+      response = await runtime2.http.request(url, init);
+    } catch (error) {
+      const cause = error instanceof TypeError && error.name === "TypeError" ? error.cause : void 0;
+      const code3 = cause instanceof Error && "code" in cause ? cause.code : void 0;
+      if (typeof code3 !== "string" || !transient.has(code3)) {
+        if (error instanceof Error && error.name === "AbortError" || code3 === "ABORT_ERR") throw new Error("Google Docs read cancelled.");
+        if (typeof code3 === "string" && permanent.has(code3)) throw new Error(`Google Docs read failed before a response (${code3}).`);
+        throw new Error("Google Docs read failed before a response.");
+      }
+      if (attempt >= 3) throw new Error(`Google Docs read failed before a response (${code3}).`);
+      await new Promise((resolve8) => setTimeout(resolve8, 1e3 * 2 ** attempt));
+      continue;
+    }
+    if (![429, 500, 502, 503, 504].includes(response.status)) return response;
+    const header = response.headers.get("retry-after")?.trim();
+    const seconds = header && /^\d+$/.test(header) ? Number(header) : void 0;
+    const date = header && /^[A-Za-z]/.test(header) ? Date.parse(header) : NaN;
+    const delay2 = seconds !== void 0 ? seconds * 1e3 : Number.isFinite(date) ? Math.max(0, date - runtime2.clock.now().getTime()) : 1e3 * 2 ** attempt;
+    if (attempt >= 3 || delay2 > 3e4) {
+      if (response.status === 429) {
+        await response.body?.cancel();
+        throw new Error(`Google Docs read rate limited (HTTP 429); retry after ${Math.ceil(delay2 / 1e3)} seconds.`);
+      }
+      return response;
+    }
+    await response.body?.cancel();
+    await new Promise((resolve8) => setTimeout(resolve8, delay2));
+  }
+}
+
+// ../provider-google-docs/src/native-docs.ts
+var import_node_crypto10 = require("node:crypto");
+function eligible(scopes, requireWrite) {
+  const has = (name) => scopes?.includes("https://www.googleapis.com/auth/" + name);
+  if (!requireWrite && (has("documents.readonly") || has("documents") || has("drive.readonly"))) return true;
+  return !!(has("drive") || has("drive.file") || has("documents") && has("drive.readonly"));
+}
+async function nativeDocsGrant(runtime2, readOnly = false) {
+  const optional = (key2) => runtime2.configuration.getOptional?.(key2);
+  for (const requireWrite of readOnly ? [true, false] : [true]) for (const name of ["GOOGLE_DOCS_TOKEN_FILE", "GOOGLE_FORMS_TOKEN_FILE"]) {
+    const path = optional(name);
+    if (!path || !await runtime2.filesystem.exists(path)) continue;
+    let grant = parseGoogleToken(await runtime2.filesystem.readText(path));
+    if (!eligible(grant.scopes, requireWrite)) continue;
+    if (googleTokenExpired(grant, runtime2.clock.now())) {
+      const credentials = optional("GOOGLE_CREDENTIALS_FILE");
+      if (!credentials) throw new Error("Google Docs OAuth refresh requires GOOGLE_CREDENTIALS_FILE.");
+      const oauth = { request: (input, init) => {
+        if (String(input) !== "https://oauth2.googleapis.com/token" && String(input) !== "https://accounts.google.com/o/oauth2/token") throw new Error("Unrecognized Google OAuth token endpoint.");
+        return runtime2.http.request(input, { ...init, redirect: "error" });
+      } };
+      grant = await createGoogleTokensCapability(runtime2.filesystem, oauth, runtime2.clock, credentials, path).refresh();
+      if (!eligible(grant.scopes, requireWrite)) continue;
+    }
+    if (!grant.token) throw new Error("Google Docs OAuth token is missing.");
+    return { token: grant.token, canWrite: eligible(grant.scopes, true), driveExport: !!grant.scopes?.some((scope) => ["drive", "drive.file", "drive.readonly"].some((name2) => scope === "https://www.googleapis.com/auth/" + name2)) };
+  }
+  return null;
+}
+var unsafe = (detail) => {
+  throw new Error("Google Docs block sync cannot safely apply this edit: " + detail);
+};
+function paragraph(line) {
+  let content = line.replace(/\r?\n$/, "").replace(/ {2}$/, "");
+  if (!content || /[\n\r\u0000-\u0008\u000b-\u001f\u007f-\u009f\ue000-\uf8ff]/.test(content) || /^\s*(?:>|`{3}|~{3}|\||!\[|\[[^\]]+\]:|(?:-\s*){3,}$|(?:\*\s*){3,}$)/.test(content)) return unsafe("unsupported Markdown block");
+  const list = /^([ \t]*)([-*+]|\d+[.)]) +/.exec(content);
+  const heading = /^(#{1,6}) +/.exec(content);
+  let level = null;
+  if (list) {
+    const indent = list[1].replace(/\t/g, "  ").length;
+    if (indent % 2 || indent > 16) return unsafe("unsupported list indentation");
+    level = indent / 2;
+    content = content.slice(list[0].length);
+  } else if (heading) content = content.slice(heading[0].length);
+  let text3 = "";
+  const spans = [];
+  const emit = (value, style) => {
+    const from = text3.length;
+    text3 += value;
+    if (value && Object.keys(style).length) spans.push({ from, to: text3.length, style });
+  };
+  const read = (s, style, depth) => {
+    if (depth > 5) return unsafe("unsupported inline formatting");
+    let i = 0, begin = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (c === "\\" && /[\\`*_{}\[\]()#+\-.!|=~>]/.test(s[i + 1] ?? " ")) {
+        emit(s.slice(begin, i), style);
+        emit(s[i + 1], style);
+        begin = i += 2;
+        continue;
+      }
+      if (c === "!" && s[i + 1] === "[" || c === "`" || c === "<" && /^<\/?[\w!]/.test(s.slice(i)) || c === "&" && /^&(?:#\d+|#x[\da-f]+|[a-z]+);/i.test(s.slice(i))) return unsafe("unsupported inline content");
+      if (c === "[") {
+        const link5 = /^\[([^\[\]]+)\]\((https?:\/\/[^\s()]+|mailto:[^\s()]+)\)/.exec(s.slice(i));
+        if (!link5) return unsafe("unsupported link syntax");
+        emit(s.slice(begin, i), style);
+        read(link5[1], { ...style, link: { url: link5[2] } }, depth + 1);
+        begin = i += link5[0].length;
+        continue;
+      }
+      const marker = /^(\*{1,3}|_{1,3}|~~)/.exec(s.slice(i))?.[0];
+      if (marker && !(c === "_" && /\w/.test(s[i - 1] ?? "") && /\w/.test(s[i + marker.length] ?? ""))) {
+        const end = s.indexOf(marker, i + marker.length);
+        if (end <= i + marker.length || /\s/.test(s[i + marker.length]) || /\s/.test(s[end - 1])) return unsafe("ambiguous emphasis");
+        emit(s.slice(begin, i), style);
+        read(s.slice(i + marker.length, end), { ...style, ...marker === "~~" ? { strikethrough: true } : { ...marker.length >= 2 && { bold: true }, ...marker.length !== 2 && { italic: true } } }, depth + 1);
+        begin = i = end + marker.length;
+        continue;
+      }
+      i++;
+    }
+    emit(s.slice(begin), style);
+  };
+  read(content, {}, 0);
+  if (!text3 || text3.startsWith("	")) return unsafe("empty or tab-prefixed paragraph");
+  return { text: text3, spans, heading: heading ? "HEADING_" + heading[1].length : "NORMAL_TEXT", level, numbered: !!list && /^\d/.test(list[2]) };
+}
+var blank = "\n";
+var markdownLines2 = (md) => docBlocks(md).map((l) => l.replace(/\r?\n$/, "").replace(/ {2}$/, ""));
+function spacedBlocks(md) {
+  const rows = markdownLines2(md);
+  const separated = (s) => !!s && /^\s*(?:#{1,6}|[-*+]|\d+[.)]) +/.test(s);
+  const result = [];
+  for (let i = 0; i < rows.length; ) {
+    if (rows[i].trim()) {
+      result.push(rows[i++]);
+      continue;
+    }
+    const start = i;
+    while (i < rows.length && !rows[i].trim()) i++;
+    const optional = separated(rows[start - 1]) || separated(rows[i]);
+    for (let n = start + Number(optional); n < i; n++) result.push(blank);
+  }
+  return result;
+}
+function numberStarts(rows) {
+  const ordered = [], starts = [];
+  for (const row of rows) {
+    if (row === blank) continue;
+    const marker = /^([ \t]*)([-*+]|(\d+)[.)]) +/.exec(row);
+    if (!marker) {
+      ordered.length = 0;
+      continue;
+    }
+    const indent = marker[1].replace(/\t/g, "  ").length, number = marker[3];
+    ordered.splice(indent + 1);
+    if (number && !ordered[indent]) starts.push(number);
+    ordered[indent] = !!number;
+  }
+  return starts;
+}
+function nativeDocMarkdownEqual(left, right) {
+  const normalized = (s) => spacedBlocks(s).map((l) => {
+    try {
+      return paragraph(l);
+    } catch {
+      return l;
+    }
+  });
+  return JSON.stringify(numberStarts(spacedBlocks(left))) === JSON.stringify(numberStarts(spacedBlocks(right))) && JSON.stringify(normalized(left)) === JSON.stringify(normalized(right));
+}
+var digest2 = (s) => (0, import_node_crypto10.createHash)("sha256").update(s).digest("hex");
+var labels = (md) => spacedBlocks(md).map((line) => {
+  try {
+    return paragraph(line).text;
+  } catch {
+    return "";
+  }
+});
+var counts = (rows) => {
+  const map = /* @__PURE__ */ new Map();
+  for (const row of rows) map.set(row, (map.get(row) ?? 0) + 1);
+  return map;
+};
+var slot = (rows, freq, i, target) => !!rows[i] && (target ? rows[i] === target : freq.get(rows[i]) > 1) && !!rows[i - 1] && !!rows[i + 1] && freq.get(rows[i - 1]) === 1 && freq.get(rows[i + 1]) === 1;
+function hasDuplicateSlots(md) {
+  const rows = labels(md), freq = counts(rows);
+  return rows.some((_2, i) => slot(rows, freq, i));
+}
+function nativeSlots(tab, target) {
+  const body2 = tab.documentTab.body.content;
+  const names = body2.map((e) => e.paragraph?.elements.every((run) => run.textRun) ? e.paragraph.elements.map((run) => run.textRun.content).join("").replace(/\n$/, "") : "");
+  const freq = counts(names);
+  const result = /* @__PURE__ */ new Map();
+  const canonical = (_key, v2) => v2 && typeof v2 === "object" && !Array.isArray(v2) ? Object.fromEntries(Object.entries(v2).sort(([a], [b2]) => a < b2 ? -1 : a > b2 ? 1 : 0)) : v2;
+  for (let i = 1; i < body2.length - 1; i++) {
+    if (!slot(names, freq, i, target)) continue;
+    const triple = body2.slice(i - 1, i + 2);
+    if (triple.some((e) => !e.paragraph || hasSuggestion(e.paragraph) || e.paragraph.elements.some((el) => !el.textRun) || e.paragraph.bullet && !tab.documentTab.lists?.[e.paragraph.bullet.listId]?.listProperties?.nestingLevels?.[e.paragraph.bullet.nestingLevel ?? 0])) continue;
+    const shape = triple.map((e) => {
+      const { elements, ...p } = e.paragraph;
+      return [p, elements.map(({ startIndex, endIndex, ...rest }) => rest), p.bullet && tab.documentTab.lists[p.bullet.listId]];
+    });
+    result.set(body2[i], digest2(JSON.stringify(shape, canonical)));
+  }
+  return result;
+}
+function captureDuplicateIdentity(data, id, revision, tabId, md) {
+  if (data.documentId !== id || data.revisionId !== revision) throw new StaleDocRevision("Google Docs changed during duplicate paragraph lookup; sync again.");
+  const tabs = [];
+  const visit = (items2) => {
+    for (const t of items2) {
+      tabs.push(t);
+      visit(t.childTabs ?? []);
+    }
+  };
+  visit(data.tabs ?? []);
+  const tab = tabId ? tabs.find((t) => t.tabProperties.tabId === tabId) : tabs.length === 1 ? tabs[0] : void 0;
+  return {
+    revision,
+    tab: tab?.tabProperties.tabId ?? "",
+    markdown: digest2(md),
+    slots: tab?.documentTab?.body?.content ? [...nativeSlots(tab).values()] : []
+  };
+}
+function duplicateContext(base, local, revision, raw) {
+  const proof = raw;
+  const identity = typeof revision === "string" && proof && proof.revision === revision && typeof proof.tab === "string" && proof.markdown === digest2(base) && Array.isArray(proof.slots) && proof.slots.every((s) => typeof s === "string" && /^[a-f0-9]{64}$/.test(s)) ? proof : void 0;
+  return { base, local, identity };
+}
+function characters(block2) {
+  let pos = 0, span = 0;
+  return Array.from(block2.text, (text3) => {
+    while (span < block2.spans.length && block2.spans[span].to <= pos) span++;
+    const s = block2.spans[span];
+    const c = { text: text3, pos, style: s && s.from <= pos ? s.style : {} };
+    pos += text3.length;
+    return c;
+  });
+}
+function characterMatches(a, b2) {
+  let l = 0, r = 0;
+  while (l < a.length && l < b2.length && a[l].text === b2[l].text) l++;
+  while (r < a.length - l && r < b2.length - l && a[a.length - r - 1].text === b2[b2.length - r - 1].text) r++;
+  const n = a.length - r - l, m2 = b2.length - r - l, stride = m2 + 1;
+  if (n && m2 && (n + 1) * stride > 1e6) return unsafe("paragraph rewrite is too large to preserve native ranges");
+  const matches = Array.from({ length: l }, (_2, i) => [i, i]);
+  if (n && m2) {
+    const dp = new Uint32Array((n + 1) * stride);
+    for (let i = n - 1; i >= 0; i--) for (let j2 = m2 - 1; j2 >= 0; j2--) {
+      dp[i * stride + j2] = a[i + l].text === b2[j2 + l].text ? dp[(i + 1) * stride + j2 + 1] + 1 : Math.max(dp[(i + 1) * stride + j2], dp[i * stride + j2 + 1]);
+    }
+    for (let i = 0, j2 = 0; i < n && j2 < m2; ) {
+      if (a[i + l].text === b2[j2 + l].text) {
+        matches.push([i + l, j2 + l]);
+        i++;
+        j2++;
+      } else if (dp[(i + 1) * stride + j2] >= dp[i * stride + j2 + 1]) i++;
+      else j2++;
+    }
+  }
+  for (let i = 0; i < r; i++) matches.push([a.length - r + i, b2.length - r + i]);
+  matches.push([a.length, b2.length]);
+  return matches;
+}
+function alignProtectedSpaces(range, start, old, next, from, to, keep) {
+  const lo = range.startIndex - start, hi = range.endIndex - start;
+  if (lo < 0 || hi > old.text.length || lo >= hi) return;
+  const span = old.text.slice(lo, hi);
+  if (old.text.indexOf(span) !== old.text.lastIndexOf(span) || next.text.indexOf(span) !== next.text.lastIndexOf(span)) return;
+  const k2 = keep.findIndex(([i2]) => from[i2]?.pos === lo);
+  if (k2 < 0) return;
+  const [i, j2] = keep[k2];
+  let n = 0;
+  while (from[i + n] && from[i + n].pos < hi) {
+    if (keep[k2 + n]?.[0] !== i + n || keep[k2 + n]?.[1] !== j2 + n) return;
+    n++;
+  }
+  if ((from[i + n]?.pos ?? old.text.length) !== hi) return;
+  for (const [pair, neighbor, target] of [[keep[k2 - 1], i - 1, j2 - 1], [keep[k2 + n], i + n, j2 + n]]) {
+    if (pair?.[0] === neighbor && from[neighbor]?.text === " " && to[target]?.text === " " && JSON.stringify(from[neighbor].style) === JSON.stringify(to[target].style)) pair[1] = target;
+  }
+}
+function sectionMove(before, after, changes) {
+  if (changes.length !== 1) return;
+  const { start, end, replacement } = changes[0];
+  if (end - start !== replacement.length || replacement.length < 2) return;
+  const cut = before.indexOf(replacement[0], start + 1);
+  if (cut <= start || cut >= end) return;
+  const a = before.slice(start, cut), b2 = before.slice(cut, end);
+  if (![...b2, ...a].every((v2, i) => v2 === replacement[i])) return;
+  const heading = (s) => /^#{1,6} /.test(s);
+  const first = a.some(heading) ? false : b2.some(heading) ? true : void 0;
+  if (first === void 0) return;
+  const moved = first ? a : b2, source = first ? start : cut, dest = first ? end : start, next = first ? start + b2.length : start;
+  const root = (v2) => /^[-*+] /.test(v2 ?? "");
+  const child = (v2) => /^[ \t]+[-*+] /.test(v2 ?? "");
+  if (moved.length < 2 || source + moved.length === before.length || !root(moved[0]) || !moved.slice(1).every(child) || /^[ \t]+(?:[-*+]|\d+[.)]) /.test(before[source + moved.length] ?? "") || !root(before[dest - 1]) || child(after[next + moved.length])) return;
+  const seen = /* @__PURE__ */ new Set(), unique = new Set(moved);
+  for (const row of before) if (unique.has(row)) {
+    if (seen.has(row)) return;
+    seen.add(row);
+  }
+  const remove = { start: source, end: source + moved.length, replacement: [] }, insert = { start: dest, end: dest, replacement: moved };
+  return { source, dest, moved, changes: first ? [remove, insert] : [insert, remove] };
+}
+function plainLabelRotation(oldMd, newMd) {
+  if (!oldMd.includes("\xA0") || !newMd.includes("\xA0")) return;
+  const a = markdownLines2(oldMd), b2 = markdownLines2(newMd);
+  if (a.length !== b2.length) return;
+  let lo = 0, hi = a.length;
+  while (lo < hi && a[lo] === b2[lo]) lo++;
+  while (lo < hi && a[hi - 1] === b2[hi - 1]) hi--;
+  if (hi - lo < 7 || lo === 0 || hi === a.length) return;
+  const old = a.slice(lo, hi), after = b2.slice(lo, hi), forward = old[0] === "";
+  const label = (forward ? old : after).slice(0, 5), group = (forward ? after : old).slice(0, -5);
+  const text3 = label[2];
+  if (label[0] !== "" || label[1] !== "\xA0" || !text3.trim() || label[3] !== "\xA0" || label[4] !== "" || !/^[-*+] /.test(group[0]) || !group.slice(1).every((v2) => /^[ \t]+[-*+] /.test(v2)) || !/^[ \t]*[-*+] /.test(a[lo - 1]) || !/^[-*+] /.test(a[hi])) return;
+  if (!group.concat(label).every((v2, i) => v2 === (forward ? after : old)[i]) || !label.concat(group).every((v2, i) => v2 === (forward ? old : after)[i])) return;
+  let labelBlock;
+  try {
+    labelBlock = paragraph(text3);
+  } catch {
+    return;
+  }
+  if (labelBlock.text !== text3 || labelBlock.heading !== "NORMAL_TEXT" || labelBlock.level !== null || labelBlock.spans.length) return;
+  if (a.indexOf(text3) !== a.lastIndexOf(text3)) return;
+  return { left: a[lo - 1], right: a[hi], label, group, text: text3, forward };
+}
+function alreadyAppliedPlainLabelMove(base, local, remote) {
+  const move = plainLabelRotation(base, local);
+  if (!move) return false;
+  const rows = markdownLines2(remote), i = rows.indexOf(move.text);
+  if (i < 0 || rows.lastIndexOf(move.text) !== i) return false;
+  const expected = [move.left, ...move.forward ? move.group.concat(move.label) : move.label.concat(move.group), move.right];
+  const first = i - 3 - (move.forward ? move.group.length : 0);
+  return expected.every((v2, j2) => rows[first + j2] === v2);
+}
+function hasSuggestion(value) {
+  return typeof value === "object" && value !== null && Object.entries(value).some(([key2, child]) => key2.startsWith("suggested") || hasSuggestion(child));
+}
+function movePlainLabel(tab, oldMd, newMd, guard) {
+  const move = plainLabelRotation(oldMd, newMd);
+  if (!move) return;
+  const { left, right, label, group, text: text3, forward } = move;
+  const body2 = tab.documentTab.body.content;
+  const contents = (e) => e.paragraph?.elements.map((run) => run.textRun?.content).join("");
+  const labels2 = body2.map((e, i) => contents(e) === text3 + "\n" ? i : -1).filter((i) => i !== -1);
+  if (labels2.length !== 1) return unsafe("section label is not unique");
+  const middle = labels2[0], first = middle - 1, cells = body2.slice(first, first + 3);
+  const region = [left, ...(forward ? label.concat(group) : group.concat(label)).filter((v2) => v2 !== ""), right];
+  const start = first - 1 - (forward ? 0 : group.length);
+  if (start < 0 || !region.every((line, j2) => {
+    const e = body2[start + j2], p = e?.paragraph, block2 = paragraph(line);
+    return e && p && p.elements.every((r) => r.textRun) && contents(e) === block2.text + "\n" && (p.paragraphStyle?.namedStyleType ?? "NORMAL_TEXT") === block2.heading && (p.bullet ? p.bullet.nestingLevel ?? 0 : null) === block2.level && !hasSuggestion(p) && !p.positionedObjectIds;
+  })) return unsafe("section boundary does not match adjacent native paragraphs");
+  const ps = cells[1].paragraph.paragraphStyle ?? {};
+  if (ps.direction && ps.direction !== "LEFT_TO_RIGHT" || Object.entries(ps).some(([k2, v2]) => {
+    if (k2 === "namedStyleType" || k2 === "direction") return false;
+    if (k2 === "shading") return JSON.stringify(v2) !== JSON.stringify({ backgroundColor: {} });
+    if (!["borderBetween", "borderTop", "borderBottom", "borderLeft", "borderRight"].includes(k2)) return true;
+    const border = v2;
+    return !border || border.dashStyle !== "SOLID" || Object.keys(border.color ?? {}).length !== 0 || [border.width, border.padding].some((d) => !d || d.unit !== "PT" || (d.magnitude ?? 0) !== 0);
+  }) || cells.some((e) => {
+    const p = e.paragraph;
+    return Object.keys(p).some((k2) => k2 !== "paragraphStyle" && k2 !== "elements") || JSON.stringify(p.paragraphStyle ?? {}) !== JSON.stringify(ps) || p.elements.some((r) => Object.keys(r).some((k2) => !["startIndex", "endIndex", "textRun"].includes(k2)) || Object.keys(r.textRun).some((k2) => k2 !== "content" && k2 !== "textStyle") || Object.keys(r.textRun.textStyle ?? {}).length);
+  })) return unsafe("section label or spacers have extra native formatting");
+  const from = cells[0].startIndex, end = cells[2].endIndex, dest = body2[start + (forward ? region.length - 1 : 1)].startIndex;
+  const value = "\xA0\n" + text3 + "\n\xA0\n";
+  if (!Number.isInteger(from) || !Number.isInteger(dest) || end - from !== value.length) return unsafe("unrecognized section boundary range");
+  guard(from, end);
+  guard(dest, dest);
+  const tabId = tab.tabProperties.tabId, range = (startIndex, endIndex) => ({ startIndex, endIndex, tabId });
+  const cut = { deleteContentRange: { range: range(from, end) } };
+  const insert = [
+    { insertText: { location: { index: dest, tabId }, text: value } },
+    { deleteParagraphBullets: { range: range(dest, dest + value.length) } },
+    { updateParagraphStyle: { range: range(dest, dest + value.length - 1), paragraphStyle: ps, fields: "*" } },
+    { updateTextStyle: { range: range(dest, dest + value.length), textStyle: {}, fields: "*" } }
+  ];
+  return dest < from ? [cut, ...insert] : [...insert, cut];
+}
+function plan(tab, previous, desired, comments, allowDuplicatePosition, context) {
+  const named = Object.values(tab.documentTab.namedRanges ?? {}).flatMap((n) => n.namedRanges?.flatMap((n2) => n2.ranges) ?? []);
+  const protectedRanges = [...named, ...comments];
+  const guardText = (start, end) => {
+    if (protectedRanges.some((r) => start === end ? start >= r.startIndex && start <= r.endIndex : start < r.endIndex && end > r.startIndex)) return unsafe("edit overlaps a named range or anchored comment");
+  };
+  const oldLayout = spacedBlocks(previous), newLayout = spacedBlocks(desired);
+  if (JSON.stringify(numberStarts(oldLayout)) !== JSON.stringify(numberStarts(newLayout))) return unsafe("cannot reproduce a change in native list numbering");
+  const labelMove = movePlainLabel(tab, previous, desired, guardText);
+  if (labelMove) return labelMove;
+  for (const c of docChanges(oldLayout, newLayout)) {
+    const was = oldLayout.slice(c.start, c.end);
+    if ((was.includes(blank) || c.replacement.includes(blank)) && (was.length !== c.replacement.length || was.some((v2, i) => v2 === blank !== (c.replacement[i] === blank)))) return unsafe("editing blank paragraph spacing");
+  }
+  const rows = (layout) => layout.filter((l) => l !== blank).map((l) => l.replace(/^([ \t]*)\d+([.)] +)/, (_2, indent, marker) => indent + "1" + marker));
+  const before = rows(oldLayout), after = rows(newLayout);
+  let offset = 0;
+  const delta = docChanges(before, after), move = sectionMove(before, after, delta);
+  const changes = (move?.changes ?? delta).map((c) => {
+    const next = c.start + offset;
+    offset += c.replacement.length - (c.end - c.start);
+    return { ...c, next };
+  });
+  const body2 = tab.documentTab.body.content, last = body2.at(-1), tabId = tab.tabProperties.tabId;
+  const range = (startIndex, endIndex) => ({ startIndex, endIndex, tabId });
+  const location = (index) => ({ index, tabId });
+  const requests = [];
+  function matches(e, block2) {
+    const p = e.paragraph;
+    return p && p.elements.every((run) => run.textRun) && p.elements.map((run) => run.textRun.content).join("") === block2.text + "\n" && (p.paragraphStyle?.namedStyleType ?? "NORMAL_TEXT") === block2.heading && (p.bullet ? p.bullet.nestingLevel ?? 0 : null) === block2.level;
+  }
+  let ordered;
+  function byPosition(i) {
+    if (!ordered) {
+      if (!allowDuplicatePosition || changes.some((c) => c.end - c.start !== 1 || c.replacement.length !== 1 || before.includes(c.replacement[0]))) return unsafe("duplicate paragraph identity is ambiguous");
+      ordered = body2.filter((e, n) => {
+        if (!e.paragraph) {
+          if (n === 0 && "sectionBreak" in e) return false;
+          return unsafe("opaque native content makes duplicate paragraph identity ambiguous");
+        }
+        return !e.paragraph.elements.every((r) => r.textRun) || e.paragraph.elements.map((r) => r.textRun.content).join("") !== "\n";
+      });
+      if (ordered.length !== before.length || !ordered.every((e, n) => {
+        let b2;
+        try {
+          b2 = paragraph(before[n]);
+        } catch {
+          return false;
+        }
+        if (!matches(e, b2)) return false;
+        const bullet = e.paragraph.bullet;
+        if (!bullet) return true;
+        const level = tab.documentTab.lists?.[bullet.listId]?.listProperties.nestingLevels[bullet.nestingLevel ?? 0];
+        return !!level && !!level.glyphType === b2.numbered;
+      })) return unsafe("duplicate paragraphs do not align with the entire native tab");
+    }
+    return ordered[i];
+  }
+  let oldLabels, oldCounts;
+  function boundedTarget(i, candidates, deleted) {
+    if (!context || !deleted) return;
+    const old = oldLabels ??= labels(context.base);
+    const name = paragraph(before[i]).text;
+    if (((oldCounts ??= counts(old)).get(name) ?? 0) < 2) return;
+    if (deleted !== 1) return unsafe("duplicate paragraph deletion needs an isolated block");
+    const local = labels(context.local), live = labels(previous);
+    const left = before[i - 1], right = before[i + 1];
+    if (!left || !right) return unsafe("duplicate paragraph deletion needs two unique neighbors");
+    const a = paragraph(left), b2 = paragraph(right);
+    const pos = old.indexOf(a.text) + 1;
+    if (pos < 1 || old[pos] !== name || old[pos + 1] !== b2.text || !boundedDeletion(old, local, live, pos)) return unsafe("duplicate paragraph identity is ambiguous");
+    const proof = context.identity;
+    if (!allowDuplicatePosition && proof?.tab !== tabId) return unsafe("missing baseline for duplicate paragraph deletion");
+    const marks = nativeSlots(tab, name);
+    return candidates.find((e) => {
+      const n = body2.indexOf(e), mark = marks.get(e);
+      return mark && (allowDuplicatePosition || proof.slots.includes(mark)) && n > 0 && n + 1 < body2.length && matches(body2[n - 1], a) && matches(body2[n + 1], b2);
+    }) ?? unsafe("native identity of duplicate paragraph changed");
+  }
+  const locate = (i, deleted = 0) => {
+    const block2 = paragraph(before[i]);
+    const candidates = body2.filter((e2) => matches(e2, block2));
+    if (!candidates.length) return unsafe("paragraph is missing");
+    const e = boundedTarget(i, candidates, deleted) ?? (candidates.length === 1 ? candidates[0] : byPosition(i));
+    if (!Number.isInteger(e.startIndex) || e.endIndex - e.startIndex !== block2.text.length + 1) return unsafe("unrecognized paragraph range");
+    return { block: block2, e, start: e.startIndex, end: e.endIndex };
+  };
+  const style = (block2, start, reset2) => {
+    if (reset2) requests.push({ updateTextStyle: { range: range(start, start + block2.text.length), textStyle: block2.heading === "NORMAL_TEXT" ? {} : { bold: false, italic: false, strikethrough: false }, fields: "bold,italic,strikethrough,link" } });
+    for (const s of block2.spans) requests.push({ updateTextStyle: { range: range(start + s.from, start + s.to), textStyle: s.style, fields: Object.keys(s.style).join(",") } });
+  };
+  const setParagraph = (block2, start, hasBullet, structure, priorLevel, headingChanged) => {
+    if (!structure) return;
+    const part = range(start, start + 1);
+    if (hasBullet) requests.push({ deleteParagraphBullets: { range: part } });
+    if (headingChanged || hasBullet) requests.push({ updateParagraphStyle: { range: part, paragraphStyle: headingChanged ? { namedStyleType: block2.heading } : {}, fields: headingChanged ? "namedStyleType,indentStart,indentFirstLine" : "indentStart,indentFirstLine" } });
+    if (block2.level !== null) {
+      if (block2.numbered) return unsafe("cannot create a numbered level without a matching native list paragraph");
+      const relative3 = block2.level - priorLevel;
+      if (relative3 < 0) return unsafe("outdent would split the preceding native list");
+      const prefix2 = relative3 ? "x\n" + "	".repeat(relative3) : "";
+      if (prefix2) requests.push({ insertText: { location: location(start), text: prefix2 } });
+      requests.push({ createParagraphBullets: { range: range(start, start + prefix2.length + 1), bulletPreset: "BULLET_DISC_CIRCLE_SQUARE" } });
+      if (prefix2) requests.push({ deleteContentRange: { range: range(start, start + 2) } });
+    }
+  };
+  const precedingLevel = (at, b2) => {
+    const para = body2.find((e) => e.endIndex === at)?.paragraph;
+    const bullet = para?.bullet;
+    if (!bullet || b2.level === null) return 0;
+    const levels = tab.documentTab.lists?.[bullet.listId]?.listProperties.nestingLevels;
+    if (!levels?.length) return unsafe("cannot determine previous list format");
+    if (!!levels[0]?.glyphType !== b2.numbered) return 0;
+    if (levels.some((l, i) => l.glyphSymbol !== ["\u25CF", "\u25CB", "\u25A0"][i % 3] || l.glyphFormat && l.glyphFormat !== "%" + i)) return unsafe("cannot reproduce the existing native list preset");
+    return bullet.nestingLevel ?? 0;
+  };
+  function editable(target, destructive) {
+    const p = target.e.paragraph;
+    if (hasSuggestion(p) || p["positionedObjectIds"] || p["pageBreakBefore"] || destructive && p.paragraphStyle?.headingId) return unsafe("paragraph has a named range, suggestion, object or heading anchor");
+  }
+  if (move) {
+    const left = locate(move.dest - 1), right = move.dest < before.length ? locate(move.dest) : void 0;
+    const list = (o) => tab.documentTab.lists?.[o.e.paragraph.bullet?.listId ?? ""]?.listProperties;
+    const target = list(left);
+    if (!target || right && (right.block.heading !== "NORMAL_TEXT" || right.block.level !== null)) return unsafe("cannot anchor the moved list at a plain section boundary");
+    const allowed = (v2, keys) => Object.keys(v2).every((k2) => keys.includes(k2));
+    const section = (i) => before.slice(0, i).filter((l) => /^#{1,6} /.test(l)).length;
+    if (!section(move.source) || !section(move.dest) || section(move.source) === section(move.dest)) return unsafe("list move needs distinct existing sections");
+    const onlyPlain = (o) => {
+      const p = o.e.paragraph;
+      return allowed(p, ["paragraphStyle", "elements", "bullet"]) && p.elements.every((e) => e.textRun && allowed(e, ["textRun", "startIndex", "endIndex"]) && allowed(e.textRun, ["content", "textStyle"]));
+    };
+    const neighbor = right ?? left;
+    const same = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
+    const defaultMarks = { underline: false };
+    const standard = target.nestingLevels.every((raw, i) => {
+      const l = raw;
+      return allowed(l, ["glyphSymbol", "glyphFormat", "bulletAlignment", "indentStart", "indentFirstLine", "startNumber", "textStyle"]) && l.glyphSymbol === ["\u25CF", "\u25CB", "\u25A0"][i % 3] && (!l.glyphFormat || l.glyphFormat === "%" + i) && (!l.bulletAlignment || l.bulletAlignment === "START") && (!l.startNumber || l.startNumber === 1) && (!l.textStyle || same(l.textStyle, defaultMarks)) && ["indentStart", "indentFirstLine"].every((k2, n) => !l[k2] || same(l[k2], { magnitude: 36 * (1 + i) - 18 * n, unit: "PT" }));
+    });
+    if (!standard) return unsafe("cannot recreate a custom list preset");
+    if (!right) {
+      const ps = left.e.paragraph.paragraphStyle ?? {}, level = target.nestingLevels[0];
+      if (!level || !allowed(ps, ["namedStyleType", "direction", "spacingMode", "indentFirstLine", "indentStart"]) || ps.spacingMode && ps.spacingMode !== "COLLAPSE_LISTS" || ["indentFirstLine", "indentStart"].some((k2) => ps[k2] && !same(ps[k2], level[k2]))) return unsafe("last list item has extra native formatting");
+    }
+    if (!onlyPlain(neighbor) || right && !allowed(right.e.paragraph.paragraphStyle ?? {}, ["namedStyleType", "direction"]) || neighbor.e.paragraph.paragraphStyle?.direction === "RIGHT_TO_LEFT" || neighbor.e.paragraph.elements.some((e) => Object.keys(e.textRun.textStyle ?? {}).length)) return unsafe("destination has extra native formatting");
+    const sourceId = locate(move.source).e.paragraph.bullet?.listId;
+    for (let i = 0; i < move.moved.length; i++) {
+      const o = locate(move.source + i), p = o.e.paragraph, ps = p.paragraphStyle ?? {}, props = list(o);
+      const level = props?.nestingLevels[o.block.level ?? 0];
+      if (!onlyPlain(o) || !props || !level || !same(props, target) || p.bullet?.listId !== sourceId || !allowed(ps, ["namedStyleType", "direction", "spacingMode", "indentFirstLine", "indentStart"]) || ps.direction === "RIGHT_TO_LEFT" || ps.spacingMode && ps.spacingMode !== "COLLAPSE_LISTS" || ["indentFirstLine", "indentStart"].some((k2) => ps[k2] && !same(ps[k2], level[k2]))) return unsafe("moved paragraph has extra native formatting");
+      const bullet = p.bullet, chars = characters(o.block);
+      if (!allowed(bullet, ["listId", "nestingLevel", "textStyle"]) || bullet.textStyle && !same(bullet.textStyle, defaultMarks) && !same(bullet.textStyle, chars.at(-1)?.style)) return unsafe("moved bullet has extra native formatting");
+      let pos = 0, n = 0;
+      for (const el of p.elements) {
+        const run = el.textRun, end = pos + run.content.length, st = run.textStyle ?? {};
+        if (!allowed(st, ["bold", "italic", "strikethrough", "link"])) return unsafe("moved text has extra native formatting");
+        for (; n < chars.length && chars[n].pos < end; n++) {
+          if (["bold", "italic", "strikethrough", "link"].some((k2) => !same(st[k2] ?? false, chars[n].style[k2] ?? false))) return unsafe("moved text has extra native formatting");
+        }
+        if (run.content === "\n" && !same(st, chars.at(-1)?.style)) return unsafe("moved paragraph has a separately styled ending");
+        pos = end;
+      }
+    }
+  }
+  for (const c of [...changes].reverse()) {
+    const old = before.slice(c.start, c.end).map((_line, i) => locate(c.start + i, c.replacement.length ? 0 : c.end - c.start));
+    const added = c.replacement.map(paragraph);
+    for (const [i, b2] of added.entries()) {
+      if (b2.level === null || b2.level === 0 || old.length === added.length && old[i]?.block.level === b2.level && old[i]?.block.numbered === b2.numbered) continue;
+      const prior = after[c.next + i - 1];
+      const p = prior ? paragraph(prior) : null;
+      if (p?.level == null || p.numbered !== b2.numbered || b2.level > p.level + 1) return unsafe("nested item needs a matching parent list level");
+    }
+    if (old.length === 1 && added.length === 1) {
+      const o = old[0], b2 = added[0];
+      editable(o, false);
+      const structure = b2.heading !== o.block.heading || b2.level !== o.block.level || b2.numbered !== o.block.numbered;
+      if (structure && o.block.numbered) return unsafe("recreating an existing numbered paragraph could restart its list");
+      const from = characters(o.block), to = characters(b2), keep = characterMatches(from, to);
+      for (const r of protectedRanges) alignProtectedSpaces(r, o.start, o.block, b2, from, to, keep);
+      let ai = 0, bi = 0;
+      const edits = [];
+      const previous2 = /* @__PURE__ */ new Map();
+      for (const [i, j2] of keep) {
+        const at2 = o.start + (from[ai]?.pos ?? o.block.text.length);
+        const removed = (from[i]?.pos ?? o.block.text.length) - (at2 - o.start);
+        const added2 = b2.text.slice(to[bi]?.pos ?? b2.text.length, to[j2]?.pos ?? b2.text.length);
+        if (removed || added2) {
+          if (removed) guardText(at2, at2 + removed);
+          if (added2) guardText(at2, at2);
+          edits.push([
+            ...added2 ? [{ insertText: { location: location(at2), text: added2 } }] : [],
+            ...removed ? [{ deleteContentRange: { range: range(at2 + added2.length, at2 + added2.length + removed) } }] : []
+          ]);
+        }
+        if (i < from.length) previous2.set(j2, from[i].style);
+        ai = i + 1;
+        bi = j2 + 1;
+      }
+      for (const edit of edits.reverse()) requests.push(...edit);
+      const headingChanged = b2.heading !== o.block.heading;
+      if (headingChanged && o.e.paragraph.paragraphStyle?.headingId) return unsafe("changing a linked heading");
+      if (headingChanged && o.e.paragraph.elements.some((el) => Object.keys(el.textRun?.textStyle ?? {}).some((k2) => !["bold", "italic", "strikethrough", "link"].includes(k2)))) return unsafe("heading change would reset extra text styling");
+      if (structure) guardText(o.start, o.end);
+      setParagraph(b2, o.start, !!o.e.paragraph.bullet, structure, structure ? precedingLevel(o.start, b2) : 0, headingChanged);
+      let pending;
+      const flush = () => {
+        if (pending) requests.push({ updateTextStyle: { range: range(o.start + pending.start, o.start + pending.end), textStyle: pending.style, fields: pending.fields } });
+        pending = void 0;
+      };
+      for (let j2 = 0; j2 < to.length; j2++) {
+        const c2 = to[j2], prior = previous2.get(j2);
+        const fields = ["bold", "italic", "strikethrough", "link"].filter((k2) => !prior || headingChanged || JSON.stringify(prior[k2]) !== JSON.stringify(c2.style[k2]));
+        if (!fields.length) {
+          flush();
+          continue;
+        }
+        const s = Object.fromEntries(fields.filter((k2) => c2.style[k2] !== void 0 || k2 !== "link" && b2.heading !== "NORMAL_TEXT").map((k2) => [k2, c2.style[k2] ?? false]));
+        const mask = fields.join(",");
+        if (pending && pending.fields === mask && JSON.stringify(pending.style) === JSON.stringify(s)) pending.end = c2.pos + c2.text.length;
+        else {
+          flush();
+          pending = { start: c2.pos, end: c2.pos + c2.text.length, fields: mask, style: s };
+        }
+      }
+      flush();
+      continue;
+    }
+    if (old.length && added.length) return unsafe("cannot replace a range of different-sized paragraph groups");
+    if (old.length) {
+      for (const o of old) editable(o, true);
+      if (old.some((o, i) => i && old[i - 1].end !== o.start)) return unsafe("native content between deleted paragraphs");
+      let a = old[0].start, z2 = old.at(-1).end;
+      if (z2 === last?.endIndex) {
+        if (a === 1) return unsafe("deleting the entire document");
+        const preceding = body2.find((e) => e.endIndex === a);
+        if (!preceding?.paragraph) return unsafe("cannot delete the last paragraph after a native object");
+        a--;
+        z2--;
+      }
+      guardText(a, z2);
+      requests.push({ deleteContentRange: { range: range(a, z2) } });
+      continue;
+    }
+    const right = c.start < before.length ? locate(c.start) : void 0;
+    const left = c.start > 0 ? locate(c.start - 1) : void 0;
+    if (left && right && left.end !== right.start) return unsafe("native content between insertion anchors");
+    const sameLevel = (n) => {
+      const bullet = n?.e.paragraph?.bullet;
+      if (!bullet || !n || !added.every((b2) => b2.level === n.block.level && b2.numbered === n.block.numbered && b2.heading === n.block.heading)) return false;
+      const level = tab.documentTab.lists?.[bullet.listId]?.listProperties.nestingLevels[bullet.nestingLevel ?? 0];
+      if (!level) return unsafe("cannot determine native list preset");
+      return n.block.numbered ? /^(DECIMAL|ZERO_DECIMAL|ALPHA|UPPER_ALPHA|ROMAN|UPPER_ROMAN)$/.test(level.glyphType ?? "") : !!level.glyphSymbol;
+    };
+    const inheritLeft = sameLevel(left), inheritRight = sameLevel(right);
+    if (inheritLeft && inheritRight && left.e.paragraph.bullet.listId !== right.e.paragraph.bullet.listId) return unsafe("insertion is between two different native lists");
+    const inherit = inheritRight || inheritLeft;
+    if (!inherit && added.some((b2) => b2.numbered)) return unsafe("cannot insert numbered items without a matching native list paragraph");
+    if (!inherit && left?.e.paragraph?.bullet && left.e.paragraph.bullet.listId === right?.e.paragraph?.bullet?.listId && left.block.numbered) return unsafe("insertion could split a numbered list");
+    const append = !right && !!left;
+    if (append && left.end !== last?.endIndex || !left && right && right.start !== 1) return unsafe("native content beyond insertion anchor");
+    if (!right && !left && !(last?.startIndex === 1 && last?.paragraph?.elements[0]?.textRun?.content === "\n")) return unsafe("no native insertion anchor");
+    const splitLeft = append || !inheritRight && inheritLeft;
+    const neighbor = splitLeft ? left : right;
+    if (neighbor) {
+      editable(neighbor, false);
+      if (!splitLeft && right?.e.paragraph?.paragraphStyle?.headingId) return unsafe("splitting a heading may move its anchor");
+    }
+    const at = splitLeft ? left.end - 1 : right?.start ?? 1;
+    guardText(at, at);
+    const text3 = added.map((b2) => b2.text).join("\n");
+    requests.push({ insertText: { location: location(at), text: splitLeft ? "\n" + text3 : right ? text3 + "\n" : text3 } });
+    let pos = at + Number(splitLeft);
+    let previousAdded;
+    for (const b2 of added) {
+      const preceding = inherit ? 0 : previousAdded ? previousAdded.numbered === b2.numbered ? previousAdded.level ?? 0 : 0 : precedingLevel(append ? left.end : pos, b2);
+      setParagraph(b2, pos, !!neighbor?.e.paragraph?.bullet, !inherit, preceding, (neighbor?.block.heading ?? "NORMAL_TEXT") !== b2.heading);
+      previousAdded = b2;
+      style(b2, pos, true);
+      pos += b2.text.length + 1;
+    }
+  }
+  return requests;
+}
+async function anchoredComments(runtime2, id, headers, tab, tabs) {
+  const found = [], pages = /* @__PURE__ */ new Set();
+  const locate = (t, quote2) => {
+    const ranges = [];
+    let content = "", first = 0;
+    function scan() {
+      for (let i = content.indexOf(quote2); i !== -1; i = content.indexOf(quote2, i + 1)) ranges.push({ startIndex: first + i, endIndex: first + i + quote2.length });
+      content = "";
+    }
+    for (const row of t.documentTab.body.content) {
+      if (!row.paragraph) {
+        scan();
+        continue;
+      }
+      for (const el of row.paragraph.elements) {
+        const s = el.textRun?.content, start = Number(el["startIndex"] ?? row.startIndex);
+        if (!s) {
+          scan();
+          continue;
+        }
+        if (content && first + content.length !== start) scan();
+        if (!content) first = start;
+        content += s;
+      }
+    }
+    scan();
+    return ranges;
+  };
+  let cursor = "";
+  do {
+    const query = new URLSearchParams({ fields: "nextPageToken,comments(anchor,quotedFileContent)", pageSize: "100", ...cursor && { pageToken: cursor } });
+    const res = await googleRead(runtime2, "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id) + "/comments?" + query, { headers, redirect: "error" });
+    if (!res.ok) throw new Error("Google Drive comment check failed: HTTP " + res.status + ". Block uploads require permission to read document comments.");
+    const data = await res.json();
+    if (!Array.isArray(data.comments)) return unsafe("incomplete comment metadata");
+    for (const c of data.comments) {
+      if (!c.anchor && !c.quotedFileContent) continue;
+      const quote2 = c.quotedFileContent?.value;
+      const mime = c.quotedFileContent?.mimeType;
+      if (!quote2 || mime && mime !== "text/plain" && !(mime === "text/html" && !/[<&]/.test(quote2))) return unsafe("comment has no mappable quoted text");
+      const matches = locate(tab, quote2);
+      if (!matches.length && !tabs.some((t) => t !== tab && locate(t, quote2).length)) return unsafe("cannot locate an anchored comment");
+      found.push(...matches);
+    }
+    cursor = data.nextPageToken ?? "";
+    if (cursor && pages.has(cursor)) return unsafe("repeated comment page token");
+    pages.add(cursor);
+  } while (cursor);
+  return found;
+}
+var StaleDocRevision = class extends Error {
+};
+async function tryUploadDocBlocks(runtime2, documentId, key2, tabId, remoteMarkdown, desiredMarkdown, confirmRemote, onWrite, positionRevision, context, knownDocument) {
+  const token = (await nativeDocsGrant(runtime2))?.token;
+  if (!token) return false;
+  const url = "https://docs.googleapis.com/v1/documents/" + encodeURIComponent(documentId);
+  const headers = { authorization: "Bearer " + token, ...key2 && { "X-Goog-Drive-Resource-Keys": documentId + "/" + key2 } };
+  let data = knownDocument;
+  if (!data) {
+    const response = await googleRead(runtime2, url + "?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE", { headers, redirect: "error" });
+    if (!response.ok) throw new Error("Google Docs block read failed: HTTP " + response.status);
+    data = await response.json();
+  }
+  if (data.documentId !== documentId || !data.revisionId) return unsafe("missing document identity or revision");
+  const tabs = [];
+  function visit(items2) {
+    for (const t of items2) {
+      tabs.push(t);
+      visit(t.childTabs ?? []);
+    }
+  }
+  visit(data.tabs ?? []);
+  if (!tabId && tabs.length > 1) return unsafe("this document has multiple tabs; sync the URL with an explicit tab ID");
+  const tab = tabId ? tabs.find((t) => t.tabProperties.tabId === tabId) : tabs[0];
+  if (!tab?.documentTab?.body?.content) return unsafe("missing target tab");
+  const comments = await anchoredComments(runtime2, documentId, headers, tab, tabs);
+  if (await confirmRemote(data.revisionId) !== remoteMarkdown) throw new StaleDocRevision("Google Docs changed before writing; sync again.");
+  const requests = plan(tab, remoteMarkdown, desiredMarkdown, comments, positionRevision === data.revisionId, context);
+  if (!requests.length) return true;
+  const update = await runtime2.http.request(url + ":batchUpdate", { method: "POST", headers: { ...headers, "content-type": "application/json" }, redirect: "error", body: JSON.stringify({ writeControl: { requiredRevisionId: data.revisionId }, requests }) });
+  if (!update.ok) {
+    if (update.status === 400) {
+      const body2 = await update.json().catch(() => null);
+      if (body2?.error?.code === 400 && body2.error.status === "INVALID_ARGUMENT" && (body2.error.message === "The required revision ID does not match the latest revision." || body2.error.message === `The required revision ID '${data.revisionId}' does not match the latest revision.`)) {
+        throw new StaleDocRevision("Google Docs rejected the required revision. Sync again to check the current revision.");
+      }
+    }
+    throw new Error("Google Docs block update failed: HTTP " + update.status + ". Sync again to check the current revision.");
+  }
+  if (onWrite) {
+    const ack = await update.json();
+    onWrite(typeof ack.writeControl?.requiredRevisionId === "string" ? ack.writeControl.requiredRevisionId : void 0);
+  }
+  return true;
+}
+
 // ../provider-google-docs/src/google-docs.ts
 var import_node_zlib = require("node:zlib");
 async function cookieHeader2(runtime2) {
@@ -18228,20 +20547,45 @@ function filenameTitle(value, label) {
   const filename = encoded !== null ? decodeURIComponent(encoded[1]) : quoted !== null ? quoted[1] : bare[1].trim();
   return filename.replace(/\.(csv|html|md|pptx|txt|xlsx)$/i, "");
 }
-async function googleExport(runtime2, url, label) {
-  const response = await runtime2.http.request(url, { headers: { Cookie: await cookieHeader2(runtime2) } });
-  if (response.status === 401 || response.status === 403) throw cookieAuthenticationError();
+async function docExportRequest(runtime2, url, token) {
+  if (token === null) {
+    const init = { headers: { Cookie: await cookieHeader2(runtime2) } };
+    return url.startsWith("https://docs.google.com/document/") ? googleRead(runtime2, url, init) : runtime2.http.request(url, init);
+  }
+  const first = await googleRead(runtime2, url, { headers: { Authorization: "Bearer " + token }, redirect: "manual" });
+  if (first.status < 300 || first.status >= 400) return first;
+  const location = first.headers.get("location");
+  if (!location) throw new Error("Google Docs export did not include a download URL");
+  const target = new URL(location);
+  if (target.protocol !== "https:" || !target.hostname.endsWith(".googleusercontent.com") || target.username || target.password || target.port) throw new Error("Google Docs export returned an unexpected download URL");
+  return googleRead(runtime2, target, { redirect: "error" });
+}
+async function googleExport(runtime2, url, label, token = null) {
+  const response = await docExportRequest(runtime2, url, token);
+  if (response.status === 401 || response.status === 403) {
+    if (token !== null) throw new Error(`Google ${label} failed: OAuth access denied (HTTP ${response.status})`);
+    throw cookieAuthenticationError();
+  }
   if (!response.ok) throw new Error(`Google ${label} failed: HTTP ${response.status}`);
   const disposition = response.headers.get("content-disposition");
-  if (disposition === null) throw cookieAuthenticationError();
+  if (disposition === null) {
+    if (token !== null) throw new Error(`Google ${label} did not include a filename`);
+    throw cookieAuthenticationError();
+  }
   return Object.freeze({ title: filenameTitle(disposition, label), text: await response.text() });
 }
-async function googleExportBytes(runtime2, url, label) {
-  const response = await runtime2.http.request(url, { headers: { Cookie: await cookieHeader2(runtime2) } });
-  if (response.status === 401 || response.status === 403) throw cookieAuthenticationError();
+async function googleExportBytes(runtime2, url, label, token = null) {
+  const response = await docExportRequest(runtime2, url, token);
+  if (response.status === 401 || response.status === 403) {
+    if (token !== null) throw new Error(`Google ${label} failed: OAuth access denied (HTTP ${response.status})`);
+    throw cookieAuthenticationError();
+  }
   if (!response.ok) throw new Error(`Google ${label} failed: HTTP ${response.status}`);
   const disposition = response.headers.get("content-disposition");
-  if (disposition === null) throw cookieAuthenticationError();
+  if (disposition === null) {
+    if (token !== null) throw new Error(`Google ${label} did not include a filename`);
+    throw cookieAuthenticationError();
+  }
   return Object.freeze({ title: filenameTitle(disposition, label), bytes: new Uint8Array(await response.arrayBuffer()) });
 }
 async function googleText(runtime2, url, label) {
@@ -18392,12 +20736,6 @@ function sheetEditUrl(documentId, gid2, key2) {
   if (key2 !== null) url.searchParams.set("resourcekey", key2);
   return url.toString();
 }
-function docEditUrl(documentId, key2, tab) {
-  const url = new URL(`https://docs.google.com/document/d/${encodeURIComponent(documentId)}/edit`);
-  url.searchParams.set("tab", tab);
-  if (key2 !== null) url.searchParams.set("resourcekey", key2);
-  return url.toString();
-}
 function documentTab(source) {
   const tab = source["document_tab"];
   return typeof tab === "string" && tab !== "" ? tab : null;
@@ -18509,7 +20847,7 @@ function zipEndOfCentralDirectory(bytes) {
   for (let index = bytes.length - 22; index >= Math.max(0, bytes.length - 65557); index -= 1) {
     if (bytes[index] === 80 && bytes[index + 1] === 75 && bytes[index + 2] === 5 && bytes[index + 3] === 6) return index;
   }
-  throw new Error("PPTX ZIP missing central directory");
+  throw new Error("Google export ZIP missing central directory");
 }
 function unzipFiles(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -18519,7 +20857,7 @@ function unzipFiles(bytes) {
   const files = /* @__PURE__ */ new Map();
   const decoder = new TextDecoder();
   for (let entryIndex = 0; entryIndex < totalEntries; entryIndex += 1) {
-    if (view.getUint32(centralOffset, true) !== 33639248) throw new Error("PPTX ZIP central directory entry is invalid");
+    if (view.getUint32(centralOffset, true) !== 33639248) throw new Error("Google export ZIP central directory entry is invalid");
     const method = view.getUint16(centralOffset + 10, true);
     const compressedSize = view.getUint32(centralOffset + 20, true);
     const nameLength = view.getUint16(centralOffset + 28, true);
@@ -18527,17 +20865,83 @@ function unzipFiles(bytes) {
     const commentLength = view.getUint16(centralOffset + 32, true);
     const localOffset = view.getUint32(centralOffset + 42, true);
     const name = decoder.decode(bytes.subarray(centralOffset + 46, centralOffset + 46 + nameLength));
-    if (view.getUint32(localOffset, true) !== 67324752) throw new Error("PPTX ZIP local file entry is invalid");
+    if (view.getUint32(localOffset, true) !== 67324752) throw new Error("Google export ZIP local file entry is invalid");
     const localNameLength = view.getUint16(localOffset + 26, true);
     const localExtraLength = view.getUint16(localOffset + 28, true);
     const dataStart = localOffset + 30 + localNameLength + localExtraLength;
     const compressed = bytes.subarray(dataStart, dataStart + compressedSize);
     if (method === 0) files.set(name, compressed);
     else if (method === 8) files.set(name, (0, import_node_zlib.inflateRawSync)(compressed));
-    else throw new Error(`PPTX ZIP compression method is unsupported: ${method}`);
+    else throw new Error(`Google export ZIP compression method is unsupported: ${method}`);
     centralOffset += 46 + nameLength + extraLength + commentLength;
   }
   return files;
+}
+function googleDocOriginalImages(bytes) {
+  const files = unzipFiles(bytes);
+  const pages = [...files.keys()].filter((name) => /\.html?$/i.test(name));
+  if (pages.length !== 1) throw new Error("Expected one page in Google Docs HTML export");
+  const html = new TextDecoder().decode(files.get(pages[0]));
+  return [...html.matchAll(/(?:<span\b((?:[^>"']|"[^"]*"|'[^']*')*)>\s*)?<img\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi)].map((match) => {
+    const attrs = parseAttributes(match[2].replace(/\/\s*$/, ""));
+    const path = decodeURIComponent(attrs.get("src") ?? "");
+    const data = files.get(path);
+    const ext = /\.(png|jpe?g|gif|webp)$/i.exec(path)?.[1]?.toLowerCase();
+    if (!data || !ext) throw new Error("Missing or unsupported original image in Google Docs HTML export: " + path);
+    return {
+      data,
+      ext: ext === "jpg" ? "jpeg" : ext,
+      alt: attrs.get("alt"),
+      style: attrs.get("style") ?? "",
+      frame: parseAttributes(match[1] ?? "").get("style") ?? ""
+    };
+  });
+}
+var embeddedImage = /data:image\/(?:png|jpeg|gif|webp);base64,[a-zA-Z0-9+/]+=*/;
+var imageDefinition = new RegExp("^\\[(image\\d+)\\]:[ \\t]*<?(" + embeddedImage.source + ")>?[ \\t]*\\r?$", "gm");
+var imageUse = new RegExp("!\\[((?:\\\\.|[^\\]\\\\\\n])*)\\](?:\\[(image\\d+)\\]|\\(<?(" + embeddedImage.source + ")>?\\))", "g");
+function imageLayout(style) {
+  return style.split(";").map((part) => part.trim()).filter((part) => /^(?:width|height|margin-top|margin-left): *-?\d+(?:\.\d+)?px$/.test(part) || /^transform: *rotate\(-?\d+(?:\.\d+)?rad\) translateZ\(0px\)$/.test(part));
+}
+async function docImages(markdown, archive) {
+  if (!markdown.includes("data:image/")) return markdown;
+  const sections = docBlocks(markdown).flatMap((block2) => {
+    if (/^ {0,3}(?:`{3,}|~{3,})/.test(block2)) return [{ literal: true, text: block2 }];
+    const parts = [];
+    let from = 0;
+    for (const code3 of block2.matchAll(/(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)/g)) {
+      parts.push({ literal: false, text: block2.slice(from, code3.index) }, { literal: true, text: code3[0] });
+      from = code3.index + code3[0].length;
+    }
+    parts.push({ literal: false, text: block2.slice(from) });
+    return parts;
+  });
+  const active = sections.filter((s) => !s.literal);
+  const defs = new Set(active.flatMap((s) => [...s.text.matchAll(imageDefinition)].map((m2) => m2[1])));
+  const count = active.reduce((sum, s) => sum + [...s.text.matchAll(imageUse)].filter((m2) => !m2[2] || defs.has(m2[2])).length, 0);
+  if (!count) return markdown;
+  const images = googleDocOriginalImages(await archive());
+  if (images.length !== count) throw new Error("Image count differs between Google Docs Markdown and HTML exports; kept local copy.");
+  let index = 0;
+  const used = /* @__PURE__ */ new Set();
+  for (const section of active) section.text = section.text.replace(imageUse, (match, alt, label) => {
+    if (label && !defs.has(label)) return match;
+    if (label) used.add(label);
+    const { data, ext, style, frame, alt: htmlAlt } = images[index++];
+    const labelText = markdownEntities(alt.replace(/\\([^\w\s])/g, "$1"));
+    if (labelText && htmlAlt && labelText !== htmlAlt) throw new Error("Image descriptions differ between Google Docs Markdown and HTML exports; kept local copy.");
+    const escaped2 = labelText.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\|/g, "&#124;");
+    const layout = imageLayout(style), outer = imageLayout(frame);
+    const size = layout.flatMap((part) => {
+      const m2 = /^(width|height): *(\d+(?:\.\d+)?)px$/.exec(part);
+      return m2 ? [` ${m2[1]}="${Math.round(Number(m2[2]))}"`] : [];
+    }).join("");
+    const img = '<img alt="' + escaped2 + '"' + size + (layout.length ? ' style="' + layout.join("; ") + '"' : "") + ' src="data:image/' + ext + ";base64," + Buffer.from(data).toString("base64") + '">';
+    return outer.length ? '<span style="display: inline-block; overflow: hidden; ' + outer.join("; ") + '">' + img + "</span>" : img;
+  });
+  const body2 = active.map((s) => s.text.replace(imageDefinition, "")).join("");
+  for (const section of active) section.text = section.text.replace(imageDefinition, (line, label) => used.has(label) && !body2.includes("[" + label + "]") ? "" : line);
+  return sections.map((s) => s.text).join("");
 }
 function zipText(files, name) {
   const bytes = files.get(name);
@@ -18608,25 +21012,25 @@ function formattedRunMarkdown(run, relationships) {
   }
   return markdown;
 }
-function paragraphMarkdown(paragraph, relationships) {
-  const pPr = xmlChildren(paragraph, "a:pPr")[0];
+function paragraphMarkdown(paragraph2, relationships) {
+  const pPr = xmlChildren(paragraph2, "a:pPr")[0];
   const list = pPr === void 0 || xmlChildren(pPr, "a:buNone").length !== 0 ? null : xmlChildren(pPr, "a:buAutoNum").length !== 0 ? "number" : xmlChildren(pPr, "a:buChar").length !== 0 ? "bullet" : null;
   const levelValue = pPr === void 0 ? void 0 : pPr.attributes.get("lvl");
   const level = levelValue === void 0 ? 0 : Number(levelValue);
   const pieces = [];
-  for (const child of paragraph.children.filter(isXmlNode)) {
+  for (const child of paragraph2.children.filter(isXmlNode)) {
     if (child.name === "a:br") pieces.push("\n");
     if (child.name === "a:r" || child.name === "a:fld") pieces.push(formattedRunMarkdown(child, relationships));
   }
   return Object.freeze({ text: pieces.join("").replace(/[ \t]+$/gm, ""), list, level });
 }
 function slideMarkdown(slide, relationships) {
-  const paragraphs = xmlDescendants(slide, "a:p").map((paragraph) => paragraphMarkdown(paragraph, relationships)).filter((paragraph) => paragraph.text.trim() !== "");
-  const lines = paragraphs.map((paragraph, index) => {
-    if (index === 0 && paragraph.list === null) return `## ${paragraph.text.trim()}`;
-    if (paragraph.list === "bullet") return `${"  ".repeat(paragraph.level)}- ${paragraph.text.trim()}`;
-    if (paragraph.list === "number") return `${"  ".repeat(paragraph.level)}1. ${paragraph.text.trim()}`;
-    return paragraph.text.trim();
+  const paragraphs = xmlDescendants(slide, "a:p").map((paragraph2) => paragraphMarkdown(paragraph2, relationships)).filter((paragraph2) => paragraph2.text.trim() !== "");
+  const lines = paragraphs.map((paragraph2, index) => {
+    if (index === 0 && paragraph2.list === null) return `## ${paragraph2.text.trim()}`;
+    if (paragraph2.list === "bullet") return `${"  ".repeat(paragraph2.level)}- ${paragraph2.text.trim()}`;
+    if (paragraph2.list === "number") return `${"  ".repeat(paragraph2.level)}1. ${paragraph2.text.trim()}`;
+    return paragraph2.text.trim();
   });
   return lines.join("\n").replace(/\n{3,}/g, "\n\n");
 }
@@ -18642,8 +21046,8 @@ function slidesMarkdown(bytes) {
 }
 function urlParam(url, name) {
   const query = url.searchParams.get(name);
-  const hash2 = new URLSearchParams(url.hash.slice(1)).get(name);
-  return query !== null && query !== "" ? query : hash2 !== null && hash2 !== "" ? hash2 : null;
+  const hash4 = new URLSearchParams(url.hash.slice(1)).get(name);
+  return query !== null && query !== "" ? query : hash4 !== null && hash4 !== "" ? hash4 : null;
 }
 function sheetSession(html) {
   const tokenMatch = /"info_params":\{"token":"([^"]+)"/.exec(html);
@@ -18683,34 +21087,15 @@ function formulaLikeCell(value) {
   return value.startsWith("=") || value.startsWith("+") || value.startsWith("@") || /^-(?!\d+(?:\.\d+)?$)/.test(value);
 }
 async function uploadSheetRows(runtime2, documentId, gid2, key2, cells) {
-  const session = sheetSession(await googleText(runtime2, sheetEditUrl(documentId, gid2, key2), "Sheets editor"));
-  const bundles = [{ commands: cells.map((cell) => sheetCellCommand(session.gridId, cell.row, cell.column, cell.value)), sid: session.sid, reqId: 0 }];
-  const body2 = new URLSearchParams({ rev: String(session.revision), bundles: JSON.stringify(bundles) });
-  const response = await runtime2.http.request(`https://docs.google.com/spreadsheets/u/0/d/${encodeURIComponent(documentId)}/save?id=${encodeURIComponent(documentId)}&token=${encodeURIComponent(session.token)}`, { method: "POST", headers: { Cookie: await cookieHeader2(runtime2), "content-type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: body2.toString() });
+  const session2 = sheetSession(await googleText(runtime2, sheetEditUrl(documentId, gid2, key2), "Sheets editor"));
+  const bundles = [{ commands: cells.map((cell) => sheetCellCommand(session2.gridId, cell.row, cell.column, cell.value)), sid: session2.sid, reqId: 0 }];
+  const body2 = new URLSearchParams({ rev: String(session2.revision), bundles: JSON.stringify(bundles) });
+  const response = await runtime2.http.request(`https://docs.google.com/spreadsheets/u/0/d/${encodeURIComponent(documentId)}/save?id=${encodeURIComponent(documentId)}&token=${encodeURIComponent(session2.token)}`, { method: "POST", headers: { Cookie: await cookieHeader2(runtime2), "content-type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: body2.toString() });
   if (response.status === 401 || response.status === 403) throw cookieAuthenticationError();
   if (!response.ok) throw new Error(`Google Sheets save failed: HTTP ${response.status}`);
   const text3 = await response.text();
   const result = saveResult(text3, "Sheets");
   if (result["revisionRanges"] === void 0) throw new Error("Google Sheets save failed: missing revision ranges");
-}
-function docSession(html) {
-  const tokenMatch = /"info_params":\{"token":"([^"]+)"/.exec(html);
-  if (tokenMatch === null) throw cookieAuthenticationError();
-  const token = tokenMatch[1];
-  const ouidMatch = /"ouid":"([^"]+)"/.exec(html);
-  const revisionMatch = /DOCS_warmStartDocumentLoader\.startLoad\(\s*([0-9.]+)/.exec(html);
-  if (ouidMatch === null || revisionMatch === null) throw new Error("Google Docs editor did not include save metadata");
-  const ouid = ouidMatch[1];
-  const revision = Number(revisionMatch[1]);
-  const chunks = [];
-  const pattern = /DOCS_modelChunk = (\{[\s\S]*?\}); DOCS_modelChunkLoadStart/g;
-  let match = pattern.exec(html);
-  while (match !== null) {
-    const chunk = JSON.parse(match[1]);
-    for (const command of chunk.chunk) if (command["ty"] === "is") chunks.push(command["s"]);
-    match = pattern.exec(html);
-  }
-  return Object.freeze({ token, ouid, revision, text: chunks.join("") });
 }
 function markdownDocTable(value) {
   const lines = value.trimEnd().split(/\r?\n/);
@@ -18731,190 +21116,141 @@ function markdownCombinedEmphasis(value) {
 function markdownText(value) {
   return markdownEntities(markdownHtmlTags(markdownCombinedEmphasis(value.replace(/[ \t]{2,}(?=\r?\n|$)/g, "").replace(/(?:^[ \t]*\|.*\|[ \t]*(?:\r?\n|$)){2,}/gm, markdownDocTable).replace(/^```[^\n]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/gm, "$1").replace(/^[ \t]*!\[[^\]\n]*\]\([^)]+\)[ \t]*(?:\r?\n)?/gm, "").replace(/^[ \t]{0,3}\[[^\]\n]+\]:[ \t]+[^\n]*(?:\r?\n)?/gm, "").replace(/^[ \t]{0,3}(?:-{3,}|\*{3,}|_{3,})[ \t]*(?:\r?\n)*/gm, "").replace(/[ \t]*!\[[^\]\n]*\]\([^)]+\)[ \t]*/g, " ").replace(/[ \t]*!\[[^\]\n]*\]\[[^\]\n]*\][ \t]*/g, " ").replace(/\\([\\`*_{}\[\]()#+\-.!|=~])/g, "$1").replace(/^[ \t]*>+[ \t]?/gm, "").replace(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+/gm, "").replace(/^\[(?: |x|X)\][ \t]+/gm, "").replace(/`([^`\n]+)`/g, "$1").replace(/~~([^~\n]+)~~/g, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/\*([^*\n]+)\*/g, "$1").replace(/(^|[^\w])__([^_\n]+?)__(?=[^\w]|$)/g, "$1$2").replace(/(^|[^\w])_([^_\n]+?)_(?=[^\w]|$)/g, "$1$2").replace(/^#+ /gm, "").replace(/<((?:https?|mailto):[^>\s]+)>/g, "$1").replace(/\[([^\]\n]+)\]\[[^\]\n]*\]/g, "$1").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1"))));
 }
-function comparableDocMarkdown(value) {
-  return markdownEntities(markdownHtmlTags(markdownCombinedEmphasis(value.replace(/[ \t]{2,}(?=\r?\n|$)/g, "").replace(/\\([\\`*_{}\[\]()#+\-.!|=~])/g, "$1").replace(/\s+$/g, ""))));
-}
-function docMarkdownEqual(left, right) {
-  return comparableDocMarkdown(left) === comparableDocMarkdown(right);
-}
-function textEdit(base, local) {
-  let start = 0;
-  while (start < base.length && start < local.length && base[start] === local[start]) start += 1;
-  for (let window2 = 80; window2 >= 10; window2 -= 10) {
-    for (let baseEnd2 = start; baseEnd2 <= Math.min(base.length - window2, start + 2e3); baseEnd2 += 1) {
-      const anchor = base.slice(baseEnd2, baseEnd2 + window2);
-      const localEnd2 = local.indexOf(anchor, start);
-      if (localEnd2 !== -1 && localEnd2 <= start + 2e3) return Object.freeze({ base: base.slice(start, baseEnd2), local: local.slice(start, localEnd2), before: base.slice(0, start), localBefore: "", after: base.slice(baseEnd2), localAfter: local.slice(localEnd2) });
+async function googleDocListMarkdown(markdown, wordExport) {
+  if (!/^> (?:\*|\d+\.) /m.test(markdown)) return markdown;
+  const doc = parseXml(zipText(unzipFiles(await wordExport()), "word/document.xml"));
+  const outer = /* @__PURE__ */ new Set(), other = /* @__PURE__ */ new Set();
+  const key2 = (s) => s.replace(/\s+/g, " ").trim();
+  for (const p of xmlDescendants(doc, "w:p")) {
+    const props = xmlChildren(p, "w:pPr")[0];
+    const numbering = props && xmlChildren(props, "w:numPr")[0];
+    const level = numbering && xmlChildren(numbering, "w:ilvl")[0]?.attributes.get("w:val");
+    const style = props && xmlChildren(props, "w:pStyle")[0]?.attributes.get("w:val");
+    const text3 = key2(xmlDescendants(p, "w:t").map(xmlText).join(""));
+    (level === "0" && !/quote/i.test(style ?? "") ? outer : other).add(text3);
+  }
+  let fence = "";
+  return markdown.split("\n").map((line) => {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (marker) {
+      if (!fence) fence = marker[1];
+      else if (marker[1].startsWith(fence) && !marker[2].trim()) fence = "";
+      return line;
     }
-  }
-  let baseEnd = base.length;
-  let localEnd = local.length;
-  while (baseEnd > start && localEnd > start && base[baseEnd - 1] === local[localEnd - 1]) {
-    baseEnd -= 1;
-    localEnd -= 1;
-  }
-  return Object.freeze({ base: base.slice(start, baseEnd), local: local.slice(start, localEnd), before: base.slice(0, start), localBefore: "", after: base.slice(baseEnd), localAfter: local.slice(localEnd) });
+    if (fence || !/^> (?:\*|\d+\.) /.test(line)) return line;
+    const text3 = key2(markdownText(line));
+    return text3 && outer.has(text3) && !other.has(text3) ? line.slice(2) : line;
+  }).join("\n");
 }
-function textEdits(base, local) {
-  const edits = [];
-  let basePrefix = "";
-  let localPrefix = "";
-  let baseRest = base;
-  let localRest = local;
-  while (baseRest !== localRest) {
-    const edit = textEdit(baseRest, localRest);
-    const before = `${basePrefix}${edit.before}`;
-    const localBefore = `${localPrefix}${edit.before}`;
-    edits.push(Object.freeze({ ...edit, before, localBefore }));
-    basePrefix = base.slice(0, base.length - edit.after.length);
-    localPrefix = local.slice(0, local.length - edit.localAfter.length);
-    baseRest = edit.after;
-    localRest = edit.localAfter;
-  }
-  return edits;
-}
-function inlineMarkdownSpans(value) {
-  const spans = [];
-  for (const pattern of [/\[[^\]\n]+\]\([^)]+\)/g, /!\[[^\]\n]*\]\([^)]+\)/g, /`[^`\n]+`/g, /~~[^~\n]+~~/g, /\*\*[^*\n]+\*\*/g, /\*[^*\n]+\*/g, /(^|[^\w])__[^_\n]+__(?=[^\w]|$)/g, /(^|[^\w])_[^_\n]+_(?=[^\w]|$)/g, /<((?:https?|mailto):[^>\s]+)>/g, /<\/?(?:u|sup|sub|mark|span)(?:\s+[^>]*)?>/gi]) {
-    let match = pattern.exec(value);
-    while (match !== null) {
-      spans.push(Object.freeze({ start: match.index, end: match.index + match[0].length }));
-      match = pattern.exec(value);
+async function fetchGoogleDocument(runtime2, source, previous, reuseNative, verifyRevision = false) {
+  const id = source["document_id"] ?? source.identifier;
+  const key2 = resourceKey(source);
+  const gid2 = source["sheet_gid"];
+  const tab = documentTab(source);
+  const query = new URLSearchParams();
+  if (gid2 !== void 0 || source.type === "presentation") {
+    const slide = source.type === "presentation";
+    query.set("format", slide ? "pptx" : "csv");
+    if (gid2 != null) query.set("gid", gid2);
+    if (key2) query.set("resourcekey", key2);
+    const url = `https://docs.google.com/${slide ? "presentation" : "spreadsheets"}/d/${encodeURIComponent(id)}/export?${query}`;
+    if (slide) {
+      const { bytes, title: title4 } = await googleExportBytes(runtime2, url, "Slides PPTX export");
+      const markdown3 = slidesMarkdown(bytes);
+      return { title: title4, markdown: markdown3, data: { document_id: id, title: title4, output_path: null, sheet_gid: null, markdown: markdown3, rows: null, presentation: true } };
     }
+    const { text: text3, title: title3 } = await googleExport(runtime2, url, "Sheets CSV export");
+    const rows = parseCsv(text3), markdown2 = sheetMarkdown(rows);
+    return { title: title3, markdown: markdown2, data: { document_id: id, title: title3, output_path: null, sheet_gid: gid2 ?? null, markdown: markdown2, rows } };
   }
-  return spans;
-}
-function editTouchesMarkdownSpan(before, value, edited) {
-  const start = before.length;
-  const end = start + edited.length;
-  return inlineMarkdownSpans(value).some((span) => start === end ? start > span.start && start < span.end : start < span.end && end > span.start);
-}
-function context(value, side, length) {
-  return side === "before" ? value.slice(Math.max(0, value.length - length)) : value.slice(0, length);
-}
-function followingWhitespaceEnd(text3, index) {
-  let end = index;
-  while (end < text3.length && /\s/.test(text3[end])) end += 1;
-  return end;
-}
-function docTextRange(text3, edit) {
-  const base = markdownText(edit.base);
-  const beforeText = markdownText(edit.before);
-  const afterText = markdownText(edit.after);
-  const candidates = [];
-  if (base === "") {
-    if (beforeText !== "") {
-      const anchor = context(beforeText, "before", Math.min(80, beforeText.length));
-      const trimmed = anchor.replace(/\s+$/g, "");
-      let index = 0;
-      for (; ; ) {
-        const found = text3.indexOf(anchor, index);
-        if (found === -1) break;
-        candidates.push(found + anchor.length);
-        index = found + 1;
+  const grant = await nativeDocsGrant(runtime2, true);
+  const read = async (url) => {
+    const response = await googleRead(runtime2, url, { headers: { Authorization: "Bearer " + grant.token, ...key2 && { "X-Goog-Drive-Resource-Keys": id + "/" + key2 } }, redirect: "error" });
+    if (!response.ok) throw new Error("Google Docs export failed: HTTP " + response.status);
+    return response;
+  };
+  const snapshot = previous === void 0 ? {} : objectValue(previous);
+  const identityFor = async (md, revision) => {
+    if (!grant?.canWrite || !hasDuplicateSlots(md)) return;
+    if (snapshot["position_revision"] === revision && snapshot["document_id"] === id && (snapshot["document_tab"] ?? null) === tab && snapshot["markdown"] === md && duplicateContext(md, md, revision, snapshot["duplicate_identity"]).identity) return snapshot["duplicate_identity"];
+    const native = await (await read("https://docs.googleapis.com/v1/documents/" + encodeURIComponent(id) + "?includeTabsContent=true&suggestionsViewMode=SUGGESTIONS_INLINE")).json();
+    const identity = captureDuplicateIdentity(native, id, revision, tab, md);
+    reuseNative?.(native);
+    return identity;
+  };
+  let readRevision, docTitle, legacyImages;
+  if (grant && (previous !== void 0 || grant.canWrite)) {
+    const url = "https://docs.googleapis.com/v1/documents/" + encodeURIComponent(id) + "?fields=documentId,title,revisionId";
+    const meta = await (await read(url)).json();
+    if (meta.documentId !== id || typeof meta.title !== "string") throw new Error("Google Docs export returned unexpected document metadata");
+    readRevision = meta.revisionId;
+    docTitle = meta.title;
+    if (readRevision && snapshot["verified_revision"] === readRevision && snapshot["document_id"] === id && (snapshot["document_tab"] ?? null) === tab && typeof snapshot["markdown"] === "string") {
+      if (snapshot["original_images"] === true || !snapshot["markdown"].includes("data:image/")) {
+        const identity = await identityFor(snapshot["markdown"], readRevision);
+        return { title: docTitle, markdown: snapshot["markdown"], readRevision, data: {
+          ...snapshot,
+          title: docTitle,
+          ...identity ? { duplicate_identity: identity, position_revision: readRevision } : {}
+        } };
       }
-      if (trimmed !== anchor) {
-        index = 0;
-        for (; ; ) {
-          const found = text3.indexOf(trimmed, index);
-          if (found === -1) break;
-          candidates.push(followingWhitespaceEnd(text3, found + trimmed.length));
-          index = found + 1;
-        }
-      }
+      legacyImages = snapshot["markdown"];
     }
-    if (afterText === "") {
-      candidates.push(text3.length);
-    } else {
-      const anchor = context(afterText, "after", Math.min(80, afterText.length));
-      let index = 0;
-      for (; ; ) {
-        const found = text3.indexOf(anchor, index);
-        if (found === -1) break;
-        candidates.push(found);
-        index = found + 1;
-      }
+  }
+  let title2, markdown, archive;
+  if (grant?.driveExport && tab === null) {
+    const url = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id);
+    if (docTitle !== void 0) title2 = docTitle;
+    else {
+      const meta = await (await read(url + "?fields=id,name&supportsAllDrives=true")).json();
+      if (meta.id !== id || typeof meta.name !== "string") throw new Error("Google Docs export returned unexpected Drive file metadata");
+      title2 = meta.name;
     }
+    const format = (mime) => read(url + "/export?" + new URLSearchParams({ mimeType: mime }));
+    archive = async () => new Uint8Array(await (await format("application/zip")).arrayBuffer());
+    const text3 = await (await format("text/markdown")).text();
+    markdown = await googleDocListMarkdown(text3, async () => new Uint8Array(await (await format("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).arrayBuffer()));
   } else {
-    let index = 0;
-    for (; ; ) {
-      const found = text3.indexOf(base, index);
-      if (found === -1) break;
-      candidates.push(found);
-      index = found + 1;
-    }
+    query.set("format", "md");
+    if (key2) query.set("resourcekey", key2);
+    if (tab) query.set("tab", tab);
+    const url = `https://docs.google.com/document/d/${encodeURIComponent(id)}/export?${query}`;
+    const exp = await googleExport(runtime2, url, "Docs Markdown export", grant?.token ?? null);
+    archive = async () => {
+      const zipped = new URL(url);
+      zipped.searchParams.set("format", "zip");
+      return (await googleExportBytes(runtime2, zipped.toString(), "Docs HTML archive", grant?.token ?? null)).bytes;
+    };
+    title2 = exp.title;
+    markdown = await googleDocListMarkdown(exp.text, async () => {
+      const word = new URL(url);
+      word.searchParams.set("format", "docx");
+      return (await googleExportBytes(runtime2, word.toString(), "Docs Word export", grant?.token ?? null)).bytes;
+    });
   }
-  const uniqueCandidates = [...new Set(candidates)];
-  for (const length of [80, 40, 20, 10, 0]) {
-    const before = context(beforeText, "before", length);
-    const after = context(afterText, "after", length);
-    const matched = uniqueCandidates.filter((index) => text3.slice(Math.max(0, index - before.length), index) === before && text3.slice(index + base.length, index + base.length + after.length) === after);
-    if (matched.length === 1) return Object.freeze({ start: matched[0], end: matched[0] + base.length });
+  const exported = markdown;
+  markdown = await docImages(markdown, archive);
+  if ((verifyRevision || markdown !== exported) && readRevision) {
+    const end = await (await read("https://docs.googleapis.com/v1/documents/" + encodeURIComponent(id) + "?fields=revisionId")).json();
+    if (end.revisionId !== readRevision) throw new StaleDocRevision(markdown !== exported ? "Google Docs changed during image export; local copy preserved. Sync again." : "Google Docs changed during Markdown export; local copy preserved. Sync again.");
   }
-  throw new Error("Google Docs local edit cannot be mapped to the live document text");
+  const duplicateIdentity = readRevision ? await identityFor(markdown, readRevision) : void 0;
+  return { title: title2, markdown, ...readRevision ? { readRevision } : {}, data: { document_id: id, title: title2, output_path: null, sheet_gid: null, markdown, rows: null, ...duplicateIdentity ? { duplicate_identity: duplicateIdentity, verified_revision: readRevision } : {}, ...markdown.includes("data:image/") ? { original_images: true } : {}, ...readRevision ? { position_revision: readRevision } : {}, ...legacyImages === exported && readRevision ? { verified_revision: readRevision } : {}, ...tab === null ? {} : { document_tab: tab } } };
 }
-async function uploadDocText(runtime2, documentId, key2, tab, baseMarkdown, localMarkdown) {
-  const edits = textEdits(baseMarkdown, localMarkdown);
-  if (edits.some((edit) => editTouchesMarkdownSpan(edit.before, baseMarkdown, edit.base) || editTouchesMarkdownSpan(edit.localBefore, localMarkdown, edit.local))) throw new Error("Google Docs sync cannot preserve formatting in edited text");
-  const editUrl = docEditUrl(documentId, key2, tab);
-  const session = docSession(await googleText(runtime2, editUrl, "Docs editor"));
-  const ranges = edits.map((edit) => ({ edit, range: docTextRange(session.text, edit) })).sort((left, right) => right.range.start - left.range.start);
-  const sid = runtime2.clock.now().getTime().toString(16).padStart(16, "0").slice(-16);
-  const commands2 = ranges.flatMap(({ edit, range }) => [
-    ...range.start === range.end ? [] : [{ ty: "ds", si: range.start + 1, ei: range.end }],
-    ...edit.local === "" ? [] : [{ ty: "is", ibi: range.start + 1, s: markdownText(edit.local) }]
-  ]);
-  const params = new URLSearchParams({ id: documentId, sid, vc: "1", c: "1", w: "1", flr: "0", smv: "2147483647", smb: "[2147483647, AAE=]", token: session.token, ouid: session.ouid, includes_info_params: "true", cros_files: "false", nded: "false", tab });
-  const body2 = new URLSearchParams({ rev: String(session.revision), bundles: JSON.stringify([{ commands: commands2, sid, reqId: 0 }]) });
-  const response = await runtime2.http.request(`https://docs.google.com/document/d/${encodeURIComponent(documentId)}/save?${params}`, { method: "POST", headers: { Cookie: await cookieHeader2(runtime2), "content-type": "application/x-www-form-urlencoded;charset=UTF-8", origin: "https://docs.google.com", referer: editUrl }, body: body2.toString() });
-  if (response.status === 401 || response.status === 403) throw cookieAuthenticationError();
-  if (!response.ok) throw new Error(`Google Docs save failed: HTTP ${response.status}`);
-  const text3 = await response.text();
-  const result = saveResult(text3, "Docs");
-  if (result["revisionRanges"] === void 0) throw new Error("Google Docs save failed: missing revision ranges");
-}
-async function fetchGoogleDocument(runtime2, source) {
-  const documentId = source["document_id"] ?? source.identifier;
-  let sheetGid = null;
-  let exportUrl;
-  let label;
-  if (source["sheet_gid"] !== void 0) {
-    const gid2 = source["sheet_gid"];
-    const query = new URLSearchParams({ format: "csv" });
-    if (gid2 !== null) query.set("gid", gid2);
-    const key2 = resourceKey(source);
-    if (key2 !== null) query.set("resourcekey", key2);
-    exportUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(documentId)}/export?${query}`;
-    label = "Sheets CSV export";
-    sheetGid = gid2;
-  } else if (source.type === "presentation") {
-    const query = new URLSearchParams({ format: "pptx" });
-    const key2 = resourceKey(source);
-    if (key2 !== null) query.set("resourcekey", key2);
-    exportUrl = `https://docs.google.com/presentation/d/${encodeURIComponent(documentId)}/export?${query}`;
-    label = "Slides PPTX export";
-  } else {
-    const query = new URLSearchParams({ format: "md" });
-    const key2 = resourceKey(source);
-    if (key2 !== null) query.set("resourcekey", key2);
-    const tab2 = documentTab(source);
-    if (tab2 !== null) query.set("tab", tab2);
-    exportUrl = `https://docs.google.com/document/d/${encodeURIComponent(documentId)}/export?${query}`;
-    label = "Docs Markdown export";
+async function synchronizeGoogleDocument(runtime2, url, source, base, markdown, observeRemote, requireConditionalWrite = false, retryStaleRevision = true) {
+  const verifyRevision = observeRemote !== void 0 || requireConditionalWrite;
+  let nativeDocument;
+  const retry = () => synchronizeGoogleDocument(runtime2, url, source, base, markdown, observeRemote, requireConditionalWrite, false);
+  let remote;
+  try {
+    remote = await fetchGoogleDocument(runtime2, source, base, (doc) => {
+      nativeDocument = doc;
+    }, verifyRevision);
+  } catch (error) {
+    if (retryStaleRevision && error instanceof StaleDocRevision && verifyRevision) return retry();
+    throw error;
   }
-  if (source.type === "presentation") {
-    const exported2 = await googleExportBytes(runtime2, exportUrl, label);
-    const markdown2 = slidesMarkdown(exported2.bytes);
-    return Object.freeze({ title: exported2.title, markdown: markdown2, data: { document_id: documentId, title: exported2.title, output_path: null, sheet_gid: sheetGid, markdown: markdown2, rows: null, presentation: true } });
-  }
-  const exported = await googleExport(runtime2, exportUrl, label);
-  const rows = source["sheet_gid"] === void 0 ? null : parseCsv(exported.text);
-  const markdown = rows === null ? exported.text : sheetMarkdown(rows);
-  const tab = source["sheet_gid"] === void 0 ? documentTab(source) : null;
-  return Object.freeze({ title: exported.title, markdown, data: { document_id: documentId, title: exported.title, output_path: null, sheet_gid: sheetGid, markdown, rows, ...tab === null ? {} : { document_tab: tab } } });
-}
-async function synchronizeGoogleDocument(runtime2, _url, source, base, markdown) {
-  const remote = await fetchGoogleDocument(runtime2, source);
+  await observeRemote?.(remote);
   if (source.type === "presentation") {
     const baseMarkdown2 = objectValue(base)["markdown"];
     if (typeof baseMarkdown2 !== "string") throw new Error("Google sync base must include markdown");
@@ -18925,7 +21261,7 @@ async function synchronizeGoogleDocument(runtime2, _url, source, base, markdown)
   const baseMarkdown = objectValue(base)["markdown"];
   const label = source["sheet_gid"] === void 0 ? "Google Docs" : "Google Sheets";
   if (typeof baseMarkdown !== "string") throw new Error("Google sync base must include markdown");
-  if (source["sheet_gid"] === void 0 && (docMarkdownEqual(markdown, baseMarkdown) || docMarkdownEqual(markdown, remote.markdown))) return remote;
+  if (source["sheet_gid"] === void 0 && (markdown.trimEnd() === baseMarkdown.trimEnd() || markdown.trimEnd() === remote.markdown.trimEnd())) return { ...remote, wroteRemote: false };
   if (source["sheet_gid"] !== void 0) {
     const baseObject = objectValue(base);
     if (baseObject["rows"] === void 0) {
@@ -18942,19 +21278,57 @@ async function synchronizeGoogleDocument(runtime2, _url, source, base, markdown)
     const formula = cells.find((cell) => formulaLikeCell(cell.value));
     if (formula !== void 0) throw new Error(`Google Sheets sync cannot upload formula-like cell text at row ${formula.row + 1}, column ${formula.column + 1}
 Prefix it with an apostrophe or rewrite it as plain text before syncing.`);
+    if (requireConditionalWrite) throw new Error("Google Sheets cannot condition a save on the revision read. Local draft preserved; apply the edit in Google Sheets.");
     await uploadSheetRows(runtime2, source["document_id"] ?? source.identifier, source["sheet_gid"], resourceKey(source), cells);
-    const uploaded = await fetchGoogleDocument(runtime2, source);
-    if (!rowsEqual(stringRows(objectValue(uploaded.data)["rows"]), localRows)) throw new Error("Google Sheets save verification failed");
-    return uploaded;
+    const uploaded2 = await fetchGoogleDocument(runtime2, source);
+    if (!rowsEqual(stringRows(objectValue(uploaded2.data)["rows"]), localRows)) throw new Error("Google Sheets save verification failed");
+    return uploaded2;
   }
-  if (source["sheet_gid"] === void 0 && docMarkdownEqual(remote.markdown, baseMarkdown)) {
-    if (markdownText(markdown) === markdownText(baseMarkdown)) throw new Error("Google Docs sync cannot upload formatting-only Markdown edits");
-    await uploadDocText(runtime2, source["document_id"] ?? source.identifier, resourceKey(source), documentTab(source) ?? "t.0", baseMarkdown, markdown);
-    const uploaded = await fetchGoogleDocument(runtime2, source);
-    if (!docMarkdownEqual(uploaded.markdown, markdown)) throw new Error("Google Docs save verification failed");
-    return uploaded;
+  if (documentTab(source) === "t.0" && objectValue(base)["document_id"] && !objectValue(base)["document_tab"] && baseMarkdown !== remote.markdown) {
+    throw new Error("Google Docs saved snapshot predates explicit tab selection. Keep the local edits and reconcile them with a fresh download of this tab.");
   }
-  throw new Error(`${label} changed remotely and locally. Resolve the conflict in ${label} or the local Markdown file before syncing again.`);
+  if (baseMarkdown !== remote.markdown && alreadyAppliedPlainLabelMove(baseMarkdown, markdown, remote.markdown)) return { ...remote, wroteRemote: false };
+  const merged = mergeDocBlocks(baseMarkdown, markdown, remote.markdown, nativeDocMarkdownEqual);
+  if (merged === remote.markdown) return { ...remote, wroteRemote: false };
+  const id = source["document_id"] ?? source.identifier;
+  const key2 = resourceKey(source), tab = documentTab(source);
+  const snapshot = objectValue(base);
+  const sameBase = baseMarkdown === remote.markdown || snapshot["verified_revision"] !== void 0 && snapshot["verified_revision"] === objectValue(remote.data)["verified_revision"];
+  const positionRevision = snapshot["document_id"] === id && (snapshot["document_tab"] ?? null) === tab && sameBase ? snapshot["position_revision"] ?? snapshot["verified_revision"] : void 0;
+  let wroteRemote = false, writtenRevision;
+  let native;
+  try {
+    native = await tryUploadDocBlocks(
+      runtime2,
+      id,
+      key2,
+      tab,
+      remote.markdown,
+      merged,
+      async (revision) => {
+        if (remote.readRevision === revision) return remote.markdown;
+        if (remote.readRevision || requireConditionalWrite) throw new StaleDocRevision("Google Docs changed before writing; sync again.");
+        return (await fetchGoogleDocument(runtime2, source)).markdown;
+      },
+      (revision) => {
+        wroteRemote = true;
+        writtenRevision = revision;
+      },
+      typeof positionRevision === "string" ? positionRevision : void 0,
+      duplicateContext(baseMarkdown, markdown, snapshot["position_revision"], snapshot["document_id"] === id && (snapshot["document_tab"] ?? null) === tab ? snapshot["duplicate_identity"] : void 0),
+      nativeDocument
+    );
+  } catch (error) {
+    if (retryStaleRevision && error instanceof StaleDocRevision) return retry();
+    throw error;
+  }
+  if (!native) throw new Error("Google Docs uploads require an OAuth token with drive, drive.file, or both documents and drive.readonly scopes. Set GOOGLE_DOCS_TOKEN_FILE or GOOGLE_FORMS_TOKEN_FILE. Browser login supports downloads only.");
+  const uploaded = await fetchGoogleDocument(runtime2, source, {}, void 0, verifyRevision);
+  if (!nativeDocMarkdownEqual(uploaded.markdown, merged)) throw new Error("Google Docs save verification failed");
+  if (writtenRevision && writtenRevision === uploaded.readRevision) {
+    return { ...uploaded, wroteRemote, data: { ...objectValue(uploaded.data), verified_revision: writtenRevision } };
+  }
+  return { ...uploaded, wroteRemote };
 }
 var googleDocsService = defineService({
   name: "google-docs",
@@ -18972,11 +21346,12 @@ var googleDocsService = defineService({
       return Object.freeze({ service: "google-docs", identifier: `${documentId}#gid=${gid2 ?? "default"}`, type: "spreadsheet", document_id: documentId, sheet_gid: gid2, ...resource_key });
     }
     const tab = urlParam(url, "tab");
-    if (tab !== null && tab !== "" && tab !== "t.0") return Object.freeze({ service: "google-docs", identifier: `${documentId}#tab=${tab}`, type: "document", document_id: documentId, document_tab: tab, ...resource_key });
+    if (tab !== null && tab !== "") return Object.freeze({ service: "google-docs", identifier: `${documentId}#tab=${tab}`, type: "document", document_id: documentId, document_tab: tab, ...resource_key });
     return Object.freeze({ service: "google-docs", identifier: documentId, type: "document", ...resource_key });
   },
   fetch: (runtime2, _url, source) => fetchGoogleDocument(runtime2, source),
-  synchronize: (runtime2, url, source, base, markdown) => synchronizeGoogleDocument(runtime2, url, source, base, markdown)
+  mergeDrafts: (base, editor, shell) => mergeDocBlocks(base, editor, shell),
+  synchronize: (runtime2, url, source, base, markdown, _path, observeRemote, requireConditionalWrite) => synchronizeGoogleDocument(runtime2, url, source, base, markdown, observeRemote, requireConditionalWrite)
 });
 
 // ../provider-google-docs/src/google-forms.ts
@@ -19148,8 +21523,9 @@ var googleDocsProvider = Object.freeze({
 });
 
 // ../provider-notion/src/notion-sync.ts
-var import_node_crypto4 = require("node:crypto");
-var import_node_path5 = require("node:path");
+var import_node_crypto11 = require("node:crypto");
+var import_node_path8 = require("node:path");
+var import_node_url = require("node:url");
 function object4(value) {
   return value;
 }
@@ -19177,8 +21553,8 @@ function formatBlockId(id) {
 function compact(value) {
   return stableJsonCompact(value);
 }
-function hash(value) {
-  return `sha256:${(0, import_node_crypto4.createHash)("sha256").update(compact(value)).digest("hex")}`;
+function hash3(value) {
+  return `sha256:${(0, import_node_crypto11.createHash)("sha256").update(compact(value)).digest("hex")}`;
 }
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -19235,25 +21611,25 @@ function renderMarks(marks) {
   return [...marks].sort((left, right) => priority.get(array(left)[0]) - priority.get(array(right)[0]) || compact(left).localeCompare(compact(right)));
 }
 function normalizeRichText(value) {
-  const output = [];
+  const output2 = [];
   for (const raw of value) {
     const content = text2(raw[0]).replace(/\r\n?/g, "\n");
     if (content === "") continue;
     const marks = raw.length > 1 ? normalizeMarks(raw[1]) : [];
-    if (marks.length > 0 && content.match(/^ +/) !== null) output.push([content.match(/^ +/)[0]]);
+    if (marks.length > 0 && content.match(/^ +/) !== null) output2.push([content.match(/^ +/)[0]]);
     const trimmedContent = marks.length === 0 ? content : content.replace(/^ +| +$/g, "");
     const segment2 = marks.length === 0 ? [trimmedContent] : [trimmedContent, marks];
     if (trimmedContent === "") continue;
-    const previous = output[output.length - 1];
+    const previous = output2[output2.length - 1];
     if (previous !== void 0 && compact(previous[1] ?? []) === compact(segment2[1] ?? [])) previous[0] = `${previous[0]}${trimmedContent}`;
-    else output.push(segment2);
-    if (marks.length > 0 && content.match(/ +$/) !== null) output.push([content.match(/ +$/)[0]]);
+    else output2.push(segment2);
+    if (marks.length > 0 && content.match(/ +$/) !== null) output2.push([content.match(/ +$/)[0]]);
   }
-  while (output.length > 0 && text2(output[0][0]).trim() === "") output.shift();
-  while (output.length > 0 && text2(output[output.length - 1][0]).trim() === "") output.pop();
-  if (output.length > 0) output[0][0] = text2(output[0][0]).replace(/^ +/, "");
-  if (output.length > 0) output[output.length - 1][0] = text2(output[output.length - 1][0]).replace(/ +$/, "");
-  return output;
+  while (output2.length > 0 && text2(output2[0][0]).trim() === "") output2.shift();
+  while (output2.length > 0 && text2(output2[output2.length - 1][0]).trim() === "") output2.pop();
+  if (output2.length > 0) output2[0][0] = text2(output2[0][0]).replace(/^ +/, "");
+  if (output2.length > 0) output2[output2.length - 1][0] = text2(output2[output2.length - 1][0]).replace(/ +$/, "");
+  return output2;
 }
 function parseInline(value) {
   const segments = [];
@@ -19273,10 +21649,10 @@ function parseInline(value) {
       rest = rest.slice(rest.length === 1 ? 1 : 2);
       continue;
     }
-    const link = markdownLink(rest);
-    if (link !== null) {
-      pushMarked(link.label, ["a", link.url]);
-      rest = rest.slice(link.length);
+    const link5 = markdownLink(rest);
+    if (link5 !== null) {
+      pushMarked(link5.label, ["a", link5.url]);
+      rest = rest.slice(link5.length);
       continue;
     }
     const dateSpan = /^<span data-notion-date="([^"]+)">(.*?)<\/span>/.exec(rest);
@@ -19366,44 +21742,51 @@ function parseInline(value) {
 }
 function renderSegment(content, marks) {
   let rendered = marks.some((raw) => raw[0] === "c") ? content : escapeInlineMarkdown(content);
-  let link = null;
+  let link5 = null;
   for (const raw of renderMarks(marks)) {
     const mark = raw;
     if (mark[0] === "c") rendered = inlineCode(rendered);
     else if (mark[0] === "s") rendered = `~~${rendered}~~`;
     else if (mark[0] === "i") rendered = `*${rendered}*`;
     else if (mark[0] === "b") rendered = `**${rendered}**`;
-    else if (mark[0] === "a") link = mark[1];
+    else if (mark[0] === "a") link5 = mark[1];
     else if (mark[0] === "_") rendered = `<u>${rendered}</u>`;
     else if (mark[0] === "h") rendered = `<span data-notion-color="${escapeHtml(mark[1])}">${rendered}</span>`;
     else if (mark[0] === "e") rendered = `<span data-notion-equation="${escapeHtml(mark[1])}">${rendered}</span>`;
     else if (mark[0] === "p" || mark[0] === "u") rendered = `<span data-notion-mention="${mark[0]}" data-notion-id="${escapeHtml(mark[1])}"${mark[0] === "p" ? ` data-notion-space-id="${escapeHtml(mark[2])}"` : ""}>${rendered}</span>`;
     else if (mark[0] === "d") rendered = `<span data-notion-date="${escapeHtml(compact(mark[1]))}">${rendered}</span>`;
   }
-  return link === null ? rendered : `[${rendered}](${link})`;
+  return link5 === null ? rendered : `[${rendered}](${link5})`;
 }
 function renderRichText(value) {
   return normalizeRichText(value).map((segment2) => renderSegment(text2(segment2[0]), segment2[1] ?? [])).join("");
 }
 function renderUserMentions(markdownText3, mentions) {
-  let output = markdownText3;
+  let output2 = markdownText3;
   for (const [userId, handle] of Object.entries(mentions)) {
-    output = output.replace(new RegExp(`<span data-notion-mention="u" data-notion-id="${escapeRegExp(escapeHtml(userId))}">(.*?)</span>`, "g"), (_match, content) => content.replaceAll("\u2023", `@${handle}`));
+    output2 = output2.replace(new RegExp(`<span data-notion-mention="u" data-notion-id="${escapeRegExp(escapeHtml(userId))}">(.*?)</span>`, "g"), (_match, content) => content.replaceAll("\u2023", `@${handle}`));
   }
-  return output;
+  return output2;
 }
 function hydrateUserMentions(markdownText3, mentions) {
-  let output = markdownText3;
+  let output2 = markdownText3;
   for (const [userId, handle] of Object.entries(mentions)) {
-    output = output.replace(new RegExp(`(?<![A-Za-z0-9_])@${escapeRegExp(handle)}(?![A-Za-z0-9_])`, "g"), `<span data-notion-mention="u" data-notion-id="${escapeHtml(userId)}">\u2023</span>`);
+    output2 = output2.replace(new RegExp(`(?<![A-Za-z0-9_])@${escapeRegExp(handle)}(?![A-Za-z0-9_])`, "g"), `<span data-notion-mention="u" data-notion-id="${escapeHtml(userId)}">\u2023</span>`);
   }
-  return output;
+  return output2;
 }
 function baseUserMentions(base) {
   return base["user_mentions"];
 }
 function notionData(pageId, markdown, tree, mentions, emailMentions = {}) {
-  return { page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...mentions === void 0 ? {} : { user_mentions: mentions }, ...Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions } };
+  const embeds = [];
+  const visit = (node) => {
+    const source = object4(node.block["properties"] ?? {})["source"];
+    if (node.block["type"] === "embed" && source !== void 0 && /^attachment:[a-f0-9-]{36}:[^/\\]+\.html?$/i.test(richTextText(source))) embeds.push({ source: richTextText(source), block_id: node.id, space_id: node.block["space_id"] });
+    node.children.forEach(visit);
+  };
+  visit(tree);
+  return { ...embeds.length === 0 ? {} : { html_embeds: embeds }, page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...mentions === void 0 ? {} : { user_mentions: mentions }, ...Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions } };
 }
 function lineIndent(line) {
   return Math.floor(line.match(/^ */)[0].length / 2);
@@ -19437,7 +21820,7 @@ function isTableSeparator(row) {
   return row.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
 }
 function markdownBlockStart(stripped) {
-  return /^(#{1,6})\s+|^[-*]\s+|^\d+\.\s+|^-\s+\[[ xX]\]\s+|^```|^---$|^!\[|^>|^\||^:::/.test(stripped);
+  return /^(#{1,6})\s+|^[-*]\s+|^\d+\.\s+|^-\s+\[[ xX]\]\s+|^```|^---$|^!\[|^>|^\||^:::|^<iframe\s/.test(stripped);
 }
 function escapeBlockMarkdownLine(line) {
   return markdownBlockStart(line) ? `\\${line}` : line;
@@ -19509,6 +21892,28 @@ function parseLines(lines, baseIndent = 0) {
     }
     if (stripped === "---") {
       blocks.push({ type: "divider", content: "", properties: {}, rich_text: [], indent });
+      index += 1;
+      continue;
+    }
+    if (stripped.startsWith("<iframe ")) {
+      const iframe = /^<iframe\s+(.+?)><\/iframe>$/.exec(stripped);
+      if (iframe === null) throw new Error("HTML embeds require a single-line iframe with src, width and height attributes");
+      const attributes = {};
+      const rest = iframe[1].replace(/([\w-]+)=(?:"([^"]*)"|'([^']*)')/g, (_match, name, double, single) => {
+        if (!["src", "width", "height"].includes(name) || attributes[name] !== void 0) throw new Error(`Unsupported iframe attribute: ${name}`);
+        attributes[name] = unescapeHtml(double ?? single);
+        return "";
+      });
+      if (rest.trim() !== "" || !attributes["src"]) throw new Error("HTML embeds require a src attribute");
+      const format = {};
+      for (const dimension of ["width", "height"]) {
+        const value = attributes[dimension];
+        if (value === void 0) continue;
+        if (dimension === "width" && value === "100%") format["block_page_width"] = true;
+        else if (/^[1-9]\d*$/.test(value)) format[`block_${dimension}`] = Number(value);
+        else throw new Error(`Unsupported iframe ${dimension}: ${value}`);
+      }
+      blocks.push({ type: "embed", content: "", properties: { source: attributes["src"], format }, rich_text: [], indent });
       index += 1;
       continue;
     }
@@ -19639,13 +22044,13 @@ function parseLines(lines, baseIndent = 0) {
       blocks.push({ type: snapshot["type"], content: "", properties: { notion_opaque: snapshot }, rich_text: [], indent });
       continue;
     }
-    const paragraph = [stripped];
+    const paragraph2 = [stripped];
     index += 1;
     while (index < lines.length && lines[index].trim() !== "" && !markdownBlockStart(stripIndent(lines[index]))) {
-      paragraph.push(stripIndent(lines[index]));
+      paragraph2.push(stripIndent(lines[index]));
       index += 1;
     }
-    const content = paragraph.join("\n");
+    const content = paragraph2.join("\n");
     blocks.push({ type: "text", content, properties: {}, rich_text: parseInline(content), indent });
   }
   return blocks;
@@ -19653,8 +22058,8 @@ function parseLines(lines, baseIndent = 0) {
 function parseNotionMarkdown(markdown) {
   return parseLines(markdown.replace(/^\ufeff/, "").split("\n"));
 }
-function tableRowCells(block, columnOrder) {
-  const cells = object4(block.properties["cells"]);
+function tableRowCells(block2, columnOrder) {
+  const cells = object4(block2.properties["cells"]);
   if (columnOrder === void 0) return cells;
   const localColumns = Object.keys(cells);
   return Object.fromEntries(columnOrder.map((column, index) => [column, cells[localColumns[index]]]));
@@ -19665,57 +22070,64 @@ function tableColumnOrder(remote, local) {
   const remoteColumns = object4(remote["format"])["table_block_column_order"];
   const used = /* @__PURE__ */ new Set();
   return localColumns.map((column, index) => {
-    const value = index < remoteColumns.length ? remoteColumns[index] : used.has(column) ? `column_${index}_${(0, import_node_crypto4.randomUUID)().replaceAll("-", "")}` : column;
+    const value = index < remoteColumns.length ? remoteColumns[index] : used.has(column) ? `column_${index}_${(0, import_node_crypto11.randomUUID)().replaceAll("-", "")}` : column;
     used.add(value);
     return value;
   });
 }
-function parserBlockToNotionBlock(block, id, parentId, parentTable, spaceId, userId, currentTime, columnOrder) {
-  const base = { id, type: block.type, space_id: spaceId, parent_id: parentId, parent_table: parentTable, alive: true, created_time: currentTime, created_by_table: "notion_user", created_by_id: userId, last_edited_time: currentTime, last_edited_by_table: "notion_user", last_edited_by_id: userId };
-  if (block.properties["notion_opaque"] !== void 0) return { ...object4(block.properties["notion_opaque"]), ...base };
-  if (block.type === "divider") return base;
-  if (block.type === "toggle") return { ...base, type: "text", properties: { title: block.rich_text }, format: { toggleable: true } };
-  if (block.type === "code") return { ...base, properties: { title: [[block.content]], language: [[block.properties["language"]]] } };
-  if (block.type === "to_do") return { ...base, properties: { title: block.rich_text, checked: [[block.properties["checked"] === true ? "Yes" : "No"]] } };
-  if (block.type === "image") return { ...base, properties: { source: [[block.properties["source"]]], alt_text: [[block.properties["alt_text"]]], ...block.properties["caption"] === void 0 ? {} : { caption: block.properties["caption"] } } };
-  if (block.type === "table") return { ...base, properties: {}, format: { table_block_column_order: columnOrder ?? block.properties["column_ids"], table_block_column_header: block.properties["has_header"], table_block_row_header: block.properties["has_row_header"] } };
-  if (block.type === "table_row") return { ...base, properties: tableRowCells(block, columnOrder) };
-  if (block.type === "column_list" || block.type === "transclusion_container") return { ...base, properties: {} };
-  if (block.type === "column") return { ...base, properties: {}, ...block.properties["format"] === void 0 ? {} : { format: block.properties["format"] } };
-  if (block.type === "callout") return { ...base, properties: { title: block.rich_text }, ...block.properties["format"] === void 0 ? {} : { format: block.properties["format"] } };
-  if (["header", "sub_header", "sub_sub_header"].includes(block.type)) return { ...base, properties: { title: block.rich_text }, ...block.properties["format"] === void 0 ? {} : { format: block.properties["format"] } };
-  return { ...base, properties: { title: block.rich_text } };
+function parserBlockToNotionBlock(block2, id, parentId, parentTable, spaceId, userId, currentTime, columnOrder) {
+  const base = { id, type: block2.type, space_id: spaceId, parent_id: parentId, parent_table: parentTable, alive: true, created_time: currentTime, created_by_table: "notion_user", created_by_id: userId, last_edited_time: currentTime, last_edited_by_table: "notion_user", last_edited_by_id: userId };
+  if (block2.properties["notion_opaque"] !== void 0) return { ...object4(block2.properties["notion_opaque"]), ...base };
+  if (block2.type === "divider") return base;
+  if (block2.type === "toggle") return { ...base, type: "text", properties: { title: block2.rich_text }, format: { toggleable: true } };
+  if (block2.type === "code") return { ...base, properties: { title: [[block2.content]], language: [[block2.properties["language"]]] } };
+  if (block2.type === "to_do") return { ...base, properties: { title: block2.rich_text, checked: [[block2.properties["checked"] === true ? "Yes" : "No"]] } };
+  if (block2.type === "embed") {
+    const source = block2.properties["source"];
+    return { ...base, properties: { source: [[source]] }, format: block2.properties["format"], ...source.startsWith("attachment:") ? { file_ids: [source.split(":")[1]] } : {} };
+  }
+  if (block2.type === "image") return { ...base, properties: { source: [[block2.properties["source"]]], alt_text: [[block2.properties["alt_text"]]], ...block2.properties["caption"] === void 0 ? {} : { caption: block2.properties["caption"] } } };
+  if (block2.type === "table") return { ...base, properties: {}, format: { table_block_column_order: columnOrder ?? block2.properties["column_ids"], table_block_column_header: block2.properties["has_header"], table_block_row_header: block2.properties["has_row_header"] } };
+  if (block2.type === "table_row") return { ...base, properties: tableRowCells(block2, columnOrder) };
+  if (block2.type === "column_list" || block2.type === "transclusion_container") return { ...base, properties: {} };
+  if (block2.type === "column") return { ...base, properties: {}, ...block2.properties["format"] === void 0 ? {} : { format: block2.properties["format"] } };
+  if (block2.type === "callout") return { ...base, properties: { title: block2.rich_text }, ...block2.properties["format"] === void 0 ? {} : { format: block2.properties["format"] } };
+  if (["header", "sub_header", "sub_sub_header"].includes(block2.type)) return { ...base, properties: { title: block2.rich_text }, ...block2.properties["format"] === void 0 ? {} : { format: block2.properties["format"] } };
+  return { ...base, properties: { title: block2.rich_text } };
 }
-function buildNotionCreateOperations(blocks, pageId, spaceId, userId, currentTime, createId = () => (0, import_node_crypto4.randomUUID)(), initialTableColumnOrder) {
+function buildNotionCreateOperations(blocks, pageId, spaceId, userId, currentTime, createId = () => (0, import_node_crypto11.randomUUID)(), initialTableColumnOrder) {
   const operations = [];
   const topLevelIds = [];
   const lastAtIndent = /* @__PURE__ */ new Map();
   const lastChildByParent = /* @__PURE__ */ new Map();
   let lastTableId = null;
   let tableColumnOrder2 = initialTableColumnOrder;
-  for (const block of blocks) {
+  for (const block2 of blocks) {
     const blockId = formatBlockId(createId().replaceAll("-", ""));
     let parentId = pageId;
-    if (block.type === "table_row") parentId = lastTableId;
-    else if (block.indent > 0) {
-      const parent = lastAtIndent.get(block.indent - 1);
-      if (parent === void 0) throw new Error(`Indented Notion Markdown block has no parent at indent ${block.indent - 1}`);
+    if (block2.type === "table_row") parentId = lastTableId;
+    else if (block2.indent > 0) {
+      const parent = lastAtIndent.get(block2.indent - 1);
+      if (parent === void 0) throw new Error(`Indented Notion Markdown block has no parent at indent ${block2.indent - 1}`);
       parentId = parent;
     }
-    if (block.type !== "table_row" && block.indent === 0) topLevelIds.push(blockId);
+    if (block2.type !== "table_row" && block2.indent === 0) topLevelIds.push(blockId);
     const parentTable = "block";
-    operations.push({ pointer: pointer(blockId, spaceId), path: [], command: "set", args: parserBlockToNotionBlock(block, blockId, parentId, parentTable, spaceId, userId, currentTime, block.type === "table_row" ? tableColumnOrder2 : void 0) });
+    operations.push({ pointer: pointer(blockId, spaceId), path: [], command: "set", args: parserBlockToNotionBlock(block2, blockId, parentId, parentTable, spaceId, userId, currentTime, block2.type === "table_row" ? tableColumnOrder2 : void 0) });
     const after = lastChildByParent.get(parentId);
     operations.push({ pointer: pointer(parentId, spaceId), path: ["content"], command: after === void 0 ? "listBefore" : "listAfter", args: after === void 0 ? { id: blockId } : { id: blockId, after } });
     lastChildByParent.set(parentId, blockId);
-    if (["bulleted_list", "numbered_list", "to_do", "quote", "callout", "toggle", "header", "sub_header", "sub_sub_header", "table", "page", "column_list", "column", "transclusion_container"].includes(block.type)) lastAtIndent.set(block.indent, blockId);
-    if (block.type === "table") {
+    if (["bulleted_list", "numbered_list", "to_do", "quote", "callout", "toggle", "header", "sub_header", "sub_sub_header", "table", "page", "column_list", "column", "transclusion_container"].includes(block2.type)) lastAtIndent.set(block2.indent, blockId);
+    if (block2.type === "table") {
       lastTableId = blockId;
-      tableColumnOrder2 = block.properties["column_ids"];
+      tableColumnOrder2 = block2.properties["column_ids"];
     }
   }
   if (operations.length > 0) operations.push({ pointer: pointer(pageId, spaceId), path: ["last_edited_time"], command: "set", args: currentTime });
   return { operations, topLevelIds };
+}
+function embedDimensions(format) {
+  return Object.fromEntries(Object.entries(format).filter(([key2, value]) => ["block_width", "block_height"].includes(key2) || key2 === "block_page_width" && value === true));
 }
 function canonicalBlock(value, columnOrder) {
   const type = value["type"];
@@ -19724,31 +22136,33 @@ function canonicalBlock(value, columnOrder) {
   if (type === "to_do") return { type, title: normalizeRichText(object4(value["properties"])["title"]), checked: object4(value["properties"])["checked"] ?? [["No"]] };
   if (type === "table") return { type, column_count: object4(value["format"])["table_block_column_order"].length };
   if (type === "table_row") return { type, cells: columnOrder.map((column) => normalizeRichText(object4(value["properties"])[column] ?? [])) };
-  if (type === "image") return { type, source: object4(value["properties"])["source"], alt_text: object4(value["properties"])["alt_text"], caption: object4(value["properties"])["caption"] ?? null };
+  if (type === "embed") return { type, source: object4(value["properties"] ?? {})["source"] ?? null, format: embedDimensions(object4(value["format"] ?? {})) };
+  if (type === "image") return { type, source: object4(value["properties"])["source"], alt_text: object4(value["properties"])["alt_text"] ?? [[""]], caption: object4(value["properties"])["caption"] ?? null };
   if (["divider", "column_list", "transclusion_container"].includes(type)) return { type };
   if (type === "column") return { type, column_ratio: object4(value["format"] ?? {})["column_ratio"] ?? null };
   if (["header", "sub_header", "sub_sub_header"].includes(type)) return { type, title: normalizeRichText(object4(value["properties"] ?? { title: [] })["title"] ?? []), toggleable: object4(value["format"] ?? {})["toggleable"] === true };
   return { type, title: normalizeRichText(object4(value["properties"] ?? { title: [] })["title"] ?? []) };
 }
-function canonicalParserBlock(block, columnOrder) {
-  if (block.properties["notion_opaque"] !== void 0) return canonicalBlock(object4(block.properties["notion_opaque"]), columnOrder);
-  if (block.type === "header" || block.type === "sub_header" || block.type === "sub_sub_header") return { type: block.type, title: normalizeRichText(block.rich_text), toggleable: object4(block.properties["format"] ?? {})["toggleable"] === true };
-  if (block.type === "text" || block.type === "bulleted_list" || block.type === "numbered_list" || block.type === "quote" || block.type === "callout" || block.type === "toggle") return { type: block.type, title: normalizeRichText(block.rich_text) };
-  if (block.type === "code") return { type: "code", title: normalizeRichText([[block.content]]), language: [[block.properties["language"]]] };
-  if (block.type === "to_do") return { type: "to_do", title: normalizeRichText(block.rich_text), checked: [[block.properties["checked"] === true ? "Yes" : "No"]] };
-  if (block.type === "table") return { type: "table", column_count: block.properties["column_ids"].length };
-  if (block.type === "table_row") {
-    const cells = tableRowCells(block, columnOrder);
+function canonicalParserBlock(block2, columnOrder) {
+  if (block2.properties["notion_opaque"] !== void 0) return canonicalBlock(object4(block2.properties["notion_opaque"]), columnOrder);
+  if (block2.type === "header" || block2.type === "sub_header" || block2.type === "sub_sub_header") return { type: block2.type, title: normalizeRichText(block2.rich_text), toggleable: object4(block2.properties["format"] ?? {})["toggleable"] === true };
+  if (block2.type === "text" || block2.type === "bulleted_list" || block2.type === "numbered_list" || block2.type === "quote" || block2.type === "callout" || block2.type === "toggle") return { type: block2.type, title: normalizeRichText(block2.rich_text) };
+  if (block2.type === "code") return { type: "code", title: normalizeRichText([[block2.content]]), language: [[block2.properties["language"]]] };
+  if (block2.type === "to_do") return { type: "to_do", title: normalizeRichText(block2.rich_text), checked: [[block2.properties["checked"] === true ? "Yes" : "No"]] };
+  if (block2.type === "table") return { type: "table", column_count: block2.properties["column_ids"].length };
+  if (block2.type === "table_row") {
+    const cells = tableRowCells(block2, columnOrder);
     return { type: "table_row", cells: columnOrder.map((column) => normalizeRichText(cells[column] ?? [])) };
   }
-  if (block.type === "image") return { type: "image", source: [[block.properties["source"]]], alt_text: [[block.properties["alt_text"]]], caption: block.properties["caption"] ?? null };
-  if (block.type === "page" || block.type === "equation") return { type: block.type, title: normalizeRichText(block.rich_text) };
-  if (block.type === "column") return { type: "column", column_ratio: object4(block.properties["format"] ?? {})["column_ratio"] ?? null };
-  if (block.type === "column_list" || block.type === "transclusion_container") return { type: block.type };
-  return { type: block.type };
+  if (block2.type === "embed") return { type: "embed", source: [[block2.properties["source"]]], format: block2.properties["format"] };
+  if (block2.type === "image") return { type: "image", source: [[block2.properties["source"]]], alt_text: [[block2.properties["alt_text"]]], caption: block2.properties["caption"] ?? null };
+  if (block2.type === "page" || block2.type === "equation") return { type: block2.type, title: normalizeRichText(block2.rich_text) };
+  if (block2.type === "column") return { type: "column", column_ratio: object4(block2.properties["format"] ?? {})["column_ratio"] ?? null };
+  if (block2.type === "column_list" || block2.type === "transclusion_container") return { type: block2.type };
+  return { type: block2.type };
 }
-function notionBlockContentHash(block, columnOrder) {
-  return hash("rich_text" in block ? canonicalParserBlock(block, columnOrder) : canonicalBlock(block, columnOrder));
+function notionBlockContentHash(block2, columnOrder) {
+  return hash3("rich_text" in block2 ? canonicalParserBlock(block2, columnOrder) : canonicalBlock(block2, columnOrder));
 }
 function sidecarBlocksFromNotionTree(tree) {
   const blocks = [];
@@ -19764,19 +22178,19 @@ function sidecarBlocksFromNotionTree(tree) {
 function localTree(blocks) {
   const roots = [];
   const stack = [{ indent: -1, children: roots }];
-  for (const block of blocks) {
-    const node = { block, children: [] };
-    while (stack[stack.length - 1].indent >= block.indent) stack.pop();
+  for (const block2 of blocks) {
+    const node = { block: block2, children: [] };
+    while (stack[stack.length - 1].indent >= block2.indent) stack.pop();
     stack[stack.length - 1].children.push(node);
-    if (["bulleted_list", "numbered_list", "to_do", "quote", "callout", "toggle", "header", "sub_header", "sub_sub_header", "table", "page", "column_list", "column", "transclusion_container"].includes(block.type)) stack.push({ indent: block.indent, children: node.children });
+    if (["bulleted_list", "numbered_list", "to_do", "quote", "callout", "toggle", "header", "sub_header", "sub_sub_header", "table", "page", "column_list", "column", "transclusion_container"].includes(block2.type)) stack.push({ indent: block2.indent, children: node.children });
   }
   return roots;
 }
 function outputNode(node, remoteNode, parentId, remote, currentTime, columnOrder) {
-  const id = remoteNode?.id ?? formatBlockId((0, import_node_crypto4.randomUUID)().replaceAll("-", ""));
-  const block = parserBlockToNotionBlock(node.block, id, parentId, "block", remote.spaceId, remote.userId, currentTime, node.block.type === "table" ? tableColumnOrder(remoteNode?.block, node.block) : node.block.type === "table_row" ? columnOrder : void 0);
-  const nextColumnOrder = block["type"] === "table" ? object4(block["format"])["table_block_column_order"] : columnOrder;
-  return { id, block, children: node.children.map((child, index) => outputNode(child, remoteNode?.children[index], id, remote, currentTime, nextColumnOrder)) };
+  const id = remoteNode?.id ?? formatBlockId((0, import_node_crypto11.randomUUID)().replaceAll("-", ""));
+  const block2 = parserBlockToNotionBlock(node.block, id, parentId, "block", remote.spaceId, remote.userId, currentTime, node.block.type === "table" ? tableColumnOrder(remoteNode?.block, node.block) : node.block.type === "table_row" ? columnOrder : void 0);
+  const nextColumnOrder = block2["type"] === "table" ? object4(block2["format"])["table_block_column_order"] : columnOrder;
+  return { id, block: block2, children: node.children.map((child, index) => outputNode(child, remoteNode?.children[index], id, remote, currentTime, nextColumnOrder)) };
 }
 function emitUpdates(remote, local, blockId, spaceId, columnOrder) {
   const operations = [];
@@ -19793,7 +22207,8 @@ function emitUpdates(remote, local, blockId, spaceId, columnOrder) {
   } else {
     for (const key2 of Object.keys(nextProperties)) if (compact(remoteProperties[key2] ?? null) !== compact(nextProperties[key2])) operations.push({ pointer: pointer(blockId, spaceId), path: ["properties", key2], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: nextProperties[key2] } } });
   }
-  const nextFormat = object4(args["format"] ?? {});
+  if (local.type === "embed" && compact(remote["file_ids"] ?? []) !== compact(args["file_ids"] ?? [])) operations.push({ pointer: pointer(blockId, spaceId), path: ["file_ids"], command: "set", args: [.../* @__PURE__ */ new Set([...remote["file_ids"] ?? [], ...args["file_ids"] ?? []])] });
+  const nextFormat = local.type === "embed" ? { ...Object.fromEntries(Object.entries(object4(remote["format"] ?? {})).filter(([key2]) => !["block_width", "block_height", "block_page_width"].includes(key2))), ...object4(args["format"] ?? {}) } : object4(args["format"] ?? {});
   if ((typeChanged || args["format"] !== void 0 || remote["format"] !== void 0) && compact(remote["format"] ?? {}) !== compact(nextFormat)) operations.push({ pointer: pointer(blockId, spaceId), path: ["format"], command: "set", args: nextFormat });
   return operations;
 }
@@ -19903,7 +22318,7 @@ function diffNotionBlockTrees(remoteTree, localBlocks, _sidecarBlocks, ambient) 
   return { operations, summary };
 }
 function renderNode(tree, indent, parentType = "", download = false) {
-  const prefix = "  ".repeat(indent);
+  const prefix2 = "  ".repeat(indent);
   const type = tree.block["type"] === "text" && object4(tree.block["format"] ?? {})["toggleable"] === true ? "toggle" : tree.block["type"];
   const children = () => tree.children.flatMap((child) => renderNode(child, indent + 1, type, download));
   const properties = object4(tree.block["properties"] ?? {});
@@ -19911,52 +22326,56 @@ function renderNode(tree, indent, parentType = "", download = false) {
   const format = object4(tree.block["format"] ?? {});
   if (["header", "sub_header", "sub_sub_header"].includes(type)) {
     const marker = type === "header" ? "#" : type === "sub_header" ? "##" : "###";
-    return [`${prefix}${marker} ${title2}${format["toggleable"] === true ? " {toggle}" : ""}`, ...children()];
+    return [`${prefix2}${marker} ${title2}${format["toggleable"] === true ? " {toggle}" : ""}`, ...children()];
   }
   if (type === "bulleted_list") {
     const lines = title2.split("\n");
-    return [`${prefix}- ${lines[0]}`, ...lines.slice(1).map((line) => `${prefix}  ${escapeBlockMarkdownLine(line)}`), ...children()];
+    return [`${prefix2}- ${lines[0]}`, ...lines.slice(1).map((line) => `${prefix2}  ${escapeBlockMarkdownLine(line)}`), ...children()];
   }
   if (type === "numbered_list") {
     const lines = title2.split("\n");
-    return [`${prefix}1. ${lines[0]}`, ...lines.slice(1).map((line) => `${prefix}   ${escapeBlockMarkdownLine(line)}`), ...children()];
+    return [`${prefix2}1. ${lines[0]}`, ...lines.slice(1).map((line) => `${prefix2}   ${escapeBlockMarkdownLine(line)}`), ...children()];
   }
   if (type === "to_do") {
     const checked = richTextText(properties["checked"] ?? [["No"]]) === "Yes";
-    if (title2 === "") return [`${prefix}:::to-do`, `${prefix}:::checked ${JSON.stringify(checked)}`, prefix, ...children(), `${prefix}:::`];
+    if (title2 === "") return [`${prefix2}:::to-do`, `${prefix2}:::checked ${JSON.stringify(checked)}`, prefix2, ...children(), `${prefix2}:::`];
     const lines = title2.split("\n");
-    return [`${prefix}- [${checked ? "x" : " "}] ${lines[0]}`, ...lines.slice(1).map((line) => `${prefix}  ${escapeBlockMarkdownLine(line)}`), ...children()];
+    return [`${prefix2}- [${checked ? "x" : " "}] ${lines[0]}`, ...lines.slice(1).map((line) => `${prefix2}  ${escapeBlockMarkdownLine(line)}`), ...children()];
   }
-  if (type === "quote") return [...title2.split("\n").map((line) => `${prefix}> ${escapeBlockMarkdownLine(line)}`), ...children()];
-  if (type === "divider") return [`${prefix}---`];
+  if (type === "quote") return [...title2.split("\n").map((line) => `${prefix2}> ${escapeBlockMarkdownLine(line)}`), ...children()];
+  if (type === "divider") return [`${prefix2}---`];
   if (type === "code") {
-    const code = richTextText(properties["title"]);
-    const longest = Math.max(0, ...[...code.matchAll(/`+/g)].map((match) => match[0].length));
+    const code3 = richTextText(properties["title"]);
+    const longest = Math.max(0, ...[...code3.matchAll(/`+/g)].map((match) => match[0].length));
     const fence = "`".repeat(Math.max(3, longest + 1));
     const language = richTextText(properties["language"]).replace("Plain Text", "");
-    return [`${prefix}${fence}${language}`, ...code.split("\n").map((line) => `${prefix}${line}`), `${prefix}${fence}`];
+    return [`${prefix2}${fence}${language}`, ...code3.split("\n").map((line) => `${prefix2}${line}`), `${prefix2}${fence}`];
   }
-  if (type === "image") return [`${prefix}![${escapeInlineMarkdown(richTextText(properties["alt_text"] ?? []))}](${encodeURI(richTextText(properties["source"]))})`];
-  if (type === "equation") return [`${prefix}:::equation`, ...title2.split("\n").map((line) => `${prefix}${line}`), `${prefix}:::`];
-  if (type === "page") return [`${prefix}:::page`, `${prefix}${title2}`, ...children(), `${prefix}:::`];
-  if (type === "column_list") return [`${prefix}:::columns`, ...children(), `${prefix}:::`];
-  if (type === "column") return [`${prefix}:::column`, ...format["column_ratio"] === void 0 ? [] : [`${prefix}${format["column_ratio"]}`], ...children(), `${prefix}:::`];
-  if (type === "transclusion_container") return [`${prefix}:::synced`, ...children(), `${prefix}:::`];
-  if (type === "callout" || type === "toggle") return [`${prefix}:::${type}`, `${prefix}${title2}`, ...children(), `${prefix}:::`];
+  if (type === "embed" && properties["source"] !== void 0 && /^attachment:[a-f0-9-]{36}:[^/\\]+\.html?$/i.test(richTextText(properties["source"]))) {
+    const width = format["block_page_width"] === true ? "100%" : format["block_width"];
+    return [`${prefix2}<iframe src="${escapeHtml(richTextText(properties["source"]))}"${width === void 0 ? "" : ` width="${width}"`}${format["block_height"] === void 0 ? "" : ` height="${format["block_height"]}"`}></iframe>`];
+  }
+  if (type === "image") return [`${prefix2}![${escapeInlineMarkdown(richTextText(properties["alt_text"] ?? []))}](${encodeURI(richTextText(properties["source"]))})`];
+  if (type === "equation") return [`${prefix2}:::equation`, ...title2.split("\n").map((line) => `${prefix2}${line}`), `${prefix2}:::`];
+  if (type === "page") return [`${prefix2}:::page`, `${prefix2}${title2}`, ...children(), `${prefix2}:::`];
+  if (type === "column_list") return [`${prefix2}:::columns`, ...children(), `${prefix2}:::`];
+  if (type === "column") return [`${prefix2}:::column`, ...format["column_ratio"] === void 0 ? [] : [`${prefix2}${format["column_ratio"]}`], ...children(), `${prefix2}:::`];
+  if (type === "transclusion_container") return [`${prefix2}:::synced`, ...children(), `${prefix2}:::`];
+  if (type === "callout" || type === "toggle") return [`${prefix2}:::${type}`, `${prefix2}${title2}`, ...children(), `${prefix2}:::`];
   if (type === "table") {
     const columns = object4(tree.block["format"])["table_block_column_order"];
     const rows = tree.children.map((child) => columns.map((column) => renderRichText(object4(child.block["properties"] ?? {})[column] ?? []).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/<br>/g, "\\<br>").replace(/\n/g, "<br>")));
-    return rows.flatMap((row, index) => index === 0 ? [`${prefix}| ${row.join(" | ")} |`, `${prefix}| ${columns.map(() => "---").join(" | ")} |`] : [`${prefix}| ${row.join(" | ")} |`]);
+    return rows.flatMap((row, index) => index === 0 ? [`${prefix2}| ${row.join(" | ")} |`, `${prefix2}| ${columns.map(() => "---").join(" | ")} |`] : [`${prefix2}| ${row.join(" | ")} |`]);
   }
   if (type !== "text") {
-    const opaque = [`${prefix}:::notion-opaque`, ...stableJsonPretty(tree.block).split("\n").map((line) => `${prefix}${line}`), `${prefix}:::`];
-    if (tree.block["format"] !== void 0) return [`${prefix}:::notion-format`, `${prefix}:::format ${compact(tree.block["format"])}`, ...opaque, `${prefix}:::`];
+    const opaque = [`${prefix2}:::notion-opaque`, ...stableJsonPretty(tree.block).split("\n").map((line) => `${prefix2}${line}`), `${prefix2}:::`];
+    if (tree.block["format"] !== void 0) return [`${prefix2}:::notion-format`, `${prefix2}:::format ${compact(tree.block["format"])}`, ...opaque, `${prefix2}:::`];
     return opaque;
   }
   const nested = download ? children() : [];
-  if (title2 === "") return [`${prefix}:::text`, `${prefix}:::`, ...nested];
-  if (["bulleted_list", "numbered_list", "to_do"].includes(parentType)) return [`${prefix}:::text`, ...title2.split("\n").map((line) => `${prefix}${line}`), `${prefix}:::`, ...nested];
-  return [...title2.split("\n").map((line) => `${prefix}${escapeBlockMarkdownLine(line)}`), ...nested];
+  if (title2 === "") return [`${prefix2}:::text`, `${prefix2}:::`, ...nested];
+  if (["bulleted_list", "numbered_list", "to_do"].includes(parentType)) return [`${prefix2}:::text`, ...title2.split("\n").map((line) => `${prefix2}${line}`), `${prefix2}:::`, ...nested];
+  return [...title2.split("\n").map((line) => `${prefix2}${escapeBlockMarkdownLine(line)}`), ...nested];
 }
 function renderNotionTreeToMarkdown(tree, mentions, emailMentions = {}, download = false) {
   const title2 = renderRichText(object4(tree.block["properties"])["title"]);
@@ -19966,20 +22385,20 @@ function renderNotionTreeToMarkdown(tree, mentions, emailMentions = {}, download
     ...renderNode(child, 0, "", download)
   ]);
   let markdown = [`# ${title2}`, ...body2.length === 0 ? [] : ["", ...body2]].join("\n").trim();
-  for (const [id, link] of Object.entries(emailMentions)) markdown = markdown.replace(new RegExp(`<span data-notion-mention="u" data-notion-id="${escapeRegExp(escapeHtml(id))}">.*?</span>`, "g"), () => link);
+  for (const [id, link5] of Object.entries(emailMentions)) markdown = markdown.replace(new RegExp(`<span data-notion-mention="u" data-notion-id="${escapeRegExp(escapeHtml(id))}">.*?</span>`, "g"), () => link5);
   return mentions === void 0 ? markdown : renderUserMentions(markdown, mentions);
 }
 async function notionPost(runtime2, path, cookie, body2, headers) {
   const url = `https://www.notion.so/api/v3/${path}`;
   const init = { method: "POST", headers: { cookie, "content-type": "application/json", "notion-client-version": "23.13.0.4595", "user-agent": "Mozilla/5.0", ...headers }, body: JSON.stringify(body2) };
-  const read = ["getActivityLog", "getRecordValues", "getSpaces", "getVisibleUsers", "syncRecordValues"].includes(path);
+  const read = ["getActivityLog", "getRecordValues", "getSpaces", "getVisibleUsers", "search", "syncRecordValues"].includes(path);
   for (let attempt = 0; ; attempt++) {
     const response = await runtime2.http.request(url, init);
     if (response.ok) return await response.json();
     const delay2 = response.headers.get("retry-after");
     if (response.status !== 429 || !read || attempt === 3 || delay2 === null || !/^\d+$/.test(delay2) || Number(delay2) > 120) throw new Error(`POST ${path} failed: ${response.status} ${await response.text()}`);
     await response.body?.cancel();
-    await new Promise((resolve5) => setTimeout(resolve5, Number(delay2) * 1e3));
+    await new Promise((resolve8) => setTimeout(resolve8, Number(delay2) * 1e3));
   }
 }
 async function resolveNotionEmailMentions(runtime2, blocks, cookie, spaceId, headers, mentions) {
@@ -19990,30 +22409,30 @@ async function resolveNotionEmailMentions(runtime2, blocks, cookie, spaceId, hea
       else for (const child of value) visit(child);
     } else if (value !== null && typeof value === "object") for (const child of Object.values(value)) visit(child);
   };
-  for (const block of blocks) {
-    if (block.type === "code" || block.properties["notion_opaque"] !== void 0) continue;
-    visit(block.rich_text);
-    visit(block.properties);
+  for (const block2 of blocks) {
+    if (block2.type === "code" || block2.properties["notion_opaque"] !== void 0) continue;
+    visit(block2.rich_text);
+    visit(block2.properties);
   }
   if (segments.length === 0) return;
   const response = await notionPost(runtime2, "getVisibleUsers", cookie, { spaceId }, headers);
   const users = response["users"];
   for (const segment2 of segments) {
     const marks = segment2[1];
-    const link = marks.find((mark) => mark[0] === "a" && mark[1].startsWith("mailto:"));
-    const email = decodeURIComponent(link[1].slice(7));
+    const link5 = marks.find((mark) => mark[0] === "a" && mark[1].startsWith("mailto:"));
+    const email = decodeURIComponent(link5[1].slice(7));
     if (!/^[^@\s?]+@[^@\s?]+$/.test(email)) throw new Error(`Invalid mention email: ${email}`);
     const matches = users.filter((user) => user["aliases"]?.some((alias) => alias.toLowerCase() === email.toLowerCase()));
     if (matches.length !== 1) throw new Error(`Expected one Notion user for ${email}, found ${matches.length}`);
     const id = matches[0]["userId"];
     mentions[id] = `[${escapeInlineMarkdown(segment2[0])}](mailto:${email})`;
     segment2[0] = "\u2023";
-    link[0] = "u";
-    link[1] = id;
+    link5[0] = "u";
+    link5[1] = id;
   }
 }
 async function fetchComments(runtime2, tree, spaceId, cookie, headers) {
-  const records = { discussion: /* @__PURE__ */ new Map(), comment: /* @__PURE__ */ new Map(), notion_user: /* @__PURE__ */ new Map() };
+  const records = { discussion: /* @__PURE__ */ new Map(), comment: /* @__PURE__ */ new Map(), notion_user: /* @__PURE__ */ new Map(), bot: /* @__PURE__ */ new Map() };
   let startingAfterId;
   while (true) {
     const data = await notionPost(runtime2, "getActivityLog", cookie, { spaceId, navigableBlock: { id: tree.id }, limit: 100, ...startingAfterId === void 0 ? {} : { startingAfterId } }, headers);
@@ -20030,26 +22449,26 @@ async function fetchComments(runtime2, tree, spaceId, cookie, headers) {
     if (activityIds.length < 100) break;
     startingAfterId = activityIds[activityIds.length - 1];
   }
-  const blockIds = new Set(sidecarBlocksFromNotionTree(tree).map((block) => block.id));
+  const blockIds = new Set(sidecarBlocksFromNotionTree(tree).map((block2) => block2.id));
   const discussions = [...records["discussion"].values()].filter((discussion) => blockIds.has(discussion["parent_id"]) && discussion["alive"] !== false);
-  for (const table of ["comment", "notion_user"]) {
-    const ids = table === "comment" ? discussions.flatMap((discussion) => discussion["comments"]) : [...records["comment"].values()].filter((comment) => comment["alive"] === true).map((comment) => comment["created_by_id"]);
-    const missing = [...new Set(ids)].filter((id) => !records[table].has(id));
-    if (missing.length === 0) continue;
-    const data = await notionPost(runtime2, "getRecordValues", cookie, { requests: missing.map((id) => ({ table, id })) }, headers);
-    for (const [index, result] of data["results"].entries()) records[table].set(missing[index], object4(result["value"]));
+  for (const table of ["comment", "notion_user", "bot"]) {
+    const ids = table === "comment" ? discussions.flatMap((discussion) => discussion["comments"]) : [...records["comment"].values()].filter((comment) => comment["alive"] === true && (comment["created_by_table"] ?? "notion_user") === table).map((comment) => comment["created_by_id"]);
+    const missing3 = [...new Set(ids)].filter((id) => !records[table].has(id));
+    if (missing3.length === 0) continue;
+    const data = await notionPost(runtime2, "getRecordValues", cookie, { requests: missing3.map((id) => ({ table, id })) }, headers);
+    for (const [index, result] of data["results"].entries()) records[table].set(missing3[index], object4(result["value"]));
   }
-  return renderComments(tree.id, discussions, records["comment"], records["notion_user"]);
+  return renderComments(tree.id, discussions, records["comment"], new Map([...records["notion_user"], ...records["bot"]]));
 }
 function renderComments(pageId, discussions, commentsById, users) {
   const threads = discussions.map((discussion) => {
     const comments = discussion["comments"].map((id) => commentsById.get(id)).filter((comment) => comment["alive"] === true);
     if (comments.length === 0) return "";
-    const context2 = discussion["context"] === void 0 ? "" : renderRichText(discussion["context"]);
-    const link = `https://www.notion.so/${pageId.replaceAll("-", "")}#${discussion["parent_id"].replaceAll("-", "")}`;
+    const context = discussion["context"] === void 0 ? "" : renderRichText(discussion["context"]);
+    const link5 = `https://www.notion.so/${pageId.replaceAll("-", "")}#${discussion["parent_id"].replaceAll("-", "")}`;
     return [
-      `### [${discussion["parent_id"] === pageId ? "Page comment" : "Inline comment"}](${link})${discussion["resolved"] === true ? " (resolved)" : ""}`,
-      ...context2 === "" ? [] : [context2.split("\n").map((line) => `> ${line}`).join("\n")],
+      `### [${discussion["parent_id"] === pageId ? "Page comment" : "Inline comment"}](${link5})${discussion["resolved"] === true ? " (resolved)" : ""}`,
+      ...context === "" ? [] : [context.split("\n").map((line) => `> ${line}`).join("\n")],
       ...comments.map((comment) => `**${escapeInlineMarkdown(users.get(comment["created_by_id"])["name"])}** \u2014 ${new Date(comment["created_time"]).toISOString()}
 
 ${renderRichText(comment["text"])}`)
@@ -20072,7 +22491,7 @@ function notionDocument(pageId, tree, mentions, emailMentions, comments) {
   const markdown = renderNotionTreeToMarkdown(tree, mentions, emailMentions) + comments;
   return { title: markdown.split("\n")[0].replace(/^# */, ""), markdown, data: notionData(pageId, markdown, tree, mentions, emailMentions) };
 }
-async function fetchTree(runtime2, url, source) {
+async function readPage(runtime2, url, pageId) {
   const cookies = await runtime2.cookies.loadSaved("notion");
   if (cookies === null) throw notionAuthError();
   const cookie = cookies.map((value) => `${value.name}=${value.value}`).join("; ");
@@ -20082,41 +22501,44 @@ async function fetchTree(runtime2, url, source) {
   const spaces = await notionPost(runtime2, "getSpaces", cookie, {}, {});
   const spaceView = object4(object4(spaces[userId])["space_view"]);
   const initialSpaceId = object4(spaceView[Object.keys(spaceView)[0]])["spaceId"];
-  const pageId = formatBlockId(source.identifier);
-  let headers = { "x-notion-active-user-header": userId, "x-notion-space-id": initialSpaceId, referer: url, ...csrf === void 0 ? {} : { "x-csrf-token": csrf } };
+  const headers = { "x-notion-active-user-header": userId, "x-notion-space-id": initialSpaceId, referer: url, ...csrf === void 0 ? {} : { "x-csrf-token": csrf } };
   const pageData = await notionPost(runtime2, "getRecordValues", cookie, { requests: [{ table: "block", id: pageId }] }, headers);
   const page = object4(pageData["results"][0]["value"]);
+  const spaceId = page["space_id"];
+  return { page, userId, cookie, spaceId, headers: { ...headers, "x-notion-space-id": spaceId } };
+}
+async function fetchTree(runtime2, url, source) {
+  const pageId = formatBlockId(source.identifier);
+  const { page, userId, cookie, spaceId, headers } = await readPage(runtime2, url, pageId);
   const blocks = /* @__PURE__ */ new Map([[pageId, page]]);
-  const spaceId = blocks.get(pageId)["space_id"];
-  headers = { ...headers, "x-notion-space-id": spaceId };
   while (true) {
-    const missing = /* @__PURE__ */ new Set();
+    const missing3 = /* @__PURE__ */ new Set();
     const pending = [pageId];
     const visited = /* @__PURE__ */ new Set();
     while (pending.length > 0) {
       const idValue = pending.pop();
       if (visited.has(idValue)) continue;
       visited.add(idValue);
-      const block = blocks.get(idValue);
-      if (block === void 0) {
-        missing.add(idValue);
+      const block2 = blocks.get(idValue);
+      if (block2 === void 0) {
+        missing3.add(idValue);
         continue;
       }
-      if (idValue !== pageId && block["type"] === "page") continue;
-      for (const child of block["content"] ?? []) pending.push(child);
+      if (idValue !== pageId && block2["type"] === "page") continue;
+      for (const child of block2["content"] ?? []) pending.push(child);
     }
-    if (missing.size === 0) break;
-    const missingIds = [...missing];
+    if (missing3.size === 0) break;
+    const missingIds = [...missing3];
     const data = await notionPost(runtime2, "getRecordValues", cookie, { requests: missingIds.map((idValue) => ({ table: "block", id: idValue })) }, headers);
     for (const [index, result] of data["results"].entries()) {
-      const block = object4(result["value"]);
-      blocks.set(block["id"] ?? missingIds[index], block);
+      const block2 = object4(result["value"]);
+      blocks.set(block2["id"] ?? missingIds[index], block2);
     }
   }
   const build = (idValue) => {
-    const block = blocks.get(idValue);
-    if (idValue !== pageId && block["type"] === "page") return { id: idValue, block, children: [] };
-    return { id: idValue, block, children: (block["content"] ?? []).filter((child) => blocks.get(child)?.["alive"] !== false).map(build) };
+    const block2 = blocks.get(idValue);
+    if (idValue !== pageId && block2["type"] === "page") return { id: idValue, block: block2, children: [] };
+    return { id: idValue, block: block2, children: (block2["content"] ?? []).filter((child) => blocks.get(child)?.["alive"] !== false).map(build) };
   };
   const tree = build(pageId);
   const comments = await fetchComments(runtime2, tree, spaceId, cookie, headers);
@@ -20126,7 +22548,7 @@ async function fetchNotionDocument(runtime2, url, source) {
   const { tree, comments } = await fetchTree(runtime2, url, source);
   return notionDocument(source.identifier, tree, void 0, {}, comments);
 }
-async function downloadNotionDirectory(runtime2, url, source, write) {
+async function downloadNotionDirectory(runtime2, url, source, write2, _addMarkdown, destination) {
   const cookies = await runtime2.cookies.loadSaved("notion");
   if (cookies === null) throw notionAuthError();
   const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
@@ -20152,9 +22574,9 @@ async function downloadNotionDirectory(runtime2, url, source, write) {
     await read("block", pending, blocks);
     const next = [];
     for (const id of pending) {
-      const block = blocks.get(id);
-      if (block === void 0 || block["alive"] === false) continue;
-      for (const child of block["content"] ?? []) {
+      const block2 = blocks.get(id);
+      if (block2 === void 0 || block2["alive"] === false) continue;
+      for (const child of block2["content"] ?? []) {
         if (seen.has(child)) continue;
         seen.add(child);
         next.push(child);
@@ -20164,10 +22586,10 @@ async function downloadNotionDirectory(runtime2, url, source, write) {
   }
   const root = blocks.get(rootId);
   if (root === void 0 || root["alive"] === false) throw new Error(`Notion page is unavailable: ${url}`);
-  if (![...blocks.values()].some((block) => block !== root && block["alive"] !== false && block["type"] === "page")) return null;
+  if (![...blocks.values()].some((block2) => block2 !== root && block2["alive"] !== false && block2["type"] === "page")) return null;
   const discussions = /* @__PURE__ */ new Map(), comments = /* @__PURE__ */ new Map(), users = /* @__PURE__ */ new Map();
-  const live = [...blocks.values()].filter((block) => block["alive"] !== false);
-  await read("discussion", [...new Set(live.flatMap((block) => block["discussions"] ?? []))], discussions);
+  const live = [...blocks.values()].filter((block2) => block2["alive"] !== false);
+  await read("discussion", [...new Set(live.flatMap((block2) => block2["discussions"] ?? []))], discussions);
   await read("comment", [...new Set([...discussions.values()].flatMap((discussion) => discussion["comments"]))], comments);
   for (const table of ["notion_user", "bot"]) {
     const authors = [...comments.values()].filter((comment) => comment["alive"] === true && comment["created_by_table"] === table);
@@ -20180,41 +22602,113 @@ async function downloadNotionDirectory(runtime2, url, source, write) {
   };
   const exportPage = async (page, directory) => {
     const id = text2(page["id"]);
-    const path = import_node_path5.posix.join(directory, "index.md");
+    const path = import_node_path8.posix.join(directory, "index.md");
     paths.set(id, path);
     const threads = [];
     const build = async (blockId, pageRoot) => {
-      const block = blocks.get(blockId);
-      if (block === void 0 || !pageRoot && block["type"] === "page") {
+      const block2 = blocks.get(blockId);
+      if (block2 === void 0 || !pageRoot && block2["type"] === "page") {
         let label = "Unavailable Notion block";
         let href = `https://www.notion.so/${blockId.replaceAll("-", "")}`;
-        if (block !== void 0) {
-          label = richTextText(object4(block["properties"] ?? {})["title"] ?? []) || "Untitled";
+        if (block2 !== void 0) {
+          label = richTextText(object4(block2["properties"] ?? {})["title"] ?? []) || "Untitled";
           if (!paths.has(blockId)) {
-            const child = await exportPage(block, import_node_path5.posix.join(directory, directoryName(block)));
-            await write(child.path, child.markdown);
+            const child = await exportPage(block2, import_node_path8.posix.join(directory, directoryName(block2)));
+            await write2(child.path, child.markdown);
           }
-          href = import_node_path5.posix.relative(directory, paths.get(blockId));
+          href = import_node_path8.posix.relative(directory, paths.get(blockId));
         }
         return { id: blockId, block: { type: "text", properties: { title: [[label, [["a", href]]]] } }, children: [] };
       }
-      for (const threadId of block["discussions"] ?? []) {
+      for (const threadId of block2["discussions"] ?? []) {
         const thread = discussions.get(threadId);
         if (thread !== void 0 && thread["alive"] !== false) threads.push(thread);
       }
       const children = [];
-      for (const child of block["content"] ?? []) {
+      for (const child of block2["content"] ?? []) {
         if (blocks.get(child)?.["alive"] !== false) children.push(await build(child, false));
       }
-      return { id: blockId, block, children };
+      return { id: blockId, block: block2, children };
     };
     const tree = await build(id, true);
     const markdown = renderNotionTreeToMarkdown(tree, void 0, {}, true) + renderComments(id, threads, comments, users);
-    return { path, title: richTextText(object4(page["properties"])["title"]), markdown, data: { page_id: id } };
+    const document = { title: richTextText(object4(page["properties"])["title"]), markdown, data: notionData(id, markdown, tree, void 0) };
+    return { path, ...destination === void 0 ? document : await materializeNotionDocument(runtime2, document, (0, import_node_path8.resolve)(destination, path)) };
   };
   return exportPage(root, directoryName(root));
 }
-async function uploadNotionDocument(runtime2, markdown, _markdownPath) {
+function replaceIframeSources(markdown, sources) {
+  let fence;
+  return markdown.split("\n").map((line) => {
+    const marker = /^ *(`{3,})/.exec(line)?.[1];
+    if (marker !== void 0) {
+      if (fence === void 0) fence = marker;
+      else if (marker.length >= fence.length) fence = void 0;
+      return line;
+    }
+    if (fence !== void 0) return line;
+    return line.replace(/^( *<iframe\s+[^\n]*?src=)(["'])(.*?)\2/, (match, prefix2, quote2, source) => {
+      const replacement = sources.get(unescapeHtml(source));
+      return replacement === void 0 ? match : `${prefix2}${quote2}${escapeHtml(replacement)}${quote2}`;
+    });
+  }).join("\n");
+}
+async function materializeNotionDocument(runtime2, document, markdownPath, previous) {
+  const data = object4(document.data);
+  const embeds = data["html_embeds"];
+  if (embeds === void 0 || embeds.length === 0) return document;
+  const known = data["html_assets"] ?? (previous === void 0 ? [] : object4(previous)["html_assets"] ?? []);
+  const assets2 = [];
+  const sources = /* @__PURE__ */ new Map();
+  for (const embed of embeds) {
+    let asset = known.find((item) => item.source === embed.source);
+    if (asset === void 0 || !await runtime2.filesystem.exists(asset.path)) {
+      const cookies = await runtime2.cookies.loadSaved("notion");
+      if (cookies === null) throw notionAuthError();
+      const cookie = cookies.map((value) => `${value.name}=${value.value}`).join("; ");
+      const signed = await notionPost(runtime2, "getSignedFileUrls", cookie, { urls: [{ url: embed.source, permissionRecord: { table: "block", id: embed.block_id, spaceId: embed.space_id } }] }, {});
+      const url = signed["signedUrls"][0];
+      const target = new URL(url);
+      if (target.protocol !== "https:" || target.hostname !== "file.notion.so") throw new Error("Unexpected Notion HTML download host");
+      const response = await runtime2.http.request(url, { headers: { cookie } });
+      if (!response.ok) throw new Error(`Notion HTML download failed: ${response.status}`);
+      const contents = await response.text();
+      const path = asset?.path ?? (0, import_node_path8.resolve)((0, import_node_path8.dirname)(markdownPath), `${(0, import_node_path8.basename)(markdownPath, (0, import_node_path8.extname)(markdownPath))}.assets`, `${embed.source.split(":")[1]}.html`);
+      if (await runtime2.filesystem.exists(path) && await runtime2.filesystem.readText(path) !== contents) throw new Error(`Local HTML edits exist: ${path}`);
+      await runtime2.filesystem.writeText(path, contents);
+      asset = { source: embed.source, path, hash: hash3(contents) };
+    }
+    assets2.push(asset);
+    sources.set(embed.source, (0, import_node_url.pathToFileURL)(asset.path).href);
+  }
+  const remoteMarkdown = data["remote_markdown"] ?? document.markdown;
+  const markdown = replaceIframeSources(remoteMarkdown, sources);
+  return { ...document, markdown, data: { ...data, markdown, remote_markdown: remoteMarkdown, html_assets: assets2 } };
+}
+async function uploadHtmlEmbeds(runtime2, blocks, markdownPath, pageId, spaceId, cookie, headers, assets2) {
+  for (const block2 of blocks) {
+    const source = block2.properties["source"];
+    if (block2.type !== "embed" || source === void 0 || source.startsWith("attachment:") || /^https?:/.test(source)) continue;
+    const path = source.startsWith("file:") ? (0, import_node_url.fileURLToPath)(new URL(source)) : (0, import_node_path8.resolve)((0, import_node_path8.dirname)(markdownPath), source);
+    if (!/\.html?$/i.test(path)) throw new Error(`HTML embed must reference an HTML file: ${path}`);
+    const contents = await runtime2.filesystem.readText(path);
+    const uploaded = assets2.find((asset) => asset.path === path && asset.hash === hash3(contents));
+    if (uploaded !== void 0) {
+      block2.properties["source"] = uploaded.source;
+      continue;
+    }
+    const upload = await notionPost(runtime2, "getUploadFileUrl", cookie, { bucket: "secure", contentType: "text/html", name: (0, import_node_path8.basename)(path), record: { table: "block", id: pageId, spaceId } }, headers);
+    const body2 = new FormData();
+    for (const [key2, value] of Object.entries(object4(upload["fields"]))) body2.append(key2, text2(value));
+    body2.append("file", new Blob([contents], { type: "text/html" }), (0, import_node_path8.basename)(path));
+    const response = await runtime2.http.request(text2(upload["signedUploadPostUrl"]), { method: "POST", headers: upload["postHeaders"], body: body2 });
+    if (!response.ok) throw new Error(`Notion HTML upload failed: ${response.status}`);
+    const uploadedSource = text2(upload["url"]);
+    block2.properties["source"] = uploadedSource;
+    assets2.push({ source: uploadedSource, path, hash: hash3(contents) });
+  }
+}
+async function uploadNotionDocument(runtime2, markdown, markdownPath) {
   const split = splitTitle(withoutComments(markdown));
   if (split.title === "") throw new Error("Markdown document requires a first heading");
   const cookies = await runtime2.cookies.loadSaved("notion");
@@ -20226,7 +22720,7 @@ async function uploadNotionDocument(runtime2, markdown, _markdownPath) {
   const spaceView = object4(object4(spaces[userId])["space_view"]);
   if (Object.keys(spaceView).length !== 1) throw new Error("Notion upload requires an explicit target workspace.");
   const spaceId = object4(spaceView[Object.keys(spaceView)[0]])["spaceId"];
-  const pageId = (0, import_node_crypto4.randomUUID)();
+  const pageId = (0, import_node_crypto11.randomUUID)();
   const compactPageId = pageId.replaceAll("-", "");
   const currentTime = runtime2.clock.now().getTime();
   const headers = { "x-notion-active-user-header": userId, "x-notion-space-id": spaceId, referer: `https://www.notion.so/${compactPageId}`, ...csrf === void 0 ? {} : { "x-csrf-token": csrf } };
@@ -20252,18 +22746,25 @@ async function uploadNotionDocument(runtime2, markdown, _markdownPath) {
     }
   };
   const localBlocks = parseNotionMarkdown(split.body);
+  const assets2 = [];
+  const hasEmbeds = localBlocks.some((block2) => block2.type === "embed" && block2.properties["source"] !== void 0);
+  if (hasEmbeds) {
+    await notionPost(runtime2, "saveTransactionsFanout", cookie, { requestId: (0, import_node_crypto11.randomUUID)(), transactions: [{ id: (0, import_node_crypto11.randomUUID)(), spaceId, operations: [pageOperation] }] }, headers);
+    await uploadHtmlEmbeds(runtime2, localBlocks, markdownPath, pageId, spaceId, cookie, headers, assets2);
+  }
   const emailMentions = {};
   await resolveNotionEmailMentions(runtime2, localBlocks, cookie, spaceId, headers, emailMentions);
-  const operations = [pageOperation, ...buildNotionCreateOperations(localBlocks, pageId, spaceId, userId, currentTime).operations];
-  await notionPost(runtime2, "saveTransactionsFanout", cookie, { requestId: (0, import_node_crypto4.randomUUID)(), transactions: [{ id: (0, import_node_crypto4.randomUUID)(), spaceId, operations }] }, headers);
+  const operations = [...hasEmbeds ? [] : [pageOperation], ...buildNotionCreateOperations(localBlocks, pageId, spaceId, userId, currentTime).operations];
+  await notionPost(runtime2, "saveTransactionsFanout", cookie, { requestId: (0, import_node_crypto11.randomUUID)(), transactions: [{ id: (0, import_node_crypto11.randomUUID)(), spaceId, operations }] }, headers);
   const pageTree = {
     id: pageId,
     block: pageOperation.args,
     children: localTree(localBlocks).map((node) => outputNode(node, void 0, pageId, { spaceId, userId }, currentTime))
   };
-  const output = renderNotionTreeToMarkdown(pageTree, void 0, emailMentions);
+  const output2 = renderNotionTreeToMarkdown(pageTree, void 0, emailMentions);
   const slug = split.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return { url: slug === "" ? `https://www.notion.so/${compactPageId}` : `https://www.notion.so/${slug}-${compactPageId}`, title: split.title, markdown: output, data: notionData(compactPageId, output, pageTree, void 0, emailMentions) };
+  const document = await materializeNotionDocument(runtime2, { title: split.title, markdown: output2, data: { ...notionData(compactPageId, output2, pageTree, void 0, emailMentions), html_assets: assets2 } }, markdownPath);
+  return { ...document, url: slug === "" ? `https://www.notion.so/${compactPageId}` : `https://www.notion.so/${slug}-${compactPageId}` };
 }
 function splitTitle(markdown) {
   const lines = markdown.replace(/^\ufeff/, "").split("\n");
@@ -20272,12 +22773,44 @@ function splitTitle(markdown) {
   if (/^#{1,6}\s+\S/.test(first)) return { title: first.replace(/^#+\s+/, "").trim(), body: lines.slice(1).join("\n") };
   return { title: "", body: markdown };
 }
-async function synchronizeNotionDocument(runtime2, url, source, base, markdown, _markdownPath) {
+async function synchronizeNotionDocument(runtime2, url, source, base, markdown, markdownPath, observeRemote, requireConditionalWrite = false) {
+  const data = object4(base);
+  const assets2 = [...data["html_assets"] ?? []];
+  const sources = /* @__PURE__ */ new Map();
+  for (const block2 of parseNotionMarkdown(splitTitle(withoutComments(markdown)).body)) {
+    const src = block2.properties["source"];
+    if (block2.type !== "embed" || src === void 0 || src.startsWith("attachment:") || /^https?:/.test(src)) continue;
+    const path = src.startsWith("file:") ? (0, import_node_url.fileURLToPath)(src) : (0, import_node_path8.resolve)((0, import_node_path8.dirname)(markdownPath), src);
+    const digest3 = hash3(await runtime2.filesystem.readText(path));
+    const asset = assets2.find((item) => item.path === path && item.hash === digest3);
+    sources.set(src, asset?.source ?? `${(0, import_node_url.pathToFileURL)(path).href}#${digest3}`);
+  }
+  const remoteBase = { ...data, markdown: data["remote_markdown"] ?? data["markdown"] };
+  const result = await synchronizeNotionContent(runtime2, url, source, remoteBase, replaceIframeSources(markdown, sources), markdownPath, assets2, async (remote) => {
+    await observeRemote?.(await materializeNotionDocument(runtime2, { ...remote, data: { ...object4(remote.data), html_assets: assets2 } }, markdownPath));
+  }, requireConditionalWrite);
+  return { ...await materializeNotionDocument(runtime2, { ...result, data: { ...object4(result.data), html_assets: assets2 } }, markdownPath), wroteRemote: result.wroteRemote };
+}
+async function synchronizeNotionContent(runtime2, url, source, base, markdown, markdownPath, assets2, observeRemote, requireConditionalWrite) {
   const remote = await fetchTree(runtime2, url, source);
+  let expectedRemote = remote.tree;
+  const save = async (operations2) => {
+    if (operations2.length === 0) return;
+    if (requireConditionalWrite) {
+      const latest = await fetchTree(runtime2, url, source);
+      if (compact(latest.tree) !== compact(expectedRemote)) {
+        await observeRemote?.(notionDocument(latest.tree.id, latest.tree, mentions, emailMentions, latest.comments));
+        throw new WireMergeConflict("Notion changed while preparing the save");
+      }
+    }
+    await notionPost(runtime2, "saveTransactionsFanout", remote.cookie, { requestId: (0, import_node_crypto11.randomUUID)(), transactions: [{ id: (0, import_node_crypto11.randomUUID)(), spaceId: remote.spaceId, operations: operations2 }] }, remote.headers);
+  };
   const baseObject = object4(base);
   const mentions = baseUserMentions(baseObject);
   const emailMentions = { ...baseObject["email_mentions"] };
-  const currentMarkdown = renderNotionTreeToMarkdown(remote.tree, mentions, emailMentions);
+  const observed = notionDocument(remote.tree.id, remote.tree, mentions, { ...emailMentions }, remote.comments);
+  await observeRemote?.(observed);
+  const currentMarkdown = withoutComments(observed.markdown);
   const baseMarkdown = baseObject["markdown"] === void 0 ? void 0 : withoutComments(baseObject["markdown"]);
   let split = splitTitle(withoutComments(markdown));
   const currentSplit = splitTitle(currentMarkdown);
@@ -20288,7 +22821,7 @@ async function synchronizeNotionDocument(runtime2, url, source, base, markdown, 
     const remoteTitleChanged = baseSplit.title !== currentSplit.title;
     const localBodyChanged = baseSplit.body !== split.body;
     const remoteBodyChanged = baseSplit.body !== currentSplit.body;
-    if (localTitleChanged && remoteTitleChanged && split.title !== "" && split.title !== currentSplit.title || localBodyChanged && remoteBodyChanged && split.body !== currentSplit.body) throw new Error("Markdown and Notion changed since last sync");
+    if (localTitleChanged && remoteTitleChanged && split.title !== "" && split.title !== currentSplit.title || localBodyChanged && remoteBodyChanged && split.body !== currentSplit.body) throw new WireMergeConflict("Markdown and Notion changed since last sync");
     if ((localTitleChanged || localBodyChanged) && (remoteTitleChanged || remoteBodyChanged)) {
       split = { title: localTitleChanged ? split.title : currentSplit.title, body: localBodyChanged ? split.body : currentSplit.body };
       fieldMerged = true;
@@ -20300,34 +22833,38 @@ ${split.body}`;
     if (baseSplit !== void 0) {
       const localTitleChanged = baseSplit.title !== split.title;
       const remoteTitleChanged = baseSplit.title !== currentSplit.title;
-      if (!localTitleChanged && remoteTitleChanged) return notionDocument(remote.tree.id, remote.tree, mentions, emailMentions, remote.comments);
-      if (localTitleChanged && remoteTitleChanged && split.title !== currentSplit.title) throw new Error("Markdown and Notion changed since last sync");
-      if (localTitleChanged && remoteTitleChanged) return notionDocument(remote.tree.id, remote.tree, mentions, emailMentions, remote.comments);
+      if (!localTitleChanged && remoteTitleChanged) return { ...observed, wroteRemote: false };
+      if (localTitleChanged && remoteTitleChanged && split.title !== currentSplit.title) throw new WireMergeConflict("Markdown and Notion changed since last sync");
+      if (localTitleChanged && remoteTitleChanged) return { ...observed, wroteRemote: false };
     }
     const titleRich2 = split.title === "" ? object4(remote.tree.block["properties"])["title"] : titleRichText(split.title);
     const titleChanged = split.title !== "" && compact(object4(remote.tree.block["properties"])["title"]) !== compact(titleRich2);
-    if (titleChanged) await notionPost(runtime2, "saveTransactionsFanout", remote.cookie, { requestId: (0, import_node_crypto4.randomUUID)(), transactions: [{ id: (0, import_node_crypto4.randomUUID)(), spaceId: remote.spaceId, operations: [{ pointer: pointer(remote.tree.id, remote.spaceId), path: ["properties", "title"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: titleRich2 } } }, { pointer: pointer(remote.tree.id, remote.spaceId), path: ["last_edited_time"], command: "set", args: runtime2.clock.now().getTime() }] }] }, remote.headers);
+    if (titleChanged) await save([{ pointer: pointer(remote.tree.id, remote.spaceId), path: ["properties", "title"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: titleRich2 } } }, { pointer: pointer(remote.tree.id, remote.spaceId), path: ["last_edited_time"], command: "set", args: runtime2.clock.now().getTime() }]);
     const outputTree2 = { ...remote.tree, block: { ...remote.tree.block, properties: { ...object4(remote.tree.block["properties"]), title: titleRich2 } } };
-    return notionDocument(remote.tree.id, outputTree2, mentions, emailMentions, remote.comments);
+    return { ...notionDocument(remote.tree.id, outputTree2, mentions, emailMentions, remote.comments), wroteRemote: titleChanged };
   }
   if (baseMarkdown !== void 0) {
     const localChanged = baseMarkdown !== targetMarkdown;
     const remoteChanged = baseMarkdown !== currentMarkdown;
-    if (!localChanged && remoteChanged) return notionDocument(remote.tree.id, remote.tree, mentions, emailMentions, remote.comments);
-    if (localChanged && remoteChanged && targetMarkdown !== currentMarkdown && !fieldMerged) throw new Error("Markdown and Notion changed since last sync");
-    if (localChanged && remoteChanged && targetMarkdown === currentMarkdown) return notionDocument(remote.tree.id, remote.tree, mentions, emailMentions, remote.comments);
+    if (!localChanged && remoteChanged) return { ...observed, wroteRemote: false };
+    if (localChanged && remoteChanged && targetMarkdown !== currentMarkdown && !fieldMerged) throw new WireMergeConflict("Markdown and Notion changed since last sync");
+    if (localChanged && remoteChanged && targetMarkdown === currentMarkdown) return { ...observed, wroteRemote: false };
   }
   const localBody = mentions === void 0 ? split.body : hydrateUserMentions(split.body, mentions);
   const localBlocks = parseNotionMarkdown(localBody);
+  const assetCount = assets2.length;
+  await uploadHtmlEmbeds(runtime2, localBlocks, markdownPath, remote.tree.id, remote.spaceId, remote.cookie, remote.headers, assets2);
+  const uploads = assets2.slice(assetCount);
+  if (uploads.length > 0) expectedRemote = { ...remote.tree, block: { ...remote.tree.block, version: remote.tree.block["version"] + uploads.length, file_ids: [...remote.tree.block["file_ids"] ?? [], ...uploads.map((asset) => asset.source.split(":")[1])] } };
   await resolveNotionEmailMentions(runtime2, localBlocks, remote.cookie, remote.spaceId, remote.headers, emailMentions);
   const ambient = { spaceId: remote.spaceId, userId: remote.userId, currentTime: runtime2.clock.now().getTime() };
   const diffResult = diffNotionBlockTrees(remote.tree, localBlocks, sidecarBlocksFromNotionTree(remote.tree), ambient);
   const operations = [...diffResult.operations];
   const titleRich = split.title === "" ? object4(remote.tree.block["properties"])["title"] : titleRichText(split.title);
   if (split.title !== "" && compact(object4(remote.tree.block["properties"])["title"]) !== compact(titleRich)) operations.unshift({ pointer: pointer(remote.tree.id, remote.spaceId), path: ["properties", "title"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: titleRich } } });
-  if (operations.length > 0) await notionPost(runtime2, "saveTransactionsFanout", remote.cookie, { requestId: (0, import_node_crypto4.randomUUID)(), transactions: [{ id: (0, import_node_crypto4.randomUUID)(), spaceId: remote.spaceId, operations }] }, remote.headers);
+  await save(operations);
   const outputTree = { id: remote.tree.id, block: { ...remote.tree.block, properties: { ...object4(remote.tree.block["properties"]), title: titleRich } }, children: localTree(localBlocks).map((node, index) => outputNode(node, remote.tree.children[index], remote.tree.id, remote, ambient.currentTime)) };
-  return notionDocument(remote.tree.id, outputTree, mentions, emailMentions, remote.comments);
+  return { ...notionDocument(remote.tree.id, outputTree, mentions, emailMentions, remote.comments), wroteRemote: operations.length > 0 };
 }
 
 // ../provider-notion/src/notion.ts
@@ -20338,7 +22875,8 @@ var notionService = defineService({
   parse: (url) => Object.freeze({ service: "notion", identifier: notionPageId.exec(url.href)[0].replaceAll("-", "").toLowerCase(), type: "document" }),
   fetch: fetchNotionDocument,
   download: downloadNotionDirectory,
-  synchronize: (runtime2, url, source, base, markdown, markdownPath) => synchronizeNotionDocument(runtime2, url, source, base, markdown, markdownPath),
+  materialize: materializeNotionDocument,
+  synchronize: synchronizeNotionDocument,
   upload: uploadNotionDocument
 });
 
@@ -20555,9 +23093,9 @@ function applyStyles(text3, styles) {
   if (!supportsColor() || styles.length === 0) {
     return text3;
   }
-  const open2 = styles.map((style) => style.open).join("");
-  const output = text3.includes(reset) ? replaceAll(text3, reset, `${reset}${open2}`) : text3;
-  return `${open2}${output}${reset}`;
+  const open5 = styles.map((style) => style.open).join("");
+  const output2 = text3.includes(reset) ? replaceAll(text3, reset, `${reset}${open5}`) : text3;
+  return `${open5}${output2}${reset}`;
 }
 function clampRgb(value) {
   if (Number.isNaN(value)) {
@@ -20751,7 +23289,8 @@ ${codeBlock(decodeEntities(part.slice(3, -3).replace(/^\n|\n$/g, "")))}
 function markdownText2(value) {
   return value.replace(/[\\`*_{}\[\]<>~|]/g, "\\$&").replace(/^(\s*)([#>+\-=])/gm, "$1\\$2").replace(/^(\s*[0-9]+)([.)])/gm, "$1\\$2");
 }
-function codeSpan(value) {
+function codeSpan(value, tableCell = false) {
+  if (tableCell) return `<code>${value.replace(/[^\p{L}\p{N}\s]/gu, (character) => `&#${character.codePointAt(0)};`)}</code>`;
   const fence = "`".repeat(Math.max(0, ...[...value.matchAll(/`+/g)].map((match) => match[0].length)) + 1);
   const padding = value.startsWith("`") || value.endsWith("`") || /^ .* $/.test(value) && value.trim() !== "" ? " " : "";
   return `${fence}${padding}${value}${padding}${fence}`;
@@ -20762,16 +23301,17 @@ function codeBlock(value) {
 ${value}
 ${fence}`;
 }
-function richInline(elements, users) {
-  let output = "";
+function richInline(elements, users, tableCell = false) {
+  let output2 = "";
   let active = [];
   for (const element of elements) {
     const style = element["style"];
     let text3;
     switch (element["type"]) {
       case "text":
-        text3 = style?.["code"] === true ? codeSpan(element["text"]) : markdownText2(element["text"]);
+        text3 = style?.["code"] === true ? codeSpan(element["text"], tableCell) : markdownText2(element["text"]);
         break;
+      case "attachment_mention":
       case "message_mention":
       case "link":
         text3 = `[${markdownText2(element["text"] === void 0 ? element["url"] : element["text"])}](<${element["url"].replace(/>/g, "%3E")}>)`;
@@ -20797,7 +23337,7 @@ function richInline(elements, users) {
         text3 = element["fallback"] === void 0 ? new Date(Number(element["timestamp"]) * 1e3).toISOString() : markdownText2(element["fallback"]);
         break;
       case "color":
-        text3 = codeSpan(element["value"]);
+        text3 = codeSpan(element["value"], tableCell);
         break;
       default:
         throw new Error(`Unsupported Slack rich-text element: ${element["type"]}`);
@@ -20806,86 +23346,109 @@ function richInline(elements, users) {
     const next = [...active.filter((marker) => markers.includes(marker)), ...markers.filter((marker) => !active.includes(marker))];
     let common = 0;
     while (common < active.length && active[common] === next[common]) common += 1;
-    const trailing2 = /\s*$/.exec(output)[0];
-    output = output.slice(0, output.length - trailing2.length) + active.slice(common).reverse().join("") + trailing2;
+    const trailing2 = /\s*$/.exec(output2)[0];
+    output2 = output2.slice(0, output2.length - trailing2.length) + active.slice(common).reverse().join("") + trailing2;
     const leading = /^\s*/.exec(text3)[0];
-    output += leading + next.slice(common).join("") + text3.slice(leading.length);
+    output2 += leading + next.slice(common).join("") + text3.slice(leading.length);
     active = next;
   }
-  const trailing = /\s*$/.exec(output)[0];
-  return output.slice(0, output.length - trailing.length) + active.reverse().join("") + trailing;
+  const trailing = /\s*$/.exec(output2)[0];
+  return output2.slice(0, output2.length - trailing.length) + active.reverse().join("") + trailing;
 }
 function slackBlocksToMarkdown(blocks, users) {
-  const render2 = (block) => {
-    const elements = block["elements"];
-    switch (block["type"]) {
+  const render2 = (block2, tableCell = false) => {
+    const elements = block2["elements"];
+    switch (block2["type"]) {
       case "rich_text": {
-        const output = [];
+        const output2 = [];
         for (const [index, child] of elements.entries()) {
           const previous = elements[index - 1];
           const adjacentLists = child["type"] === "rich_text_list" && previous?.["type"] === "rich_text_list" && (child["style"] === previous["style"] || child["indent"] !== previous["indent"]);
-          output.push(`${index === 0 ? "" : adjacentLists ? "\n" : "\n\n"}${render2(child)}`);
+          output2.push(`${index === 0 ? "" : adjacentLists ? "\n" : "\n\n"}${render2(child, tableCell)}`);
         }
-        return output.join("");
+        return output2.join("");
       }
       case "rich_text_section":
-        return richInline(elements, users);
-      case "rich_text_preformatted":
-        return codeBlock(elements.map((element) => element["text"] === void 0 ? element["url"] : element["text"]).join(""));
+        return richInline(elements, users, tableCell);
+      case "rich_text_preformatted": {
+        const value = elements.map((element) => element["text"] === void 0 ? element["url"] : element["text"]).join("");
+        return tableCell ? `<pre>${codeSpan(value, true)}</pre>` : codeBlock(value);
+      }
       case "rich_text_quote":
-        return richInline(elements, users).split("\n").map((line) => `> ${line}`).join("\n");
+        return richInline(elements, users, tableCell).split("\n").map((line) => `> ${line}`).join("\n");
       case "rich_text_list":
         return elements.map((element, index) => {
-          const indent = block["indent"] === void 0 ? 0 : block["indent"];
-          const offset = block["offset"] === void 0 ? 0 : block["offset"];
-          const prefix = block["style"] === "ordered" ? `${offset + index + 1}. ` : "- ";
-          return `${"    ".repeat(indent)}${prefix}${richInline(element["elements"], users).replace(/\n/g, `
-${"    ".repeat(indent)}${" ".repeat(prefix.length)}`)}`;
+          const indent = block2["indent"] === void 0 ? 0 : block2["indent"];
+          const offset = block2["offset"] === void 0 ? 0 : block2["offset"];
+          const prefix2 = block2["style"] === "ordered" ? `${offset + index + 1}. ` : "- ";
+          return `${"    ".repeat(indent)}${prefix2}${richInline(element["elements"], users, tableCell).replace(/\n/g, `
+${"    ".repeat(indent)}${" ".repeat(prefix2.length)}`)}`;
         }).join("\n");
-      case "section":
-        return [...block["text"] === void 0 ? [] : [render2(block["text"])], ...block["fields"] === void 0 ? [] : block["fields"].map(render2)].join("\n\n");
+      case "section": {
+        const accessory = block2["accessory"];
+        return [...block2["text"] === void 0 ? [] : [render2(block2["text"])], ...block2["fields"] === void 0 ? [] : block2["fields"].map((child) => render2(child)), ...accessory?.["type"] === "static_select" ? [render2(accessory)] : []].join("\n\n");
+      }
       case "mrkdwn":
-        return cleanText(block["text"]);
+        return cleanText(block2["text"]);
+      case "raw_text":
+      case "raw_number":
       case "plain_text":
-        return markdownText2(block["text"]);
+        return markdownText2(block2["text"]);
+      case "table": {
+        const rows = block2["rows"];
+        const columns = block2["column_settings"];
+        const width = Math.max(0, ...rows.map((row) => row.length));
+        const lines = rows.map((row) => `| ${Array.from({ length: width }, (_2, index) => {
+          const cell = row[index];
+          if (cell === void 0) return "";
+          const content = render2(cell, true);
+          return content.replace(/(\\*)\|/g, (_match, slashes) => `${slashes}${slashes.length % 2 === 0 ? "\\" : ""}|`).replace(/\r\n?|\n/g, "<br>");
+        }).join(" | ")} |`);
+        if (lines.length > 0) lines.splice(1, 0, `| ${Array.from({ length: width }, (_2, index) => columns?.[index]?.["align"] === "right" ? "---:" : columns?.[index]?.["align"] === "center" ? ":---:" : ":---").join(" | ")} |`);
+        return lines.join("\n");
+      }
       case "header":
-        return `## ${render2(block["text"])}`;
+        return `## ${render2(block2["text"])}`;
       case "divider":
         return "---";
       case "context":
-        return elements.map(render2).join(" \xB7 ");
+        return elements.map((child) => render2(child)).join(" \xB7 ");
       case "image":
-        return `![${markdownText2(block["alt_text"])}](<${block["image_url"]}>)`;
+        return `![${markdownText2(block2["alt_text"])}](<${block2["image_url"]}>)`;
       case "actions":
-        return elements.map(render2).join(" \xB7 ");
+        return elements.map((child) => render2(child)).join(" \xB7 ");
+      case "static_select": {
+        const label = block2["initial_option"]?.["text"] ?? block2["placeholder"];
+        return label === void 0 ? "Dropdown (read-only)" : `Dropdown (read-only): ${render2(label)}`;
+      }
       case "button":
-        return block["url"] === void 0 ? render2(block["text"]) : `[${render2(block["text"])}](<${block["url"]}>)`;
+        return block2["url"] === void 0 ? render2(block2["text"]) : `[${render2(block2["text"])}](<${block2["url"]}>)`;
       default:
-        throw new Error(`Unsupported Slack block: ${block["type"]}`);
+        throw new Error(`Unsupported Slack block: ${block2["type"]}`);
     }
   };
-  return blocks.map(render2).join("\n\n");
+  return blocks.map((child) => render2(child)).join("\n\n");
 }
-async function api(runtime2, origin, token, cookie, method, parameters) {
+async function api(runtime2, origin2, token, cookie, method, parameters) {
   const body2 = new URLSearchParams({ token, ...parameters });
   const read = ["conversations.history", "conversations.replies", "users.info", "users.list", "bots.info", "search.modules.channels"].includes(method);
   for (let attempt = 0; ; attempt++) {
-    const response = await runtime2.http.request(`${origin}/api/${method}`, { method: "POST", headers: { cookie, "content-type": "application/x-www-form-urlencoded", "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36" }, body: body2 });
-    const json = response.status === 429 ? {} : await response.json();
+    const response = await runtime2.http.request(`${origin2}/api/${method}`, { method: "POST", headers: { cookie, "content-type": "application/x-www-form-urlencoded", "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36" }, body: body2 });
+    const json2 = response.status === 429 ? {} : await response.json();
     if (response.status === 429) await response.body?.cancel();
-    const limitedRead = read && (response.status === 429 || json["error"] === "ratelimited");
+    const limitedRead = read && (response.status === 429 || json2["error"] === "ratelimited");
     const header = limitedRead ? response.headers.get("retry-after") : null;
     if (limitedRead && attempt < 3) {
       const seconds = header === null ? 2 ** attempt : /^\d+$/.test(header) ? Number(header) : NaN;
       if (seconds <= 120) {
-        await new Promise((resolve5) => setTimeout(resolve5, seconds * 1e3));
+        await new Promise((resolve8) => setTimeout(resolve8, seconds * 1e3));
         continue;
       }
     }
     const hint = header === null ? "" : ` (Retry-After: ${header})`;
-    if (!response.ok) throw new Error(`Slack API ${method} failed: HTTP ${response.status}${response.status === 429 ? "" : " " + JSON.stringify(json)}${hint}`);
-    if (json["ok"] === false) throw new Error(`Slack API ${method} failed: ${json["error"]}${hint}`);
-    return json;
+    if (!response.ok) throw new Error(`Slack API ${method} failed: HTTP ${response.status}${response.status === 429 ? "" : " " + JSON.stringify(json2)}${hint}`);
+    if (json2["ok"] === false) throw new Error(`Slack API ${method} failed: ${json2["error"]}${hint}`);
+    return json2;
   }
 }
 function formatTimestamp(timestamp, timezone) {
@@ -20931,13 +23494,13 @@ var slackService = defineService({
     return Object.freeze({ service: "slack", identifier: `${parts.channel}:${threadTimestamp}`, type: "message-thread", channel_id: parts.channel, timestamp, thread_timestamp: threadTimestamp });
   },
   fetch: async (runtime2, url, source) => {
-    const session = await slackSession(runtime2);
-    const origin = new URL(url).hostname === "app.slack.com" ? session.origin : new URL(url).origin;
-    const { token, cookie } = session;
+    const session2 = await slackSession(runtime2);
+    const origin2 = new URL(url).hostname === "app.slack.com" ? session2.origin : new URL(url).origin;
+    const { token, cookie } = session2;
     const replies = [];
     let cursor;
     do {
-      const response = await api(runtime2, origin, token, cookie, source["thread_timestamp"] === void 0 ? "conversations.history" : "conversations.replies", { channel: source["channel_id"], ...source["thread_timestamp"] === void 0 ? {} : { ts: source["thread_timestamp"] }, limit: "200", ...cursor === void 0 ? {} : { cursor } });
+      const response = await api(runtime2, origin2, token, cookie, source["thread_timestamp"] === void 0 ? "conversations.history" : "conversations.replies", { channel: source["channel_id"], ...source["thread_timestamp"] === void 0 ? {} : { ts: source["thread_timestamp"] }, limit: "200", ...cursor === void 0 ? {} : { cursor } });
       replies.push(...response["messages"]);
       cursor = response["response_metadata"]?.["next_cursor"];
     } while (cursor !== void 0 && cursor !== "");
@@ -20946,7 +23509,7 @@ var slackService = defineService({
         if (typeof parent["reply_count"] !== "number" || parent["reply_count"] === 0) continue;
         let cursor2;
         do {
-          const response = await api(runtime2, origin, token, cookie, "conversations.replies", { channel: source["channel_id"], ts: parent["ts"], limit: "200", ...cursor2 === void 0 ? {} : { cursor: cursor2 } });
+          const response = await api(runtime2, origin2, token, cookie, "conversations.replies", { channel: source["channel_id"], ts: parent["ts"], limit: "200", ...cursor2 === void 0 ? {} : { cursor: cursor2 } });
           replies.push(...response["messages"].filter((message) => message["ts"] !== parent["ts"]));
           cursor2 = response["response_metadata"]?.["next_cursor"];
         } while (cursor2 !== void 0 && cursor2 !== "");
@@ -20957,7 +23520,7 @@ var slackService = defineService({
     const botCache = /* @__PURE__ */ new Map();
     const resolveUser = async (id) => {
       if (!userCache.has(id)) {
-        const profile = await api(runtime2, origin, token, cookie, "users.info", { user: id });
+        const profile = await api(runtime2, origin2, token, cookie, "users.info", { user: id });
         const user = profile["user"];
         const userProfile = user["profile"];
         const realName = userProfile === void 0 ? void 0 : userProfile["real_name"];
@@ -20975,7 +23538,7 @@ var slackService = defineService({
       else if (raw["bot_profile"] !== void 0) userName = raw["bot_profile"]["name"];
       else if (raw["bot_id"] !== void 0) {
         const botId = raw["bot_id"];
-        if (!botCache.has(botId)) botCache.set(botId, (await api(runtime2, origin, token, cookie, "bots.info", { bot: botId }))["bot"]["name"]);
+        if (!botCache.has(botId)) botCache.set(botId, (await api(runtime2, origin2, token, cookie, "bots.info", { bot: botId }))["bot"]["name"]);
         userName = botCache.get(botId);
       } else userName = "unknown";
       const text3 = raw["text"];
@@ -21022,7 +23585,7 @@ var slackService = defineService({
     for (const [index, message] of messages.entries()) {
       lines.push(`## ${message.user_name} \u2014 ${formatTimestamp(message.ts, timezone)}`, "");
       const thread = replies[index]["thread_ts"];
-      if (source["thread_timestamp"] === void 0 && thread !== void 0 && thread !== message.ts) lines.push(`[Thread](${origin}/archives/${source["channel_id"]}/p${thread.replace(".", "")})`, "");
+      if (source["thread_timestamp"] === void 0 && thread !== void 0 && thread !== message.ts) lines.push(`[Thread](${origin2}/archives/${source["channel_id"]}/p${thread.replace(".", "")})`, "");
       lines.push(message.text, "");
     }
     return Object.freeze({ title: `${date}-${titleText}`, markdown: `${lines.join("\n").trimEnd()}
@@ -21036,9 +23599,9 @@ var slackProvider = Object.freeze({
 });
 
 // ../provider-zoom/src/zoom-hub.ts
-var import_node_crypto5 = require("node:crypto");
-var import_node_path6 = require("node:path");
-var import_promises7 = require("node:timers/promises");
+var import_node_crypto12 = require("node:crypto");
+var import_node_path9 = require("node:path");
+var import_promises10 = require("node:timers/promises");
 var userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
 function zoomAuthError() {
   return new Error("Zoom authentication is missing or expired. Run `wire zoom login` once; other commands reuse saved cookies.");
@@ -21084,9 +23647,9 @@ function cookieKey(cookie) {
 function cookieJar(cookies) {
   return new Map(cookies.map((cookie) => [cookieKey(cookie), cookie]));
 }
-function domainMatches(cookie, hostname) {
+function domainMatches(cookie, hostname3) {
   const domain = cookie.domain.startsWith(".") ? cookie.domain.slice(1) : cookie.domain;
-  return hostname === domain || cookie.includeSubdomains && hostname.endsWith(`.${domain}`);
+  return hostname3 === domain || cookie.includeSubdomains && hostname3.endsWith(`.${domain}`);
 }
 function pathMatches(cookiePath2, requestPath) {
   return requestPath === cookiePath2 || requestPath.startsWith(cookiePath2.endsWith("/") ? cookiePath2 : `${cookiePath2}/`);
@@ -21185,7 +23748,7 @@ async function connectZoom(runtime2, pace) {
       if (pace) {
         const wait2 = Math.max(nextRequest, Number(state.metadata["hub_retry_at"] ?? 0)) - runtime2.clock.now().getTime();
         if (wait2 > 6e4) throw new Error(`Zoom Hub rate limited; retry after ${new Date(Number(state.metadata["hub_retry_at"])).toISOString()}`);
-        if (wait2 > 0) await (0, import_promises7.setTimeout)(wait2);
+        if (wait2 > 0) await (0, import_promises10.setTimeout)(wait2);
       }
       const response = await runtime2.http.request(url, { ...init, headers: { ...init.headers, cookie: requestCookies(jar, parsed, runtime2.clock.now()) } });
       const now = runtime2.clock.now();
@@ -21286,34 +23849,34 @@ async function scrapeZoom(runtime2, directory) {
     (token2) => body2 === void 0 ? { headers: hubHeaders(token2) } : { method: "POST", headers: hubHeaders(token2, "application/json"), body: JSON.stringify(body2) }
   ), path);
   const seen = /* @__PURE__ */ new Set();
-  const counts = { downloaded: 0, unchanged: 0, unavailable: 0, locallyModified: 0 };
-  const digest = (text3) => (0, import_node_crypto5.createHash)("sha256").update(text3).digest("hex");
+  const counts2 = { downloaded: 0, unchanged: 0, unavailable: 0, locallyModified: 0 };
+  const digest3 = (text3) => (0, import_node_crypto12.createHash)("sha256").update(text3).digest("hex");
   const sync = async (file) => {
     const id = file["id"];
     const notes = file["meetingNotes"];
     if (file["isDeleted"] || !notes || !(notes["meetingId"] || notes["mainMeetingId"] || notes["source"] === "1pMeeting") || seen.has(id)) return;
     seen.add(id);
-    const path = (0, import_node_path6.join)(directory, "zoom", encodeURIComponent(id) + ".md");
+    const path = (0, import_node_path9.join)(directory, "zoom", encodeURIComponent(id) + ".md");
     const version = file["updatedInfo"]["time"];
-    const jsonPath = (0, import_node_path6.join)(directory, "zoom", encodeURIComponent(id) + ".json");
+    const jsonPath = (0, import_node_path9.join)(directory, "zoom", encodeURIComponent(id) + ".json");
     const hasJson = await runtime2.filesystem.exists(jsonPath);
     if (await runtime2.filesystem.exists(path)) {
       const contents = await runtime2.filesystem.readText(path);
       const marker = /\n\n<!-- wire:zoom (\S+) ([a-f0-9]{64})(?: ([a-f0-9]{64}))? -->\n$/.exec(contents);
-      if (!marker || digest(contents.slice(0, marker.index)) !== marker[2]) {
-        counts.locallyModified++;
+      if (!marker || digest3(contents.slice(0, marker.index)) !== marker[2]) {
+        counts2.locallyModified++;
         return;
       }
-      if (hasJson && digest(await runtime2.filesystem.readText(jsonPath)) !== marker[3]) {
-        counts.locallyModified++;
+      if (hasJson && digest3(await runtime2.filesystem.readText(jsonPath)) !== marker[3]) {
+        counts2.locallyModified++;
         return;
       }
       if (hasJson && version === marker[1]) {
-        counts.unchanged++;
+        counts2.unchanged++;
         return;
       }
     } else if (hasJson) {
-      counts.locallyModified++;
+      counts2.locallyModified++;
       return;
     }
     let doc;
@@ -21321,20 +23884,20 @@ async function scrapeZoom(runtime2, directory) {
       doc = await transcript(runtime2, client, id, file);
     } catch (error) {
       if (!(error instanceof UnavailableDocument)) throw error;
-      counts.unavailable++;
+      counts2.unavailable++;
       return;
     }
     if (!doc.archive || !doc.document.data.transcript) {
-      counts.unavailable++;
+      counts2.unavailable++;
       return;
     }
-    const json = JSON.stringify(doc.archive, null, 2) + "\n";
+    const json2 = JSON.stringify(doc.archive, null, 2) + "\n";
     await runtime2.filesystem.writeText(path, doc.document.markdown + `
 
-<!-- wire:zoom ${version} ${digest(doc.document.markdown)} ${digest(json)} -->
+<!-- wire:zoom ${version} ${digest3(doc.document.markdown)} ${digest3(json2)} -->
 `);
-    await runtime2.filesystem.writeText(jsonPath, json);
-    counts.downloaded++;
+    await runtime2.filesystem.writeText(jsonPath, json2);
+    counts2.downloaded++;
   };
   let token = "";
   const tokens = /* @__PURE__ */ new Set();
@@ -21363,7 +23926,7 @@ async function scrapeZoom(runtime2, directory) {
     }
     end = start - 1;
   }
-  return counts;
+  return counts2;
 }
 
 // ../provider-zoom/src/index.ts
@@ -21376,12 +23939,12 @@ var zoomProvider = Object.freeze({
 var serviceCatalog = createServiceRegistry().use(zoomProvider).use(notionProvider).use(slackProvider).use(chatgptProvider).use(googleDocsProvider).use(gmailProvider).use(asanaProvider).catalog();
 
 // src/extension.ts
-var execFileAsync2 = (0, import_node_util3.promisify)(import_node_child_process3.execFile);
-var authServices = ["asana", "chatgpt", "gmail", "google-docs", "notion", "slack", "zoom"];
+var execFileAsync2 = (0, import_node_util4.promisify)(import_node_child_process3.execFile);
+var authServices = ["ashby", "asana", "chatgpt", "claude", "codesignal", "gmail", "google-docs", "notion", "slack", "zoom"];
 var wireStatus;
 function operationPath(value, path) {
   if (value.startsWith("http://") || value.startsWith("https://")) return path;
-  return (0, import_node_path7.isAbsolute)(value) ? value : (0, import_node_path7.resolve)(path, value);
+  return (0, import_node_path10.isAbsolute)(value) ? value : (0, import_node_path10.resolve)(path, value);
 }
 async function commandEnvironment(path) {
   const home = process.env["HOME"];
@@ -21401,13 +23964,13 @@ function repositoryRoot() {
 }
 function runtime(values2) {
   const filesystem = {
-    exists: async (path) => (0, import_node_fs4.existsSync)(path),
-    readText: (path) => (0, import_promises8.readFile)(path, "utf8"),
+    exists: async (path) => (0, import_node_fs6.existsSync)(path),
+    readText: (path) => (0, import_promises11.readFile)(path, "utf8"),
     writeText: async (path, contents) => {
-      await (0, import_promises8.mkdir)((0, import_node_path7.dirname)(path), { recursive: true });
-      await (0, import_promises8.writeFile)(path, contents, "utf8");
+      await (0, import_promises11.mkdir)((0, import_node_path10.dirname)(path), { recursive: true });
+      await (0, import_promises11.writeFile)(path, contents, "utf8");
     },
-    delete: (path) => (0, import_promises8.rm)(path)
+    delete: (path) => (0, import_promises11.rm)(path)
   };
   const clock = {
     now: () => /* @__PURE__ */ new Date(),
@@ -21448,13 +24011,13 @@ async function wire(path) {
     fetchInput: capabilities,
     catalog: serviceCatalog,
     filesystem: {
-      exists: async (path2) => (0, import_node_fs4.existsSync)(path2),
-      isFile: async (path2) => (0, import_node_fs4.existsSync)(path2) && (0, import_node_fs4.statSync)(path2).isFile(),
+      exists: async (path2) => (0, import_node_fs6.existsSync)(path2),
+      isFile: async (path2) => (0, import_node_fs6.existsSync)(path2) && (0, import_node_fs6.statSync)(path2).isFile(),
       readText: capabilities.filesystem.readText,
       writeText: capabilities.filesystem.writeText,
       writeBytes: async (path2, contents) => {
-        await (0, import_promises8.mkdir)((0, import_node_path7.dirname)(path2), { recursive: true });
-        await (0, import_promises8.writeFile)(path2, contents);
+        await (0, import_promises11.mkdir)((0, import_node_path10.dirname)(path2), { recursive: true });
+        await (0, import_promises11.writeFile)(path2, contents);
       }
     },
     workspace: {
@@ -21468,7 +24031,10 @@ async function wire(path) {
     now: capabilities.clock.now,
     open: capabilities.openFiles.open
   });
-  return withWireHooks(baseWire, { currentDirectory: projectDirectory(), home: environment(values2, "HOME"), environment: values2 });
+  return withWireHooks({ ...baseWire, view: (url) => {
+    const id = codeSignalInterviewId(url);
+    return id ? previewCodeSignal(capabilities, id) : baseWire.view(url);
+  } }, { currentDirectory: projectDirectory(), home: environment(values2, "HOME"), environment: values2 });
 }
 async function auth() {
   const values2 = await commandEnvironment(projectDirectory());
@@ -21530,7 +24096,7 @@ function selectedPath(uri) {
 }
 function selectedDirectory(uri) {
   const path = selectedPath(uri);
-  return (0, import_node_fs4.existsSync)(path) && (0, import_node_fs4.statSync)(path).isDirectory() ? path : (0, import_node_path7.dirname)(path);
+  return (0, import_node_fs6.existsSync)(path) && (0, import_node_fs6.statSync)(path).isDirectory() ? path : (0, import_node_path10.dirname)(path);
 }
 function projectDirectory() {
   const root = repositoryRoot();
@@ -21539,12 +24105,12 @@ function projectDirectory() {
 }
 function resourceFile(uri) {
   const path = selectedPath(uri);
-  if (!(0, import_node_fs4.statSync)(path).isFile()) throw new Error(`Expected file: ${path}`);
+  if (!(0, import_node_fs6.statSync)(path).isFile()) throw new Error(`Expected file: ${path}`);
   return path;
 }
 function pathInsideDirectory(directory, path) {
-  const normalizedDirectory = (0, import_node_path7.resolve)(directory);
-  const normalizedPath = (0, import_node_path7.resolve)(path);
+  const normalizedDirectory = (0, import_node_path10.resolve)(directory);
+  const normalizedPath = (0, import_node_path10.resolve)(path);
   return normalizedPath === normalizedDirectory || normalizedPath.startsWith(`${normalizedDirectory}/`);
 }
 async function saveDocument(path) {
@@ -21610,17 +24176,17 @@ async function previewUrl() {
 async function syncFile(uri) {
   const path = resourceFile(uri);
   await saveDocument(path);
-  const result = await wireProgress("Syncing", async () => (await wire(operationPath(path, (0, import_node_path7.dirname)(path)))).sync(path, (0, import_node_path7.dirname)(path)));
+  const result = await wireProgress("Syncing", async () => (await wire(operationPath(path, (0, import_node_path10.dirname)(path)))).sync(path, (0, import_node_path10.dirname)(path)));
   await showWireResultStatus(result);
 }
 async function detachFile(uri) {
   const path = resourceFile(uri);
-  const result = await wireProgress("Detaching", async () => (await wire(operationPath(path, (0, import_node_path7.dirname)(path)))).detach(path, (0, import_node_path7.dirname)(path)));
+  const result = await wireProgress("Detaching", async () => (await wire(operationPath(path, (0, import_node_path10.dirname)(path)))).detach(path, (0, import_node_path10.dirname)(path)));
   await showWireResultStatus(result);
 }
 async function openResource(uri) {
   const path = resourceFile(uri);
-  const resource = await wireProgress("Opening", async () => (await wire(operationPath(path, (0, import_node_path7.dirname)(path)))).openResource(path, (0, import_node_path7.dirname)(path)));
+  const resource = await wireProgress("Opening", async () => (await wire(operationPath(path, (0, import_node_path10.dirname)(path)))).openResource(path, (0, import_node_path10.dirname)(path)));
   showWireStatus(`Wire - Opened: ${title(resource)}`);
 }
 async function syncDirectory(uri) {
@@ -21653,8 +24219,11 @@ async function authLogin() {
   const service = await selectedAuthService();
   const authClient = await auth();
   const actions = {
+    ashby: authClient.extractAshby,
     asana: authClient.extractAsana,
     chatgpt: authClient.extractChatgpt,
+    claude: authClient.extractClaude,
+    codesignal: authClient.extractCodeSignal,
     gmail: authClient.extractGmail,
     "google-docs": authClient.extractGoogleDocs,
     notion: authClient.extractNotion,
@@ -21670,15 +24239,15 @@ async function authLogout() {
   showWireStatus(`Wire - Logged out: ${service}`);
 }
 async function compileAndReload() {
-  const root = (0, import_node_path7.resolve)(__dirname, "..");
+  const root = (0, import_node_path10.resolve)(__dirname, "..");
   await execFileAsync2("node", ["bump-version.mjs", "patch"], { cwd: root });
   await execFileAsync2("npm", ["run", "compile"], { cwd: root });
   await vscode.commands.executeCommand("workbench.action.reloadWindow");
 }
-function activate(context2) {
+function activate(context) {
   wireStatus = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   setWireStatus("ready");
-  context2.subscriptions.push(
+  context.subscriptions.push(
     wireStatus,
     vscode.commands.registerCommand("wire.initProject", wireCommand(initProject)),
     vscode.commands.registerCommand("wire.attachHere", wireCommand(attachHere)),

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
-import { open, readdir, readFile, rename, unlink } from "node:fs/promises";
+import { link, open, readdir, readFile, rename, unlink } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, extname, join, sep } from "node:path";
 import { stableJsonCompact, stableJsonPretty } from "../core/json.js";
@@ -53,8 +53,10 @@ function missingUrl(url) {
 }
 export class SqliteRegistry {
     path;
-    constructor(path) {
-        this.path = realpathSyncParent(path);
+    constructor(path, create = true) {
+        this.path = create ? realpathSyncParent(path) : realpathSync(path);
+        if (!create)
+            return;
         const database = this.connect();
         database.exec(`
       PRAGMA journal_mode=DELETE;
@@ -145,8 +147,28 @@ export class SqliteRegistry {
         database.close();
         return normalized;
     }
-    async get(resourceId) {
+    async rekey(previous, identifier) {
         const database = this.connect();
+        const id = `${identifier.service}:${identifier.identifier}`;
+        try {
+            database.exec("BEGIN IMMEDIATE; PRAGMA defer_foreign_keys=ON");
+            if (stableJsonCompact(this.getResource(database, previous.id)) !== stableJsonCompact(previous))
+                throw new Error("The Wire record changed during migration. Retry sync.");
+            database.prepare("UPDATE resources SET id = ? WHERE id = ?").run(id, previous.id);
+            database.prepare("UPDATE resource_identifiers SET resource_id = ?, identifier = ? WHERE resource_id = ?").run(id, identifier.identifier, previous.id);
+            for (const table of ["resource_urls", "filesystem_links", "resource_data"])
+                database.prepare(`UPDATE ${table} SET resource_id = ? WHERE resource_id = ?`).run(id, previous.id);
+            database.prepare("UPDATE resource_relationships SET source_id = ? WHERE source_id = ?").run(id, previous.id);
+            const migrated = this.getResource(database, id);
+            database.exec("COMMIT");
+            return migrated;
+        }
+        finally {
+            database.close();
+        }
+    }
+    async get(resourceId) {
+        const database = this.connect(true);
         const row = database.prepare("SELECT id FROM resources WHERE id = ?").get(resourceId);
         if (row === undefined) {
             database.close();
@@ -159,7 +181,7 @@ export class SqliteRegistry {
         return resource;
     }
     async findByIdentifier(service, identifier) {
-        const database = this.connect();
+        const database = this.connect(true);
         database.exec("BEGIN");
         const row = database.prepare("SELECT resource_id FROM resource_identifiers WHERE service = ? AND identifier = ?").get(service, identifier);
         if (row === undefined) {
@@ -172,7 +194,7 @@ export class SqliteRegistry {
         return resource;
     }
     async findByUrl(url) {
-        const database = this.connect();
+        const database = this.connect(true);
         database.exec("BEGIN");
         const row = database.prepare("SELECT resource_id FROM resource_urls WHERE url = ?").get(url);
         if (row === undefined) {
@@ -185,7 +207,7 @@ export class SqliteRegistry {
         return resource;
     }
     async findByPath(path) {
-        const database = this.connect();
+        const database = this.connect(true);
         database.exec("BEGIN");
         const rows = database.prepare("SELECT DISTINCT resource_id FROM filesystem_links WHERE path = ? ORDER BY resource_id").all(path.replaceAll(sep, "/"));
         const resources = rows.map((row) => this.getResource(database, row.resource_id));
@@ -194,7 +216,7 @@ export class SqliteRegistry {
         return resources;
     }
     async listResources() {
-        const database = this.connect();
+        const database = this.connect(true);
         database.exec("BEGIN");
         const rows = database.prepare("SELECT id FROM resources ORDER BY id").all();
         const resources = rows.map((row) => this.getResource(database, row.id));
@@ -226,16 +248,16 @@ export class SqliteRegistry {
             relationships: relationships.map((relationship) => ({ target_id: relationship.target_id, type: relationship.type, data: JSON.parse(relationship.data_json) })),
         };
     }
-    connect() {
-        const database = new (require("node:sqlite").DatabaseSync)(this.path);
+    connect(readOnly = false) {
+        const database = new (require("node:sqlite").DatabaseSync)(this.path, { readOnly });
         database.exec("PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON");
         return database;
     }
 }
 export class FileRegistry {
     path;
-    constructor(path) {
-        this.path = realpathSyncDirectory(path);
+    constructor(path, create = true) {
+        this.path = create ? realpathSyncDirectory(path) : realpathSync(path);
     }
     async put(resource) {
         const normalized = storageResource(resource);
@@ -253,10 +275,57 @@ export class FileRegistry {
         }
         const tempPath = join(this.path, randomUUID());
         const handle = await open(tempPath, "wx", 0o600);
-        await handle.writeFile(`${stableJsonPretty(normalized)}\n`, "utf8");
-        await handle.close();
-        await rename(tempPath, this.resourcePath(normalized.id));
+        try {
+            try {
+                await handle.writeFile(`${stableJsonPretty(normalized)}\n`, "utf8");
+                await handle.sync();
+            }
+            finally {
+                await handle.close();
+            }
+            await rename(tempPath, this.resourcePath(normalized.id));
+            const directory = await open(this.path, "r");
+            try {
+                await directory.sync();
+            }
+            finally {
+                await directory.close();
+            }
+        }
+        finally {
+            await unlink(tempPath).catch((error) => { if (error.code !== "ENOENT")
+                throw error; });
+        }
         return normalized;
+    }
+    async rekey(previous, identifier) {
+        const migrated = storageResource({ ...previous, id: `${identifier.service}:${identifier.identifier}`, identifiers: [identifier] });
+        if (stableJsonCompact(await this.get(previous.id)) !== stableJsonCompact(previous))
+            throw new Error("The Wire record changed during migration. Retry sync.");
+        // Publish a complete replacement without overwriting another record. If the
+        // process stops before unlinking the old file, a retry recognizes its exact copy.
+        const temp = join(this.path, randomUUID());
+        const handle = await open(temp, "wx", 0o600);
+        try {
+            try {
+                await handle.writeFile(`${stableJsonPretty(migrated)}\n`, "utf8");
+            }
+            finally {
+                await handle.close();
+            }
+            try {
+                await link(temp, this.resourcePath(migrated.id));
+            }
+            catch (error) {
+                if (error.code !== "EEXIST" || stableJsonCompact(await this.get(migrated.id)) !== stableJsonCompact(migrated))
+                    throw error;
+            }
+            await unlink(this.resourcePath(previous.id));
+        }
+        finally {
+            await unlink(temp);
+        }
+        return migrated;
     }
     async get(resourceId) {
         if (!existsSync(this.resourcePath(resourceId)))

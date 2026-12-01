@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
-import { open, readdir, readFile, rename, unlink } from "node:fs/promises";
+import { link, open, readdir, readFile, rename, unlink } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, extname, join, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
 import { stableJsonCompact, stableJsonPretty } from "../core/json.js";
-import type { JsonObject, JsonValue, Registry, Resource, ResourceType } from "../core/model.js";
+import type { Identifier, JsonObject, JsonValue, Registry, Resource, ResourceType } from "../core/model.js";
 import { normalizeResource } from "../core/resource.js";
 
 type ResourceRow = Readonly<{ id: string; type: ResourceType }>;
@@ -17,7 +17,7 @@ type DataRow = Readonly<{ namespace: string; key: string; value_json: string }>;
 type RelationshipRow = Readonly<{ target_id: string; type: string; data_json: string }>;
 type ResourceIdRow = Readonly<{ resource_id: string }>;
 type IdRow = Readonly<{ id: string }>;
-type SqliteModule = Readonly<{ DatabaseSync: new (path: string) => DatabaseSync }>;
+type SqliteModule = Readonly<{ DatabaseSync: new (path: string, options?: { readOnly: boolean }) => DatabaseSync }>;
 
 const require = createRequire("/wire-core/storage/registry.js");
 
@@ -75,8 +75,9 @@ function missingUrl(url: string): Error {
 export class SqliteRegistry implements Registry {
   readonly path: string;
 
-  constructor(path: string) {
-    this.path = realpathSyncParent(path);
+  constructor(path: string, create = true) {
+    this.path = create ? realpathSyncParent(path) : realpathSync(path);
+    if (!create) return;
     const database = this.connect();
     database.exec(`
       PRAGMA journal_mode=DELETE;
@@ -164,8 +165,26 @@ export class SqliteRegistry implements Registry {
     return normalized;
   }
 
-  async get(resourceId: string): Promise<Resource> {
+  async rekey(previous: Resource, identifier: Identifier): Promise<Resource> {
     const database = this.connect();
+    const id = `${identifier.service}:${identifier.identifier}`;
+    try {
+      database.exec("BEGIN IMMEDIATE; PRAGMA defer_foreign_keys=ON");
+      if (stableJsonCompact(this.getResource(database, previous.id)) !== stableJsonCompact(previous)) throw new Error("The Wire record changed during migration. Retry sync.");
+      database.prepare("UPDATE resources SET id = ? WHERE id = ?").run(id, previous.id);
+      database.prepare("UPDATE resource_identifiers SET resource_id = ?, identifier = ? WHERE resource_id = ?").run(id, identifier.identifier, previous.id);
+      for (const table of ["resource_urls", "filesystem_links", "resource_data"]) database.prepare(`UPDATE ${table} SET resource_id = ? WHERE resource_id = ?`).run(id, previous.id);
+      database.prepare("UPDATE resource_relationships SET source_id = ? WHERE source_id = ?").run(id, previous.id);
+      const migrated = this.getResource(database, id);
+      database.exec("COMMIT");
+      return migrated;
+    } finally {
+      database.close();
+    }
+  }
+
+  async get(resourceId: string): Promise<Resource> {
+    const database = this.connect(true);
     const row = database.prepare("SELECT id FROM resources WHERE id = ?").get(resourceId) as IdRow | undefined;
     if (row === undefined) {
       database.close();
@@ -179,7 +198,7 @@ export class SqliteRegistry implements Registry {
   }
 
   async findByIdentifier(service: string, identifier: string): Promise<Resource> {
-    const database = this.connect();
+    const database = this.connect(true);
     database.exec("BEGIN");
     const row = database.prepare("SELECT resource_id FROM resource_identifiers WHERE service = ? AND identifier = ?").get(service, identifier) as ResourceIdRow | undefined;
     if (row === undefined) {
@@ -193,7 +212,7 @@ export class SqliteRegistry implements Registry {
   }
 
   async findByUrl(url: string): Promise<Resource> {
-    const database = this.connect();
+    const database = this.connect(true);
     database.exec("BEGIN");
     const row = database.prepare("SELECT resource_id FROM resource_urls WHERE url = ?").get(url) as ResourceIdRow | undefined;
     if (row === undefined) {
@@ -207,7 +226,7 @@ export class SqliteRegistry implements Registry {
   }
 
   async findByPath(path: string): Promise<readonly Resource[]> {
-    const database = this.connect();
+    const database = this.connect(true);
     database.exec("BEGIN");
     const rows = database.prepare("SELECT DISTINCT resource_id FROM filesystem_links WHERE path = ? ORDER BY resource_id").all(path.replaceAll(sep, "/")) as ResourceIdRow[];
     const resources = rows.map((row) => this.getResource(database, row.resource_id));
@@ -217,7 +236,7 @@ export class SqliteRegistry implements Registry {
   }
 
   async listResources(): Promise<readonly Resource[]> {
-    const database = this.connect();
+    const database = this.connect(true);
     database.exec("BEGIN");
     const rows = database.prepare("SELECT id FROM resources ORDER BY id").all() as IdRow[];
     const resources = rows.map((row) => this.getResource(database, row.id));
@@ -251,8 +270,8 @@ export class SqliteRegistry implements Registry {
     };
   }
 
-  private connect(): DatabaseSync {
-    const database = new (require("node:sqlite") as SqliteModule).DatabaseSync(this.path);
+  private connect(readOnly = false): DatabaseSync {
+    const database = new (require("node:sqlite") as SqliteModule).DatabaseSync(this.path, {readOnly});
     database.exec("PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON");
     return database;
   }
@@ -261,8 +280,8 @@ export class SqliteRegistry implements Registry {
 export class FileRegistry implements Registry {
   readonly path: string;
 
-  constructor(path: string) {
-    this.path = realpathSyncDirectory(path);
+  constructor(path: string, create = true) {
+    this.path = create ? realpathSyncDirectory(path) : realpathSync(path);
   }
 
   async put(resource: Resource): Promise<Resource> {
@@ -280,10 +299,37 @@ export class FileRegistry implements Registry {
     }
     const tempPath = join(this.path, randomUUID());
     const handle = await open(tempPath, "wx", 0o600);
-    await handle.writeFile(`${stableJsonPretty(normalized)}\n`, "utf8");
-    await handle.close();
-    await rename(tempPath, this.resourcePath(normalized.id));
+    try {
+      try { await handle.writeFile(`${stableJsonPretty(normalized)}\n`, "utf8"); await handle.sync(); }
+      finally { await handle.close(); }
+      await rename(tempPath, this.resourcePath(normalized.id));
+      const directory = await open(this.path, "r");
+      try { await directory.sync(); } finally { await directory.close(); }
+    } finally {
+      await unlink(tempPath).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
+    }
     return normalized;
+  }
+
+  async rekey(previous: Resource, identifier: Identifier): Promise<Resource> {
+    const migrated = storageResource({ ...previous, id: `${identifier.service}:${identifier.identifier}`, identifiers: [identifier] });
+    if (stableJsonCompact(await this.get(previous.id)) !== stableJsonCompact(previous)) throw new Error("The Wire record changed during migration. Retry sync.");
+    // Publish a complete replacement without overwriting another record. If the
+    // process stops before unlinking the old file, a retry recognizes its exact copy.
+    const temp = join(this.path, randomUUID());
+    const handle = await open(temp, "wx", 0o600);
+    try {
+      try { await handle.writeFile(`${stableJsonPretty(migrated)}\n`, "utf8"); } finally { await handle.close(); }
+      try {
+        await link(temp, this.resourcePath(migrated.id));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST" || stableJsonCompact(await this.get(migrated.id)) !== stableJsonCompact(migrated)) throw error;
+      }
+      await unlink(this.resourcePath(previous.id));
+    } finally {
+      await unlink(temp);
+    }
+    return migrated;
   }
 
   async get(resourceId: string): Promise<Resource> {

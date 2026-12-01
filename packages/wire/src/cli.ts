@@ -110,6 +110,12 @@ function normalizeBareDebugArgv(argv: readonly string[]): readonly string[] {
 
 const fixedCommandPositionals = Object.freeze({
   attach: Object.freeze({ expected: 1, name: "url" }),
+  conflicts: Object.freeze({ expected: 1, name: "resource" }),
+  diff: Object.freeze({ expected: 1, name: "resource" }),
+  history: Object.freeze({ expected: 1, name: "resource" }),
+  resolve: Object.freeze({ expected: 2, name: "choice" }),
+  shell: Object.freeze({ expected: 2, name: "script" }),
+  status: Object.freeze({ expected: 1, name: "resource" }),
   detach: Object.freeze({ expected: 1, name: "resource" }),
   download: Object.freeze({ expected: 1, name: "url" }),
   init: Object.freeze({ expected: 0, name: "" }),
@@ -120,7 +126,7 @@ const fixedCommandPositionals = Object.freeze({
   "sync-all": Object.freeze({ expected: 0, name: "" }),
   watch: Object.freeze({ expected: 1, name: "file" }),
 });
-const authServices = new Set(["asana", "chatgpt", "gmail", "google-docs", "notion", "slack", "zoom"]);
+const authServices = new Set(["ashby", "asana", "chatgpt", "claude", "codesignal", "gmail", "google-docs", "notion", "slack", "zoom"]);
 const slackResourceCommands = new Set(["preview", "attach", "sync"]);
 const authCommands = new Set(["login", "logout", "status"]);
 const removedCommandNames = Object.freeze({
@@ -142,7 +148,7 @@ function isSourceUrl(value: string): boolean {
 }
 
 function isSourceLikeWithoutScheme(value: string): boolean {
-  return /^(docs\.google\.com|mail\.google\.com|app\.asana\.com|chatgpt\.com|chat\.openai\.com|hub\.zoom\.us|www\.notion\.so|notion\.so|app\.notion\.com|[^/\s]+\.notion\.site|[^/\s]+\.slack\.com)(?:[/?:#]|$)/.test(value);
+  return /^(docs\.google\.com|mail\.google\.com|app\.asana\.com|chatgpt\.com|app\.codesignal\.com|chat\.openai\.com|hub\.zoom\.us|www\.notion\.so|notion\.so|app\.notion\.com|[^/\s]+\.notion\.site|[^/\s]+\.slack\.com)(?:[/?:#]|$)/.test(value);
 }
 
 function expectedSourceMessage(prefix: string, value: string): string {
@@ -222,7 +228,7 @@ function positionalWords(argv: readonly string[]): readonly string[] | null {
       continue;
     } else if (arg === "--output" || (arg === "--backend" && words[0] === "init") || (arg === "--debug" && argv[index + 1] !== undefined && debugModeNames.has(argv[index + 1]!))) {
       index += 1;
-    } else if (arg === "--debug" || (arg === "--paste" && authServices.has(words[0]!) && words[1] === "login") || arg.startsWith("--debug=") || arg.startsWith("--output=") || (arg.startsWith("--backend=") && words[0] === "init")) {
+    } else if ((arg === "--share-org" && words[0] === "sync") || (arg === "--editor-receipts" && (words[0] === "attach" || (words[0] && isSourceUrl(words[0])))) || arg === "--debug" || (arg === "--paste" && authServices.has(words[0]!) && words[1] === "login") || arg.startsWith("--debug=") || arg.startsWith("--output=") || (arg.startsWith("--backend=") && words[0] === "init")) {
       continue;
     } else if (arg.startsWith("-")) {
       return null;
@@ -240,9 +246,13 @@ function excessPositionals(argv: readonly string[]): Readonly<{ commandPath: str
   const command = words[0]!;
   if (command in fixedCommandPositionals) return Object.freeze({ commandPath: command, expected: fixedCommandPositionals[command as keyof typeof fixedCommandPositionals].expected, received: words.length - 1 });
   if (command === "asana" && (words[1] === "projects" || words[1] === "tasks") && (words[2] === "list" || words[2] === "show")) return { commandPath: words.slice(0, 3).join(" "), expected: words[1] === "projects" && words[2] === "list" ? 0 : 1, received: words.length - 3 };
+  if (command === "notion" && words[1] === "search") return { commandPath: "notion search", expected: 1, received: words.length - 2 };
   if (command === "slack" && slackResourceCommands.has(words[1]!)) return { commandPath: `slack ${words[1]}`, expected: 1, received: words.length - 2 };
   if ((command === "slack" || command === "notion" || command === "asana") && words[1] === "users" && words[2] === "lookup") return { commandPath: `${command} users lookup`, expected: 1, received: words.length - 3 };
   if (command === "slack" && (words[1] === "send" || words[1] === "edit")) return { commandPath: `slack ${words[1]}`, expected: 2, received: words.length - 2 };
+  if (command === "codesignal" && (words[1] === "edit" || words[1] === "run")) return { commandPath: `codesignal ${words[1]}`, expected: words[1] === "edit" ? 2 : 1, received: words.length - 2 };
+  if (command === "claude" && words[1] === "scrape") return { commandPath: "claude scrape", expected: 0, received: words.length - 2 };
+  if (command === "gdrive" && (words[1] === "scrape" || words[1] === "preview")) return { commandPath: `gdrive ${words[1]}`, expected: 1, received: words.length - 2 };
   if (command === "zoom" && words[1] === "scrape") return { commandPath: "zoom scrape", expected: 0, received: words.length - 2 };
   if (authServices.has(command)) {
     const authCommand = words[1];
@@ -260,13 +270,15 @@ function missingPositionals(argv: readonly string[]): Readonly<{ commandPath: st
   const command = words[0]!;
   if (command === "asana" && words[1] === "projects" && words[2] === "show" && words.length === 3) return { commandPath: words.join(" "), name: "project" };
   if (command === "asana" && words[1] === "tasks" && (words[2] === "list" || words[2] === "show") && words.length === 3) return { commandPath: words.join(" "), name: words[2] === "list" ? "project" : "task" };
+  if (command === "notion" && words[1] === "search" && words.length < 3) return { commandPath: "notion search", name: "query" };
   if (command === "slack" && slackResourceCommands.has(words[1]!) && words.length < 3) return { commandPath: `slack ${words[1]}`, name: words[1] === "sync" ? "resource" : "url" };
   if ((command === "slack" || command === "notion" || command === "asana") && words[1] === "users" && words[2] === "lookup" && words.length < 4) return { commandPath: `${command} users lookup`, name: "query" };
   if (command === "slack" && (words[1] === "send" || words[1] === "edit") && words.length < 4) return { commandPath: `slack ${words[1]}`, name: words.length === 2 ? words[1] === "send" ? "destination" : "url" : "markdown" };
+  if (command === "codesignal" && (words[1] === "edit" || words[1] === "run") && words.length < (words[1] === "edit" ? 4 : 3)) return { commandPath: `codesignal ${words[1]}`, name: words.length === 2 ? "url" : "path" };
   if (!(command in fixedCommandPositionals)) return null;
   const positional = fixedCommandPositionals[command as keyof typeof fixedCommandPositionals];
   if (words.length - 1 >= positional.expected || positional.expected === 0) return null;
-  return Object.freeze({ commandPath: command, name: positional.name });
+  return Object.freeze({ commandPath: command, name: words.length === 1 && positional.expected === 2 ? "resource" : positional.name });
 }
 
 function renderMissingPositionals(argv: readonly string[]): boolean {
@@ -298,7 +310,7 @@ function renderRemovedCommand(argv: readonly string[]): boolean {
 function renderUnknownAuthCommand(argv: readonly string[]): boolean {
   if (hasRootSeparator(argv)) return false;
   const words = positionalWords(argv);
-  if (words === null || words.length < 2 || !authServices.has(words[0]!) || authCommands.has(words[1]!) || (words[0] === "zoom" && words[1] === "scrape") || words[0] === "asana" && (words[1] === "projects" || words[1] === "tasks" || words[1] === "comments") || (words[0] === "slack" || words[0] === "notion" || words[0] === "asana") && words[1] === "users" || words[0] === "slack" && (words[1] === "send" || words[1] === "edit" || slackResourceCommands.has(words[1]!))) return false;
+  if (words === null || words.length < 2 || !authServices.has(words[0]!) || authCommands.has(words[1]!) || (words[0] === "ashby" && ["interviews","pending","latest","prep","template","sync"].includes(words[1]!)) || (words[0] === "codesignal" && ["edit", "run"].includes(words[1]!)) || (words[0] === "notion" && words[1] === "search") || (words[0] === "google-docs" && words[1] === "comments") || ((words[0] === "zoom" || words[0] === "claude") && words[1] === "scrape") || words[0] === "asana" && (words[1] === "projects" || words[1] === "tasks" || words[1] === "comments") || (words[0] === "slack" || words[0] === "notion" || words[0] === "asana") && words[1] === "users" || words[0] === "slack" && (words[1] === "send" || words[1] === "edit" || slackResourceCommands.has(words[1]!))) return false;
   renderCliError(argv, `Unknown command: ${words[1]}`, `wire ${words[0]} --help`, `Unknown command: ${cliValue(words[1]!)}`);
   return true;
 }
@@ -361,7 +373,7 @@ function renderUnknownRootInput(argv: readonly string[]): boolean {
   const words = positionalWords(argv);
   if (words === null || words.length === 0) return false;
   const command = words[0]!;
-  if ((!hasRootSeparator(argv) && (command in fixedCommandPositionals || command === "lattice" || command === "google-calendar" || authServices.has(command) || command in removedCommandNames)) || isSourceUrl(command)) return false;
+  if ((!hasRootSeparator(argv) && (command in fixedCommandPositionals || command === "lattice" || command === "google-calendar" || command === "claude" || command === "gdrive" || authServices.has(command) || command in removedCommandNames)) || isSourceUrl(command)) return false;
   if (isSourceLikeWithoutScheme(command)) {
     renderCliError(argv, expectedSourceMessage("Expected source URL or command", command), "wire --help", expectedSourceMessage("Expected source URL or command", cliValue(command)));
     return true;

@@ -43,6 +43,10 @@ export type FetchedDocument = Readonly<{
     markdown: string;
     data: JsonValue;
 }>;
+export type SynchronizedDocument = FetchedDocument & Readonly<{
+    /** Present when the provider knows whether this synchronization wrote to the remote. */
+    wroteRemote?: boolean;
+}>;
 export type UploadedDocument = FetchedDocument & Readonly<{
     url: string;
 }>;
@@ -54,16 +58,23 @@ export type DownloadedDocument = FetchedDocument & Readonly<{
 }>;
 export type Service<FetchInput = never> = Readonly<{
     name: string;
+    owner?: string;
+    /** An owned Google Docs adapter can verify the exact local file before saving. */
+    supportsEditorReceipts?: boolean;
     matches(url: URL): boolean;
     parse(url: URL): Source;
     fetch(input: FetchInput, url: string, source: Source): Promise<FetchedDocument>;
-    download?(input: FetchInput, url: string, source: Source, write: DownloadWriter, addMarkdown?: AddMarkdown): Promise<DownloadedDocument | null>;
-    synchronize?(input: FetchInput, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string): Promise<FetchedDocument>;
+    materialize?(input: FetchInput, document: FetchedDocument, markdownPath: string, previous?: JsonValue): Promise<FetchedDocument>;
+    download?(input: FetchInput, url: string, source: Source, write: DownloadWriter, addMarkdown?: AddMarkdown, directory?: string): Promise<DownloadedDocument | null>;
+    /** Pure combination of local drafts. A thrown error leaves both saved sides for resolution. */
+    mergeDrafts?(base: string, editor: string, shell: string): string;
+    synchronize?(input: FetchInput, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string, observeRemote?: (remote: FetchedDocument) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string): Promise<SynchronizedDocument>;
     upload?(input: FetchInput, markdown: string, markdownPath: string): Promise<UploadedDocument>;
 }>;
 export type ServiceCatalog<FetchInput = never> = readonly Service<FetchInput>[];
 export type Registry = Readonly<{
     put(resource: Resource): Promise<Resource>;
+    rekey?(previous: Resource, identifier: Identifier): Promise<Resource>;
     get(resourceId: string): Promise<Resource>;
     findByIdentifier(service: string, identifier: string): Promise<Resource>;
     findByUrl(url: string): Promise<Resource>;

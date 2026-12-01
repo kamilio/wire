@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { WireMergeConflict } from "wire-core";
 
 import {
   buildNotionCreateOperations,
   diffNotionBlockTrees,
   fetchNotionDocument,
   lookupNotionUsers,
+  searchNotion,
+  shareNotionWithOrg,
   notionBlockContentHash,
   notionService,
   parseNotionMarkdown,
@@ -74,6 +77,9 @@ function notionRuntime(page, submitted) {
       if (path === "getRecordValues") return Response.json({ results: bodyValue.requests.map(({ id }) => ({ value: blockMap[id].value.value })) });
       if (path === "saveTransactionsFanout") {
         for (const operation of bodyValue.transactions[0].operations) {
+          if (operation.command === "setPermissionItem") {
+            blockMap[operation.pointer.id].value.value.permissions.push(operation.args);
+          }
           if (operation.path[0] === "properties") {
             assert.equal(operation.command, "updateBlockPropertyValue", "Block property value updates must use high-level property operations");
             assert.equal(operation.args.primitiveOp.command, "set");
@@ -88,6 +94,24 @@ function notionRuntime(page, submitted) {
     cookies: { load: async () => [{ name: "notion_user_id", value: "user" }, { name: "token_v2", value: "token" }], loadSaved: async () => [{ name: "notion_user_id", value: "user" }, { name: "token_v2", value: "token" }], metadata: async () => ({}), delete: async () => {} },
   };
 }
+
+test("org sharing grants workspace view only and preserves existing grants on repeat", async () => {
+  const page = remoteTree("");
+  const owner = { type: "user_permission", user_id: "owner", role: "editor" };
+  const reader = { type: "space_permission", role: "reader" };
+  page.block.permissions = [owner];
+  const submitted = [];
+  const runtime = notionRuntime(page, submitted);
+  await shareNotionWithOrg(runtime, notionSource.identifier);
+  await shareNotionWithOrg(runtime, notionSource.identifier);
+  assert.equal(submitted.length, 1);
+  assert.deepEqual(submitted[0], [{ pointer: { table: "block", id: page.id, spaceId: "space" },
+    path: ["permissions"], command: "setPermissionItem", args: reader }]);
+  assert.deepEqual(page.block.permissions, [owner, reader]);
+  page.block.permissions[1] = { type: "space_permission", role: "editor" };
+  await shareNotionWithOrg(runtime, notionSource.identifier);
+  assert.equal(submitted.length, 1);
+});
 
 test("notion parser, renderer, and content hashes cover supported Markdown tooling", () => {
   const cases = [
@@ -692,10 +716,84 @@ test("notion fetch and sync read current records instead of stale page chunks", 
 test("notion sync refuses conflicting body edits before writing anything", async () => {
   const page = remoteTree("User's latest body", "Page");
   const submitted = [];
-  await assert.rejects(synchronizeNotionDocument(notionRuntime(page, submitted), "https://www.notion.so/Page-34e199a9a61f8012acf4f79101bae370", notionSource, { markdown: "# Page\n\nOriginal body" }, "# Page\n\nLocal edit", "/workspace/page.md"), /Markdown and Notion changed since last sync/);
+  const observed = [];
+  await assert.rejects(synchronizeNotionDocument(notionRuntime(page, submitted), "https://www.notion.so/Page-34e199a9a61f8012acf4f79101bae370", notionSource, { markdown: "# Page\n\nOriginal body" }, "# Page\n\nLocal edit", "/workspace/page.md", doc => observed.push(doc)), WireMergeConflict);
+  assert.deepEqual(observed.map(doc => doc.markdown), ["# Page\n\nUser's latest body"]);
+  assert.equal(observed[0].data.blocks[1].id, page.children[0].id);
   assert.equal(submitted.length, 0);
 });
 
+
+test("Notion submits no operation when persisting the observed parent fails", async () => {
+  const submitted = [], runtime = notionRuntime(remoteTree("Original", "Page"), submitted);
+  await assert.rejects(synchronizeNotionDocument(runtime, "https://www.notion.so/" + notionSource.identifier, notionSource,
+    { markdown: "# Page\n\nOriginal" }, "# Page\n\nLocal", "page.md", async () => {
+      await Promise.resolve();
+      throw new Error("history write failed");
+    }), /history write failed/);
+  assert.equal(submitted.length, 0);
+});
+
+test("Notion guarded pushes detect a same-block edit during save preparation", async () => {
+  for (const requireConditionalWrite of [true, false]) {
+    const page = remoteTree("Original", "Page");
+    const submitted = [], runtime = notionRuntime(page, submitted);
+    const request = runtime.http.request;
+    let online = "Original";
+    const childId = page.children[0].id;
+    runtime.http.request = async (url, init) => {
+      const response = await request(url, init);
+      if (String(url).endsWith("/getRecordValues") && JSON.parse(init.body).requests[0].id === childId) {
+        const { results } = await response.json();
+        results[0].value.properties.title = [[online]];
+        return Response.json({ results });
+      }
+      if (String(url).endsWith("/saveTransactionsFanout")) {
+        const write = submitted[0].find(op => op.pointer.id === childId && op.path.join("/") === "properties/title");
+        online = write.args.primitiveOp.args[0][0];
+      }
+      return response;
+    };
+    const sync = synchronizeNotionDocument(runtime, "https://www.notion.so/" + notionSource.identifier, notionSource,
+      { markdown: "# Page\n\nOriginal" }, "# Page\n\nLocal", "page.md", doc => {
+        if (online === "Original") assert.equal(doc.markdown, "# Page\n\nOriginal");
+        else assert.equal(doc.markdown, "# Page\n\nConcurrent edit");
+        online = "Concurrent edit";
+      }, requireConditionalWrite);
+    if (requireConditionalWrite) {
+      await assert.rejects(sync, WireMergeConflict);
+      assert.equal(online, "Concurrent edit");
+      assert.equal(submitted.length, 0);
+    } else {
+      assert.equal((await sync).wroteRemote, true);
+      assert.equal(online, "Local"); // Legacy save has no revision precondition.
+    }
+  }
+});
+
+test("Notion guarded pushes save unchanged pages, including nested insertions and titles", async () => {
+  for (const [original, target] of [
+    ["# Page\n\nOriginal", "# Page\n\nLocal"],
+    ["# Page\n\nOriginal", "# Renamed\n\nOriginal"],
+    ["# Page\n\n1. Queue?\n  - Tasks or events?", "# Page\n\n1. Queue?\n  - Tasks or events?\n    - Both are valuable."],
+  ]) {
+    const submitted = [];
+    const page = remoteTree(body(original), "Page");
+    const runtime = notionRuntime(page, submitted);
+    const request = runtime.http.request;
+    let pageReads = 0;
+    runtime.http.request = async (url, init) => {
+      if (String(url).endsWith("/getRecordValues") && JSON.parse(init.body).requests[0].id === page.id) pageReads++;
+      if (String(url).endsWith("/saveTransactionsFanout")) assert.equal(pageReads, 2);
+      return request(url, init);
+    };
+    const result = await synchronizeNotionDocument(runtime, "https://www.notion.so/" + notionSource.identifier,
+      notionSource, { markdown: original }, target, "page.md", undefined, true);
+    assert.equal(result.wroteRemote, true);
+    assert.equal(result.markdown, target);
+    assert.equal(submitted.length, 1);
+  }
+});
 
 test("Notion email mentions become native users, preserve formatting, and survive a second sync", async () => {
   const page = remoteTree("Old body", "Root");
@@ -807,7 +905,10 @@ test("notion comments include paginated threads and replies without becoming pag
   assert.equal(fetched.data.markdown, fetched.markdown);
   assert.deepEqual(fetched.data.blocks.map((block) => block.type), ["page", "text"]);
   const oldMarkdown = fetched.markdown.replace("Latest reply", "Older reply");
-  const refreshed = await synchronizeNotionDocument(runtime, url, notionSource, { markdown: oldMarkdown }, oldMarkdown, "/workspace/page.md");
+  const observed = [];
+  const refreshed = await synchronizeNotionDocument(runtime, url, notionSource, { markdown: oldMarkdown }, oldMarkdown, "/workspace/page.md", doc => observed.push(doc), true);
+  assert.equal(refreshed.wroteRemote, false);
+  assert.equal(observed[0].data.markdown, fetched.markdown);
   assert.equal(refreshed.markdown, fetched.markdown);
   assert.deepEqual(submitted, []);
   const upgraded = await synchronizeNotionDocument(runtime, url, notionSource, { markdown: "# Root\n\nOriginal body" }, "# Root\n\nOriginal body", "/workspace/page.md");
@@ -864,6 +965,7 @@ function htmlRuntime(page, submitted, files) {
   const runtime = notionRuntime(page, submitted);
   const request = runtime.http.request;
   let uploads = 0;
+  const uploadedFiles = [];
   runtime.filesystem = {
     exists: async (path) => files.has(path),
     readText: async (path) => { assert.ok(files.has(path), path); return files.get(path); },
@@ -876,7 +978,9 @@ function htmlRuntime(page, submitted, files) {
       assert.equal(payload.contentType, "text/html");
       assert.equal(payload.record.table, "block");
       assert.equal(payload.record.spaceId, "space");
-      return Response.json({ type: "POST", url: `attachment:${id()}:chart.html`, signedUploadPostUrl: "https://upload.example.com/form", postHeaders: {}, fields: { key: "uploaded.html", Policy: "policy" } });
+      const fileId = id();
+      uploadedFiles.push(fileId);
+      return Response.json({ type: "POST", url: `attachment:${fileId}:chart.html`, signedUploadPostUrl: "https://upload.example.com/form", postHeaders: {}, fields: { key: "uploaded.html", Policy: "policy" } });
     }
     if (String(url) === "https://upload.example.com/form") {
       assert.equal(init.method, "POST");
@@ -886,7 +990,16 @@ function htmlRuntime(page, submitted, files) {
       assert.equal(await init.body.get("file").text(), files.get("/workspace/chart.html"));
       return new Response(null, { status: 204 });
     }
-    return request(url, init);
+    const response = await request(url, init);
+    if (String(url).endsWith("/getRecordValues") && uploadedFiles.length > 0) {
+      const data = await response.json();
+      for (const result of data.results) if (result.value.id === page.id) {
+        result.value.version += uploadedFiles.length;
+        result.value.file_ids = [...(result.value.file_ids ?? []), ...uploadedFiles];
+      }
+      return Response.json(data);
+    }
+    return response;
   };
   return { runtime, uploads: () => uploads };
 }
@@ -895,7 +1008,7 @@ test("HTML upload, unchanged sync, file-only edit, and conflict do not lose cont
   const files = new Map([["/workspace/chart.html", "<h1>First</h1>"]]);
   const writes = [];
   const first = htmlRuntime(remoteTree("", "HTML test"), writes, files);
-  const markdown = '# HTML test\n\n<iframe src="file:///workspace/chart.html" width="100%" height="360"></iframe>';
+  const markdown = '# HTML test\n\n<iframe src="file:///workspace/chart.html" width="100%" height="360"></iframe>\n\n```html\n<iframe src="file:///workspace/chart.html" width="100%" height="360"></iframe>\n```';
   const uploaded = await notionService.upload(first.runtime, markdown, "/workspace/note.md");
   assert.equal(first.uploads(), 1);
   assert.equal(uploaded.markdown, markdown);
@@ -909,7 +1022,10 @@ test("HTML upload, unchanged sync, file-only edit, and conflict do not lose cont
   assert.equal(second.uploads(), 0);
   assert.equal(secondWrites.length, 0);
   files.set("/workspace/chart.html", "<h1>Second</h1>");
-  const changed = await synchronizeNotionDocument(second.runtime, uploaded.url, notionSource, unchanged.data, unchanged.markdown, "/workspace/note.md");
+  const observations = [];
+  const changed = await synchronizeNotionDocument(second.runtime, uploaded.url, notionSource, unchanged.data, unchanged.markdown, "/workspace/note.md", (remote) => { observations.push(remote); }, true);
+  assert.equal(observations[0].markdown, markdown);
+  assert.equal(changed.wroteRemote, true);
   assert.equal(second.uploads(), 1);
   assert.equal(changed.markdown, markdown);
   assert.notEqual(changed.data.html_assets[0].hash, unchanged.data.html_assets[0].hash);
@@ -942,4 +1058,107 @@ test("HTML attachments download beside Markdown and reject overwriting local edi
   assert.equal(files.get(local.data.html_assets[0].path), "<h1>Downloaded</h1>");
   files.set(local.data.html_assets[0].path, "Local edit");
   await assert.rejects(notionService.materialize(runtime, fetched, "/workspace/note.md"), /Local HTML edits exist/);
+});
+
+test("Notion search preserves native ranking, sends filters, and resolves authors without writes", async () => {
+  const runtime = notionRuntime(remoteTree("", "Root"), []);
+  const request = runtime.http.request;
+  const calls = [];
+  const creator = "11111111-1111-4111-8111-111111111111";
+  const editor = "22222222-2222-4222-8222-222222222222";
+  const results = ["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"];
+  runtime.http.request = async (url, init) => {
+    const path = String(url).split("/").at(-1), body = JSON.parse(init.body);
+    calls.push({ path, body });
+    if (path === "getVisibleUsers") return Response.json({ users: [{ userId: creator, aliases: ["author@example.com"] }, { userId: editor, aliases: ["editor@example.com"] }] });
+    if (path === "getRecordValues") return Response.json({ results: body.requests.map(({ id }) => ({ value: { name: id === creator ? "Alex Author" : "Erin Editor" } })) });
+    if (path !== "search") return request(url, init);
+    assert.equal(init.headers["x-notion-active-user-header"], "user");
+    assert.equal(init.headers["x-notion-space-id"], "space");
+    assert.equal(body.query, "wrokspace");
+    assert.equal(body.limit, 2);
+    assert.deepEqual(body.sort, { field: "created", direction: "asc" });
+    assert.deepEqual(body.filters.createdBy, [creator]);
+    assert.deepEqual(body.filters.editedBy, [editor]);
+    assert.deepEqual(body.filters.ancestors, ["parent"]);
+    assert.deepEqual(body.filters.inTeams, ["team"]);
+    assert.deepEqual(body.filters.lastEditedTime, { starting: { type: "date", start_date: "2026-01-01" } });
+    assert.equal(body.filters.contentStatusFilter, "all_with_archived");
+    assert.equal(body.filters.navigableBlockContentOnly, true);
+    assert.deepEqual(body.excludedBlockIds, []);
+    return Response.json({ total: 100, results: results.map((id, index) => ({ id, ...(index === 0 ? { highlight: { text: "A <gzkNfoUU>workspace</gzkNfoUU> study" } } : {}) })),
+      recordMap: { block: Object.fromEntries(results.map((id, index) => [id, { value: { value: {
+        id, properties: { title: [[index === 0 ? "Workspace [findings]" : "Other study"]] }, created_by_id: creator,
+        last_edited_by_id: editor, created_time: 1000, last_edited_time: 2000,
+      } } }])) } });
+  };
+  const output = await searchNotion(runtime, "wrokspace", { filters: {
+    createdBy: ["Alex Author"], editedBy: ["editor@example.com"], ancestors: ["parent"], inTeams: ["team"],
+    navigableBlockContentOnly: true, contentStatusFilter: "all_with_archived", lastEditedTime: { starting: { type: "date", start_date: "2026-01-01" } },
+  }, sort: { field: "created", direction: "asc" }, limit: 2 });
+  assert.equal(output[0].total, 100);
+  assert.deepEqual(output[0].results.map(page => page.id), results);
+  assert.equal(output[0].results[0].url, "https://www.notion.so/" + results[0].replaceAll("-", ""));
+  assert.equal(output[0].results[0].excerpt, "A workspace study");
+  assert.equal(output[0].results[1].excerpt, "");
+  assert.equal(output[0].results[0].created_by, "Alex Author");
+  assert.equal(output[0].results[0].last_edited_by, "Erin Editor");
+  assert.ok(calls.every(({ path }) => ["getSpaces", "getVisibleUsers", "getRecordValues", "search"].includes(path)));
+});
+
+test("Notion search rejects missing or ambiguous authors before querying pages", async () => {
+  for (const users of [[], [{ userId: "one", aliases: ["same@example.com"] }, { userId: "two", aliases: ["same@example.com"] }]]) {
+    const runtime = notionRuntime(remoteTree("", "Root"), []), request = runtime.http.request;
+    runtime.http.request = async (url, init) => String(url).endsWith("/getVisibleUsers") ? Response.json({ users }) : request(url, init);
+    await assert.rejects(searchNotion(runtime, "", { filters: { createdBy: ["same@example.com"] }, sort: { field: "relevance" }, limit: 20 }), /Expected one Notion user/);
+  }
+});
+
+test("Notion search scopes workspaces, accepts author IDs, and returns empty results", async () => {
+  const runtime = notionRuntime(remoteTree("", "Root"), []), searched = [];
+  const author = "11111111111141118111111111111111";
+  runtime.http.request = async (url, init) => {
+    const path = String(url).split("/").at(-1), body = JSON.parse(init.body);
+    if (path === "getSpaces") return Response.json({ user: { space_view: { a: { spaceId: "one" }, b: { spaceId: "two" } } } });
+    assert.equal(path, "search");
+    assert.equal(body.query, "");
+    assert.deepEqual(body.filters.createdBy, ["11111111-1111-4111-8111-111111111111"]);
+    searched.push(body.spaceId);
+    return Response.json({ total: 0, results: [] });
+  };
+  const options = { filters: { createdBy: [author] }, sort: { field: "relevance" }, limit: 20 };
+  assert.deepEqual(await searchNotion(runtime, "", { ...options, spaceId: "two" }), [{ spaceId: "two", total: 0, results: [] }]);
+  assert.deepEqual(searched, ["two"]);
+  await searchNotion(runtime, "", options);
+  assert.deepEqual(searched, ["two", "one", "two"]);
+  await assert.rejects(searchNotion(runtime, "", { ...options, spaceId: "missing" }), /workspace is not available/);
+  runtime.cookies.loadSaved = async () => null;
+  await assert.rejects(searchNotion(runtime, "", options), /wire notion login/);
+});
+
+
+test("Notion directory downloads materialize HTML inside child pages", async () => {
+  const root = notionSource.identifier.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5");
+  const source = "attachment:12345678-1234-4234-8234-123456789abc:chart.html";
+  const records = {
+    [root]: { id: root, type: "page", space_id: "space", properties: { title: [["Root"]] }, content: ["child"] },
+    child: { id: "child", type: "page", space_id: "space", properties: { title: [["Child"]] }, content: ["embed"] },
+    embed: { id: "embed", type: "embed", space_id: "space", properties: { source: [[source]] }, format: { block_height: 360 } },
+  };
+  const files = new Map(), documents = new Map();
+  const { runtime } = htmlRuntime(remoteTree("", "Root"), [], files);
+  runtime.http.request = async (url, init) => {
+    if (String(url).endsWith("/syncRecordValues")) {
+      const { requests } = JSON.parse(init.body);
+      return Response.json({ recordMap: { block: Object.fromEntries(requests.map(({ pointer }) => [pointer.id, { value: { value: records[pointer.id] } }])) } });
+    }
+    if (String(url).endsWith("/getSignedFileUrls")) return Response.json({ signedUrls: ["https://file.notion.so/chart.html"] });
+    assert.equal(String(url), "https://file.notion.so/chart.html");
+    return new Response("<h1>Child chart</h1>");
+  };
+  const result = await notionService.download(runtime, "https://www.notion.so/test", notionSource, async (path, contents) => { documents.set(path, contents); }, undefined, "/workspace/archive");
+  assert.match(result.markdown, /Child/);
+  assert.equal(documents.size, 1);
+  assert.match([...documents.values()][0], /file:\/\/\/workspace\/archive\/root-.*\/child-child\/index.assets\//);
+  assert.deepEqual([...files.values()], ["<h1>Child chart</h1>"]);
 });

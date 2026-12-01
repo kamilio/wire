@@ -2,13 +2,18 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
-import { addAsanaComment, createAsanaTask, editAsanaComment, editAsanaTask, listAsanaProjects, listAsanaTasks, lookupAsanaUsers, moveAsanaTask, showAsanaProject, showAsanaTask } from "provider-asana";
+import { addAsanaComment, addAsanaDependency, createAsanaTask, editAsanaComment, editAsanaTask, listAsanaProjects, listAsanaTasks, lookupAsanaUsers, moveAsanaTask, showAsanaProject, showAsanaTask } from "provider-asana";
 import { sendSlackMessage, editSlackMessage, lookupSlackUsers } from "provider-slack";
 
 import { listLatticeReviewRequests, latticeReviewDraft, syncLatticeDrafts } from "provider-lattice";
 import { zoomProvider } from "provider-zoom";
-import { lookupNotionUsers } from "provider-notion";
+import { lookupNotionUsers, searchNotion, shareNotionWithOrg } from "provider-notion";
 
+import { changeDocComment, listDocComments } from "./adapters/doc-comments.js";
+import { previewDrive, scrapeDrive } from "./adapters/gdrive.js";
+import { codeSignalInterviewId, editCodeSignal, previewCodeSignal, runCodeSignal } from "./adapters/codesignal.js";
+import { ashby } from "./adapters/ashby.js";
+import { scrapeClaude } from "./adapters/claude.js";
 import { readAgenda } from "./adapters/calendar.js";
 import { createRoot } from "./adapters/root.js";
 import { composeAuth } from "./auth.js";
@@ -55,9 +60,15 @@ function loadConfiguredEnvironment(environment: NodeEnvironment, currentDirector
   const home = environment["HOME"];
   if (home === undefined) throw new Error("Missing required environment variable: HOME");
   const wireRoot = discoverConfiguredWireRoot(currentDirectory, home);
-  if (wireRoot === undefined) return environment;
-  const config = JSON.parse(readFileSync(join(wireRoot, "config.json"), "utf8")) as WireConfig;
-  return config.env === undefined ? environment : Object.freeze({ ...environment, ...config.env });
+  let configured = environment;
+  for (const root of new Set([join(home, ".wire"), wireRoot])) {
+    if (root === undefined) continue;
+    const configPath = join(root, "config.json");
+    if (!existsSync(configPath) || !statSync(configPath).isFile()) continue;
+    const config = JSON.parse(readFileSync(configPath, "utf8")) as WireConfig;
+    if (config.env !== undefined) configured = Object.freeze({ ...configured, ...config.env });
+  }
+  return configured;
 }
 
 function operationPath(value: string, path: string): string {
@@ -122,9 +133,9 @@ export function createExecutableRoot(environment: NodeEnvironment, currentDirect
   });
   const configuredWire = Object.freeze({
     ...baseWire,
-    attach: async (url: string, path: string) => { activeConfigurationPath = path; return baseWire.attach(url, path); },
+    attach: async (url: string, path: string, editorReceipts?: boolean) => { activeConfigurationPath = path; return baseWire.attach(url, path, editorReceipts); },
     create: async (url: string, path: string) => { activeConfigurationPath = path; return baseWire.create(url, path); },
-    view: async (url: string) => { activeConfigurationPath = currentDirectory; return baseWire.view(url); },
+    view: async (url: string) => { activeConfigurationPath = currentDirectory; const id = codeSignalInterviewId(url); return id ? previewCodeSignal(runtime, id) : baseWire.view(url); },
     downloadSource: async (url: string, path: string) => { activeConfigurationPath = path; return baseWire.downloadSource(url, path); },
     sync: async (value: string, path: string) => { activeConfigurationPath = operationPath(value, path); return baseWire.sync(value, path); },
     download: async (value: string, path: string) => { activeConfigurationPath = operationPath(value, path); return baseWire.download(value, path); },
@@ -139,9 +150,9 @@ export function createExecutableRoot(environment: NodeEnvironment, currentDirect
     switchBackend: baseWire.switchBackend,
   });
   const wire = withWireHooks(configuredWire, { currentDirectory, home, environment: configuredEnvironment() });
-  return createRoot(wire, currentDirectory, auth, readStandardInput, { ...options, calendarAgenda: (date, id) => readAgenda(processCapability, configuration.get("WIRE_REPOSITORY_ROOT"), date, id), latticeSync: (url,file) => syncLatticeDrafts(runtime,url,currentDirectory,file), latticeRequests: url => listLatticeReviewRequests(runtime,url), latticeTemplate: url => latticeReviewDraft(runtime,url), latticeFill: async (url,file) => latticeReviewDraft(runtime,url,await runtime.filesystem.readText(resolve(currentDirectory,file))), scrapeZoom: () => zoomProvider.scrape(runtime, currentDirectory) }, (destination, markdown) => sendSlackMessage(runtime, destination, markdown), (query) => lookupSlackUsers(runtime, query), (url, markdown) => editSlackMessage(runtime, url, markdown), (query) => lookupNotionUsers(runtime, query), {
+  return createRoot(wire, currentDirectory, auth, readStandardInput, { ...options, searchNotion: (query, searchOptions) => searchNotion(runtime, query, searchOptions), codeSignalEdit: async (url,path,file) => editCodeSignal(runtime,url,path,await filesystem.readText(resolve(currentDirectory,file))), codeSignalRun: url => runCodeSignal(runtime,url), shareNotionWithOrg: id => shareNotionWithOrg(runtime, id), scrapeClaude: () => scrapeClaude(runtime, currentDirectory), listDocComments: url => listDocComments(runtime,url), changeDocComment: (action,url,value) => changeDocComment(runtime,action,url,value), ashby: (action,arg) => ashby(runtime,action,action === "sync" ? resolve(currentDirectory,arg!) : arg), previewDrive: url => previewDrive(runtime,url), scrapeDrive: (url, deleteVerifiedPdfs, deleteVerifiedDocx) => scrapeDrive(runtime, currentDirectory, url, deleteVerifiedPdfs, deleteVerifiedDocx), calendarAgenda: (date, id) => readAgenda(processCapability, configuration.get("WIRE_REPOSITORY_ROOT"), date, id), latticeSync: (url,file) => syncLatticeDrafts(runtime,url,currentDirectory,file), latticeRequests: url => listLatticeReviewRequests(runtime,url), latticeTemplate: url => latticeReviewDraft(runtime,url), latticeFill: async (url,file) => latticeReviewDraft(runtime,url,await runtime.filesystem.readText(resolve(currentDirectory,file))), scrapeZoom: () => zoomProvider.scrape(runtime, currentDirectory) }, (destination, markdown) => sendSlackMessage(runtime, destination, markdown), (query) => lookupSlackUsers(runtime, query), (url, markdown) => editSlackMessage(runtime, url, markdown), (query) => lookupNotionUsers(runtime, query), {
     lookup: (query) => lookupAsanaUsers(runtime, query), projects: () => listAsanaProjects(runtime), project: (project) => showAsanaProject(runtime, project), tasks: (project) => listAsanaTasks(runtime, project), show: (task) => showAsanaTask(runtime, task),
-    writes: { move: (task, project, section) => moveAsanaTask(runtime, task, project, section), create: (project, title, section, body, assignee) => createAsanaTask(runtime, project, title, section, body, assignee), edit: (task, fields) => editAsanaTask(runtime, task, fields), comment: (task, body) => addAsanaComment(runtime, task, body), editComment: (comment, body) => editAsanaComment(runtime, comment, body) },
+    writes: { depend: (task, dependency) => addAsanaDependency(runtime, task, dependency), move: (task, project, section) => moveAsanaTask(runtime, task, project, section), create: (project, title, section, body, assignee) => createAsanaTask(runtime, project, title, section, body, assignee), edit: (task, fields) => editAsanaTask(runtime, task, fields), comment: (task, body) => addAsanaComment(runtime, task, body), editComment: (comment, body) => editAsanaComment(runtime, comment, body) },
   }, async () => {
     const domains = new Set((await runtime.cookies.load("latticehq")).map(c => c.domain.replace(/^\./,"")).filter(d => /^[a-z0-9-]+\.latticehq\.com$/.test(d)));
     if (domains.size !== 1) throw new Error("Use wire download with your Lattice workspace URL.");

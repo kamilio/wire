@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { posix } from "node:path";
-import { markdownFilename, stableJsonCompact, stableJsonPretty } from "wire-core";
+import { basename, dirname, extname, posix, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { WireMergeConflict, markdownFilename, stableJsonCompact, stableJsonPretty } from "wire-core";
 function object(value) { return value; }
 function array(value) { return value; }
 function text(value) { return value; }
@@ -259,7 +260,15 @@ function baseUserMentions(base) {
     return base["user_mentions"];
 }
 function notionData(pageId, markdown, tree, mentions, emailMentions = {}) {
-    return { page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...(mentions === undefined ? {} : { user_mentions: mentions }), ...(Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions }) };
+    const embeds = [];
+    const visit = (node) => {
+        const source = object(node.block["properties"] ?? {})["source"];
+        if (node.block["type"] === "embed" && source !== undefined && /^attachment:[a-f0-9-]{36}:[^/\\]+\.html?$/i.test(richTextText(source)))
+            embeds.push({ source: richTextText(source), block_id: node.id, space_id: node.block["space_id"] });
+        node.children.forEach(visit);
+    };
+    visit(tree);
+    return { ...(embeds.length === 0 ? {} : { html_embeds: embeds }), page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...(mentions === undefined ? {} : { user_mentions: mentions }), ...(Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions }) };
 }
 function lineIndent(line) { return Math.floor(line.match(/^ */)[0].length / 2); }
 function stripIndent(line) { return line.replace(/^ +/, ""); }
@@ -291,7 +300,7 @@ function isTableSeparator(row) {
     return row.every((cell) => /^:?-{3,}:?$/.test(cell.trim()));
 }
 function markdownBlockStart(stripped) {
-    return /^(#{1,6})\s+|^[-*]\s+|^\d+\.\s+|^-\s+\[[ xX]\]\s+|^```|^---$|^!\[|^>|^\||^:::/.test(stripped);
+    return /^(#{1,6})\s+|^[-*]\s+|^\d+\.\s+|^-\s+\[[ xX]\]\s+|^```|^---$|^!\[|^>|^\||^:::|^<iframe\s/.test(stripped);
 }
 function escapeBlockMarkdownLine(line) {
     return markdownBlockStart(line) ? `\\${line}` : line;
@@ -367,6 +376,35 @@ function parseLines(lines, baseIndent = 0) {
         }
         if (stripped === "---") {
             blocks.push({ type: "divider", content: "", properties: {}, rich_text: [], indent });
+            index += 1;
+            continue;
+        }
+        if (stripped.startsWith("<iframe ")) {
+            const iframe = /^<iframe\s+(.+?)><\/iframe>$/.exec(stripped);
+            if (iframe === null)
+                throw new Error("HTML embeds require a single-line iframe with src, width and height attributes");
+            const attributes = {};
+            const rest = iframe[1].replace(/([\w-]+)=(?:"([^"]*)"|'([^']*)')/g, (_match, name, double, single) => {
+                if (!["src", "width", "height"].includes(name) || attributes[name] !== undefined)
+                    throw new Error(`Unsupported iframe attribute: ${name}`);
+                attributes[name] = unescapeHtml(double ?? single);
+                return "";
+            });
+            if (rest.trim() !== "" || !attributes["src"])
+                throw new Error("HTML embeds require a src attribute");
+            const format = {};
+            for (const dimension of ["width", "height"]) {
+                const value = attributes[dimension];
+                if (value === undefined)
+                    continue;
+                if (dimension === "width" && value === "100%")
+                    format["block_page_width"] = true;
+                else if (/^[1-9]\d*$/.test(value))
+                    format[`block_${dimension}`] = Number(value);
+                else
+                    throw new Error(`Unsupported iframe ${dimension}: ${value}`);
+            }
+            blocks.push({ type: "embed", content: "", properties: { source: attributes["src"], format }, rich_text: [], indent });
             index += 1;
             continue;
         }
@@ -543,6 +581,10 @@ function parserBlockToNotionBlock(block, id, parentId, parentTable, spaceId, use
         return { ...base, properties: { title: [[block.content]], language: [[block.properties["language"]]] } };
     if (block.type === "to_do")
         return { ...base, properties: { title: block.rich_text, checked: [[block.properties["checked"] === true ? "Yes" : "No"]] } };
+    if (block.type === "embed") {
+        const source = block.properties["source"];
+        return { ...base, properties: { source: [[source]] }, format: block.properties["format"], ...(source.startsWith("attachment:") ? { file_ids: [source.split(":")[1]] } : {}) };
+    }
     if (block.type === "image")
         return { ...base, properties: { source: [[block.properties["source"]]], alt_text: [[block.properties["alt_text"]]], ...(block.properties["caption"] === undefined ? {} : { caption: block.properties["caption"] }) } };
     if (block.type === "table")
@@ -595,6 +637,9 @@ export function buildNotionCreateOperations(blocks, pageId, spaceId, userId, cur
         operations.push({ pointer: pointer(pageId, spaceId), path: ["last_edited_time"], command: "set", args: currentTime });
     return { operations, topLevelIds };
 }
+function embedDimensions(format) {
+    return Object.fromEntries(Object.entries(format).filter(([key, value]) => ["block_width", "block_height"].includes(key) || key === "block_page_width" && value === true));
+}
 function canonicalBlock(value, columnOrder) {
     const type = value["type"];
     if (type === "text" && object(value["format"] ?? {})["toggleable"] === true)
@@ -607,6 +652,8 @@ function canonicalBlock(value, columnOrder) {
         return { type, column_count: object(value["format"])["table_block_column_order"].length };
     if (type === "table_row")
         return { type, cells: columnOrder.map((column) => normalizeRichText(object(value["properties"])[column] ?? [])) };
+    if (type === "embed")
+        return { type, source: object(value["properties"] ?? {})["source"] ?? null, format: embedDimensions(object(value["format"] ?? {})) };
     if (type === "image")
         return { type, source: object(value["properties"])["source"], alt_text: object(value["properties"])["alt_text"] ?? [[""]], caption: object(value["properties"])["caption"] ?? null };
     if (["divider", "column_list", "transclusion_container"].includes(type))
@@ -634,6 +681,8 @@ function canonicalParserBlock(block, columnOrder) {
         const cells = tableRowCells(block, columnOrder);
         return { type: "table_row", cells: columnOrder.map((column) => normalizeRichText(cells[column] ?? [])) };
     }
+    if (block.type === "embed")
+        return { type: "embed", source: [[block.properties["source"]]], format: block.properties["format"] };
     if (block.type === "image")
         return { type: "image", source: [[block.properties["source"]]], alt_text: [[block.properties["alt_text"]]], caption: block.properties["caption"] ?? null };
     if (block.type === "page" || block.type === "equation")
@@ -697,7 +746,9 @@ function emitUpdates(remote, local, blockId, spaceId, columnOrder) {
             if (compact(remoteProperties[key] ?? null) !== compact(nextProperties[key]))
                 operations.push({ pointer: pointer(blockId, spaceId), path: ["properties", key], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: nextProperties[key] } } });
     }
-    const nextFormat = object(args["format"] ?? {});
+    if (local.type === "embed" && compact(remote["file_ids"] ?? []) !== compact(args["file_ids"] ?? []))
+        operations.push({ pointer: pointer(blockId, spaceId), path: ["file_ids"], command: "set", args: [...new Set([...(remote["file_ids"] ?? []), ...(args["file_ids"] ?? [])])] });
+    const nextFormat = local.type === "embed" ? { ...Object.fromEntries(Object.entries(object(remote["format"] ?? {})).filter(([key]) => !["block_width", "block_height", "block_page_width"].includes(key))), ...object(args["format"] ?? {}) } : object(args["format"] ?? {});
     if ((typeChanged || args["format"] !== undefined || remote["format"] !== undefined) && compact(remote["format"] ?? {}) !== compact(nextFormat))
         operations.push({ pointer: pointer(blockId, spaceId), path: ["format"], command: "set", args: nextFormat });
     return operations;
@@ -848,6 +899,10 @@ function renderNode(tree, indent, parentType = "", download = false) {
         const language = richTextText(properties["language"]).replace("Plain Text", "");
         return [`${prefix}${fence}${language}`, ...code.split("\n").map((line) => `${prefix}${line}`), `${prefix}${fence}`];
     }
+    if (type === "embed" && properties["source"] !== undefined && /^attachment:[a-f0-9-]{36}:[^/\\]+\.html?$/i.test(richTextText(properties["source"]))) {
+        const width = format["block_page_width"] === true ? "100%" : format["block_width"];
+        return [`${prefix}<iframe src="${escapeHtml(richTextText(properties["source"]))}"${width === undefined ? "" : ` width="${width}"`}${format["block_height"] === undefined ? "" : ` height="${format["block_height"]}"`}></iframe>`];
+    }
     if (type === "image")
         return [`${prefix}![${escapeInlineMarkdown(richTextText(properties["alt_text"] ?? []))}](${encodeURI(richTextText(properties["source"]))})`];
     if (type === "equation")
@@ -895,7 +950,7 @@ export function renderNotionTreeToMarkdown(tree, mentions, emailMentions = {}, d
 async function notionPost(runtime, path, cookie, body, headers) {
     const url = `https://www.notion.so/api/v3/${path}`;
     const init = { method: "POST", headers: { cookie, "content-type": "application/json", "notion-client-version": "23.13.0.4595", "user-agent": "Mozilla/5.0", ...headers }, body: JSON.stringify(body) };
-    const read = ["getActivityLog", "getRecordValues", "getSpaces", "getVisibleUsers", "syncRecordValues"].includes(path);
+    const read = ["getActivityLog", "getRecordValues", "getSpaces", "getVisibleUsers", "search", "syncRecordValues"].includes(path);
     for (let attempt = 0;; attempt++) {
         const response = await runtime.http.request(url, init);
         if (response.ok)
@@ -939,6 +994,64 @@ export async function lookupNotionUsers(runtime, query) {
     for (const spaceId of ids)
         users.push(...await findNotionUsers(runtime, query, cookie, spaceId, { "x-notion-active-user-header": userId, "x-notion-space-id": spaceId }));
     return [...new Map(users.map((user) => [user["userId"], user])).values()];
+}
+export async function searchNotion(runtime, query, options) {
+    const cookies = await runtime.cookies.loadSaved("notion");
+    if (cookies === null)
+        throw notionAuthError();
+    const cookie = cookies.map((value) => `${value.name}=${value.value}`).join("; ");
+    const userId = cookies.find((value) => value.name === "notion_user_id").value;
+    const spaces = await notionPost(runtime, "getSpaces", cookie, {}, {});
+    const spaceView = object(object(spaces[userId])["space_view"]);
+    const spaceIds = [...new Set(Object.values(spaceView).map((value) => object(value)["spaceId"]))];
+    if (options.spaceId !== undefined && !spaceIds.includes(options.spaceId))
+        throw new Error(`Notion workspace is not available: ${options.spaceId}`);
+    const filters = {
+        isDeletedOnly: false, excludeTemplates: false, navigableBlockContentOnly: false, requireEditPermissions: false,
+        includePublicPagesWithoutExplicitAccess: false, ancestors: [], createdBy: [], editedBy: [], lastEditedTime: {},
+        createdTime: {}, inTeams: [], excludeSurrogateCollections: false, excludedParentCollectionIds: [], contentStatusFilter: "all_without_archived",
+        ...options.filters,
+    };
+    for (const key of ["createdBy", "editedBy"]) {
+        const ids = [];
+        for (const author of filters[key]) {
+            if (/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(author))
+                ids.push(formatBlockId(author));
+            else {
+                const matches = await lookupNotionUsers(runtime, author);
+                if (matches.length !== 1)
+                    throw new Error(`Expected one Notion user for ${author}, found ${matches.length}. Use an exact email or an ID from wire notion users lookup.`);
+                ids.push(matches[0]["userId"]);
+            }
+        }
+        filters[key] = ids;
+    }
+    const searches = [];
+    for (const spaceId of options.spaceId === undefined ? spaceIds : [options.spaceId]) {
+        const headers = { "x-notion-active-user-header": userId, "x-notion-space-id": spaceId };
+        const response = await notionPost(runtime, "search", cookie, {
+            type: "BlocksInSpace", query, limit: options.limit, source: "quick_find", filters, sort: options.sort,
+            peopleBlocksToInclude: "all", spaceId, excludedBlockIds: [], searchSessionFlowNumber: 1, searchSessionId: randomUUID(), ignoresHighlight: false,
+        }, headers);
+        const results = response["results"].map((result) => {
+            const block = object(object(object(object(response["recordMap"])["block"])[result["id"]])["value"]);
+            const value = object(block["value"]);
+            const highlight = object(result["highlight"] ?? {});
+            return {
+                id: result["id"],
+                title: richTextText(object(value["properties"] ?? {})["title"] ?? []),
+                url: `https://www.notion.so/${result["id"].replaceAll("-", "")}`,
+                excerpt: (highlight["text"] ?? "").replace(/<\/?gzkNfoUU>/g, ""),
+                created_by_id: value["created_by_id"], last_edited_by_id: value["last_edited_by_id"],
+                created_time: value["created_time"], last_edited_time: value["last_edited_time"],
+            };
+        });
+        const ids = [...new Set(results.flatMap((result) => [result.created_by_id, result.last_edited_by_id]))];
+        const profiles = ids.length === 0 ? [] : (await notionPost(runtime, "getRecordValues", cookie, { requests: ids.map((id) => ({ table: "notion_user", id })) }, headers))["results"];
+        const names = new Map(ids.map((id, index) => [id, object(profiles[index]["value"] ?? {})["name"]]));
+        searches.push({ spaceId, total: response["total"], results: results.map((result) => ({ ...result, created_by: names.get(result.created_by_id), last_edited_by: names.get(result.last_edited_by_id) })) });
+    }
+    return searches;
 }
 async function resolveNotionEmailMentions(runtime, blocks, cookie, spaceId, headers, mentions) {
     const segments = [];
@@ -1036,7 +1149,7 @@ function notionDocument(pageId, tree, mentions, emailMentions, comments) {
     const markdown = renderNotionTreeToMarkdown(tree, mentions, emailMentions) + comments;
     return { title: markdown.split("\n")[0].replace(/^# */, ""), markdown, data: notionData(pageId, markdown, tree, mentions, emailMentions) };
 }
-async function fetchTree(runtime, url, source) {
+async function readPage(runtime, url, pageId) {
     const cookies = await runtime.cookies.loadSaved("notion");
     if (cookies === null)
         throw notionAuthError();
@@ -1047,13 +1160,34 @@ async function fetchTree(runtime, url, source) {
     const spaces = await notionPost(runtime, "getSpaces", cookie, {}, {});
     const spaceView = object(object(spaces[userId])["space_view"]);
     const initialSpaceId = object(spaceView[Object.keys(spaceView)[0]])["spaceId"];
-    const pageId = formatBlockId(source.identifier);
-    let headers = { "x-notion-active-user-header": userId, "x-notion-space-id": initialSpaceId, referer: url, ...(csrf === undefined ? {} : { "x-csrf-token": csrf }) };
+    const headers = { "x-notion-active-user-header": userId, "x-notion-space-id": initialSpaceId, referer: url, ...(csrf === undefined ? {} : { "x-csrf-token": csrf }) };
     const pageData = await notionPost(runtime, "getRecordValues", cookie, { requests: [{ table: "block", id: pageId }] }, headers);
     const page = object(pageData["results"][0]["value"]);
+    const spaceId = page["space_id"];
+    return { page, userId, cookie, spaceId, headers: { ...headers, "x-notion-space-id": spaceId } };
+}
+export async function shareNotionWithOrg(runtime, identifier) {
+    const pageId = formatBlockId(identifier);
+    if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pageId))
+        throw new Error("Invalid Notion page ID");
+    const url = `https://www.notion.so/${pageId}`;
+    const { page, cookie, spaceId, headers } = await readPage(runtime, url, pageId);
+    if (page["type"] !== "page" || page["alive"] !== true)
+        throw new Error("Expected an active Notion page");
+    const hasAccess = (block) => block["permissions"]?.some(entry => entry["type"] === "space_permission" && ["reader", "comment_only", "editor", "read_and_write"].includes(entry["role"]));
+    if (!hasAccess(page)) {
+        const operation = { pointer: pointer(pageId, spaceId), path: ["permissions"], command: "setPermissionItem", args: { type: "space_permission", role: "reader" } };
+        await notionPost(runtime, "saveTransactionsFanout", cookie, { requestId: randomUUID(), transactions: [{ id: randomUUID(), spaceId, operations: [operation] }] }, headers);
+        const result = await notionPost(runtime, "getRecordValues", cookie, { requests: [{ table: "block", id: pageId }] }, headers);
+        if (!hasAccess(object(result["results"][0]["value"])))
+            throw new Error("Notion did not confirm workspace access");
+    }
+    return url;
+}
+async function fetchTree(runtime, url, source) {
+    const pageId = formatBlockId(source.identifier);
+    const { page, userId, cookie, spaceId, headers } = await readPage(runtime, url, pageId);
     const blocks = new Map([[pageId, page]]);
-    const spaceId = blocks.get(pageId)["space_id"];
-    headers = { ...headers, "x-notion-space-id": spaceId };
     while (true) {
         const missing = new Set();
         const pending = [pageId];
@@ -1096,7 +1230,7 @@ export async function fetchNotionDocument(runtime, url, source) {
     const { tree, comments } = await fetchTree(runtime, url, source);
     return notionDocument(source.identifier, tree, undefined, {}, comments);
 }
-export async function downloadNotionDirectory(runtime, url, source, write) {
+export async function downloadNotionDirectory(runtime, url, source, write, _addMarkdown, destination) {
     const cookies = await runtime.cookies.loadSaved("notion");
     if (cookies === null)
         throw notionAuthError();
@@ -1189,11 +1323,95 @@ export async function downloadNotionDirectory(runtime, url, source, write) {
         };
         const tree = await build(id, true);
         const markdown = renderNotionTreeToMarkdown(tree, undefined, {}, true) + renderComments(id, threads, comments, users);
-        return { path, title: richTextText(object(page["properties"])["title"]), markdown, data: { page_id: id } };
+        const document = { title: richTextText(object(page["properties"])["title"]), markdown, data: notionData(id, markdown, tree, undefined) };
+        return { path, ...destination === undefined ? document : await materializeNotionDocument(runtime, document, resolve(destination, path)) };
     };
     return exportPage(root, directoryName(root));
 }
-export async function uploadNotionDocument(runtime, markdown, _markdownPath) {
+function replaceIframeSources(markdown, sources) {
+    let fence;
+    return markdown.split("\n").map((line) => {
+        const marker = /^ *(`{3,})/.exec(line)?.[1];
+        if (marker !== undefined) {
+            if (fence === undefined)
+                fence = marker;
+            else if (marker.length >= fence.length)
+                fence = undefined;
+            return line;
+        }
+        if (fence !== undefined)
+            return line;
+        return line.replace(/^( *<iframe\s+[^\n]*?src=)(["'])(.*?)\2/, (match, prefix, quote, source) => {
+            const replacement = sources.get(unescapeHtml(source));
+            return replacement === undefined ? match : `${prefix}${quote}${escapeHtml(replacement)}${quote}`;
+        });
+    }).join("\n");
+}
+export async function materializeNotionDocument(runtime, document, markdownPath, previous) {
+    const data = object(document.data);
+    const embeds = data["html_embeds"];
+    if (embeds === undefined || embeds.length === 0)
+        return document;
+    const known = data["html_assets"] ?? (previous === undefined ? [] : object(previous)["html_assets"] ?? []);
+    const assets = [];
+    const sources = new Map();
+    for (const embed of embeds) {
+        let asset = known.find((item) => item.source === embed.source);
+        if (asset === undefined || !await runtime.filesystem.exists(asset.path)) {
+            const cookies = await runtime.cookies.loadSaved("notion");
+            if (cookies === null)
+                throw notionAuthError();
+            const cookie = cookies.map((value) => `${value.name}=${value.value}`).join("; ");
+            const signed = await notionPost(runtime, "getSignedFileUrls", cookie, { urls: [{ url: embed.source, permissionRecord: { table: "block", id: embed.block_id, spaceId: embed.space_id } }] }, {});
+            const url = signed["signedUrls"][0];
+            const target = new URL(url);
+            if (target.protocol !== "https:" || target.hostname !== "file.notion.so")
+                throw new Error("Unexpected Notion HTML download host");
+            const response = await runtime.http.request(url, { headers: { cookie } });
+            if (!response.ok)
+                throw new Error(`Notion HTML download failed: ${response.status}`);
+            const contents = await response.text();
+            const path = asset?.path ?? resolve(dirname(markdownPath), `${basename(markdownPath, extname(markdownPath))}.assets`, `${embed.source.split(":")[1]}.html`);
+            if (await runtime.filesystem.exists(path) && await runtime.filesystem.readText(path) !== contents)
+                throw new Error(`Local HTML edits exist: ${path}`);
+            await runtime.filesystem.writeText(path, contents);
+            asset = { source: embed.source, path, hash: hash(contents) };
+        }
+        assets.push(asset);
+        sources.set(embed.source, pathToFileURL(asset.path).href);
+    }
+    const remoteMarkdown = data["remote_markdown"] ?? document.markdown;
+    const markdown = replaceIframeSources(remoteMarkdown, sources);
+    return { ...document, markdown, data: { ...data, markdown, remote_markdown: remoteMarkdown, html_assets: assets } };
+}
+async function uploadHtmlEmbeds(runtime, blocks, markdownPath, pageId, spaceId, cookie, headers, assets) {
+    for (const block of blocks) {
+        const source = block.properties["source"];
+        if (block.type !== "embed" || source === undefined || source.startsWith("attachment:") || /^https?:/.test(source))
+            continue;
+        const path = source.startsWith("file:") ? fileURLToPath(new URL(source)) : resolve(dirname(markdownPath), source);
+        if (!/\.html?$/i.test(path))
+            throw new Error(`HTML embed must reference an HTML file: ${path}`);
+        const contents = await runtime.filesystem.readText(path);
+        const uploaded = assets.find((asset) => asset.path === path && asset.hash === hash(contents));
+        if (uploaded !== undefined) {
+            block.properties["source"] = uploaded.source;
+            continue;
+        }
+        const upload = await notionPost(runtime, "getUploadFileUrl", cookie, { bucket: "secure", contentType: "text/html", name: basename(path), record: { table: "block", id: pageId, spaceId } }, headers);
+        const body = new FormData();
+        for (const [key, value] of Object.entries(object(upload["fields"])))
+            body.append(key, text(value));
+        body.append("file", new Blob([contents], { type: "text/html" }), basename(path));
+        const response = await runtime.http.request(text(upload["signedUploadPostUrl"]), { method: "POST", headers: upload["postHeaders"], body });
+        if (!response.ok)
+            throw new Error(`Notion HTML upload failed: ${response.status}`);
+        const uploadedSource = text(upload["url"]);
+        block.properties["source"] = uploadedSource;
+        assets.push({ source: uploadedSource, path, hash: hash(contents) });
+    }
+}
+export async function uploadNotionDocument(runtime, markdown, markdownPath) {
     const split = splitTitle(withoutComments(markdown));
     if (split.title === "")
         throw new Error("Markdown document requires a first heading");
@@ -1234,9 +1452,15 @@ export async function uploadNotionDocument(runtime, markdown, _markdownPath) {
         },
     };
     const localBlocks = parseNotionMarkdown(split.body);
+    const assets = [];
+    const hasEmbeds = localBlocks.some((block) => block.type === "embed" && block.properties["source"] !== undefined);
+    if (hasEmbeds) {
+        await notionPost(runtime, "saveTransactionsFanout", cookie, { requestId: randomUUID(), transactions: [{ id: randomUUID(), spaceId, operations: [pageOperation] }] }, headers);
+        await uploadHtmlEmbeds(runtime, localBlocks, markdownPath, pageId, spaceId, cookie, headers, assets);
+    }
     const emailMentions = {};
     await resolveNotionEmailMentions(runtime, localBlocks, cookie, spaceId, headers, emailMentions);
-    const operations = [pageOperation, ...buildNotionCreateOperations(localBlocks, pageId, spaceId, userId, currentTime).operations];
+    const operations = [...(hasEmbeds ? [] : [pageOperation]), ...buildNotionCreateOperations(localBlocks, pageId, spaceId, userId, currentTime).operations];
     await notionPost(runtime, "saveTransactionsFanout", cookie, { requestId: randomUUID(), transactions: [{ id: randomUUID(), spaceId, operations }] }, headers);
     const pageTree = {
         id: pageId,
@@ -1245,7 +1469,8 @@ export async function uploadNotionDocument(runtime, markdown, _markdownPath) {
     };
     const output = renderNotionTreeToMarkdown(pageTree, undefined, emailMentions);
     const slug = split.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-    return { url: slug === "" ? `https://www.notion.so/${compactPageId}` : `https://www.notion.so/${slug}-${compactPageId}`, title: split.title, markdown: output, data: notionData(compactPageId, output, pageTree, undefined, emailMentions) };
+    const document = await materializeNotionDocument(runtime, { title: split.title, markdown: output, data: { ...notionData(compactPageId, output, pageTree, undefined, emailMentions), html_assets: assets } }, markdownPath);
+    return { ...document, url: slug === "" ? `https://www.notion.so/${compactPageId}` : `https://www.notion.so/${slug}-${compactPageId}` };
 }
 function splitTitle(markdown) {
     const lines = markdown.replace(/^\ufeff/, "").split("\n");
@@ -1256,12 +1481,44 @@ function splitTitle(markdown) {
         return { title: first.replace(/^#+\s+/, "").trim(), body: lines.slice(1).join("\n") };
     return { title: "", body: markdown };
 }
-export async function synchronizeNotionDocument(runtime, url, source, base, markdown, _markdownPath) {
+export async function synchronizeNotionDocument(runtime, url, source, base, markdown, markdownPath, observeRemote, requireConditionalWrite = false) {
+    const data = object(base);
+    const assets = [...(data["html_assets"] ?? [])];
+    const sources = new Map();
+    for (const block of parseNotionMarkdown(splitTitle(withoutComments(markdown)).body)) {
+        const src = block.properties["source"];
+        if (block.type !== "embed" || src === undefined || src.startsWith("attachment:") || /^https?:/.test(src))
+            continue;
+        const path = src.startsWith("file:") ? fileURLToPath(src) : resolve(dirname(markdownPath), src);
+        const digest = hash(await runtime.filesystem.readText(path));
+        const asset = assets.find((item) => item.path === path && item.hash === digest);
+        sources.set(src, asset?.source ?? `${pathToFileURL(path).href}#${digest}`);
+    }
+    const remoteBase = { ...data, markdown: data["remote_markdown"] ?? data["markdown"] };
+    const result = await synchronizeNotionContent(runtime, url, source, remoteBase, replaceIframeSources(markdown, sources), markdownPath, assets, async (remote) => { await observeRemote?.(await materializeNotionDocument(runtime, { ...remote, data: { ...object(remote.data), html_assets: assets } }, markdownPath)); }, requireConditionalWrite);
+    return { ...await materializeNotionDocument(runtime, { ...result, data: { ...object(result.data), html_assets: assets } }, markdownPath), wroteRemote: result.wroteRemote };
+}
+async function synchronizeNotionContent(runtime, url, source, base, markdown, markdownPath, assets, observeRemote, requireConditionalWrite) {
     const remote = await fetchTree(runtime, url, source);
+    let expectedRemote = remote.tree;
+    const save = async (operations) => {
+        if (operations.length === 0)
+            return;
+        if (requireConditionalWrite) {
+            const latest = await fetchTree(runtime, url, source);
+            if (compact(latest.tree) !== compact(expectedRemote)) {
+                await observeRemote?.(notionDocument(latest.tree.id, latest.tree, mentions, emailMentions, latest.comments));
+                throw new WireMergeConflict("Notion changed while preparing the save");
+            }
+        }
+        await notionPost(runtime, "saveTransactionsFanout", remote.cookie, { requestId: randomUUID(), transactions: [{ id: randomUUID(), spaceId: remote.spaceId, operations }] }, remote.headers);
+    };
     const baseObject = object(base);
     const mentions = baseUserMentions(baseObject);
     const emailMentions = { ...baseObject["email_mentions"] };
-    const currentMarkdown = renderNotionTreeToMarkdown(remote.tree, mentions, emailMentions);
+    const observed = notionDocument(remote.tree.id, remote.tree, mentions, { ...emailMentions }, remote.comments);
+    await observeRemote?.(observed);
+    const currentMarkdown = withoutComments(observed.markdown);
     const baseMarkdown = baseObject["markdown"] === undefined ? undefined : withoutComments(baseObject["markdown"]);
     let split = splitTitle(withoutComments(markdown));
     const currentSplit = splitTitle(currentMarkdown);
@@ -1273,7 +1530,7 @@ export async function synchronizeNotionDocument(runtime, url, source, base, mark
         const localBodyChanged = baseSplit.body !== split.body;
         const remoteBodyChanged = baseSplit.body !== currentSplit.body;
         if (localTitleChanged && remoteTitleChanged && split.title !== "" && split.title !== currentSplit.title || localBodyChanged && remoteBodyChanged && split.body !== currentSplit.body)
-            throw new Error("Markdown and Notion changed since last sync");
+            throw new WireMergeConflict("Markdown and Notion changed since last sync");
         if ((localTitleChanged || localBodyChanged) && (remoteTitleChanged || remoteBodyChanged)) {
             split = { title: localTitleChanged ? split.title : currentSplit.title, body: localBodyChanged ? split.body : currentSplit.body };
             fieldMerged = true;
@@ -1285,31 +1542,36 @@ export async function synchronizeNotionDocument(runtime, url, source, base, mark
             const localTitleChanged = baseSplit.title !== split.title;
             const remoteTitleChanged = baseSplit.title !== currentSplit.title;
             if (!localTitleChanged && remoteTitleChanged)
-                return notionDocument(remote.tree.id, remote.tree, mentions, emailMentions, remote.comments);
+                return { ...observed, wroteRemote: false };
             if (localTitleChanged && remoteTitleChanged && split.title !== currentSplit.title)
-                throw new Error("Markdown and Notion changed since last sync");
+                throw new WireMergeConflict("Markdown and Notion changed since last sync");
             if (localTitleChanged && remoteTitleChanged)
-                return notionDocument(remote.tree.id, remote.tree, mentions, emailMentions, remote.comments);
+                return { ...observed, wroteRemote: false };
         }
         const titleRich = split.title === "" ? object(remote.tree.block["properties"])["title"] : titleRichText(split.title);
         const titleChanged = split.title !== "" && compact(object(remote.tree.block["properties"])["title"]) !== compact(titleRich);
         if (titleChanged)
-            await notionPost(runtime, "saveTransactionsFanout", remote.cookie, { requestId: randomUUID(), transactions: [{ id: randomUUID(), spaceId: remote.spaceId, operations: [{ pointer: pointer(remote.tree.id, remote.spaceId), path: ["properties", "title"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: titleRich } } }, { pointer: pointer(remote.tree.id, remote.spaceId), path: ["last_edited_time"], command: "set", args: runtime.clock.now().getTime() }] }] }, remote.headers);
+            await save([{ pointer: pointer(remote.tree.id, remote.spaceId), path: ["properties", "title"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: titleRich } } }, { pointer: pointer(remote.tree.id, remote.spaceId), path: ["last_edited_time"], command: "set", args: runtime.clock.now().getTime() }]);
         const outputTree = { ...remote.tree, block: { ...remote.tree.block, properties: { ...object(remote.tree.block["properties"]), title: titleRich } } };
-        return notionDocument(remote.tree.id, outputTree, mentions, emailMentions, remote.comments);
+        return { ...notionDocument(remote.tree.id, outputTree, mentions, emailMentions, remote.comments), wroteRemote: titleChanged };
     }
     if (baseMarkdown !== undefined) {
         const localChanged = baseMarkdown !== targetMarkdown;
         const remoteChanged = baseMarkdown !== currentMarkdown;
         if (!localChanged && remoteChanged)
-            return notionDocument(remote.tree.id, remote.tree, mentions, emailMentions, remote.comments);
+            return { ...observed, wroteRemote: false };
         if (localChanged && remoteChanged && targetMarkdown !== currentMarkdown && !fieldMerged)
-            throw new Error("Markdown and Notion changed since last sync");
+            throw new WireMergeConflict("Markdown and Notion changed since last sync");
         if (localChanged && remoteChanged && targetMarkdown === currentMarkdown)
-            return notionDocument(remote.tree.id, remote.tree, mentions, emailMentions, remote.comments);
+            return { ...observed, wroteRemote: false };
     }
     const localBody = mentions === undefined ? split.body : hydrateUserMentions(split.body, mentions);
     const localBlocks = parseNotionMarkdown(localBody);
+    const assetCount = assets.length;
+    await uploadHtmlEmbeds(runtime, localBlocks, markdownPath, remote.tree.id, remote.spaceId, remote.cookie, remote.headers, assets);
+    const uploads = assets.slice(assetCount);
+    if (uploads.length > 0)
+        expectedRemote = { ...remote.tree, block: { ...remote.tree.block, version: remote.tree.block["version"] + uploads.length, file_ids: [...(remote.tree.block["file_ids"] ?? []), ...uploads.map((asset) => asset.source.split(":")[1])] } };
     await resolveNotionEmailMentions(runtime, localBlocks, remote.cookie, remote.spaceId, remote.headers, emailMentions);
     const ambient = { spaceId: remote.spaceId, userId: remote.userId, currentTime: runtime.clock.now().getTime() };
     const diffResult = diffNotionBlockTrees(remote.tree, localBlocks, sidecarBlocksFromNotionTree(remote.tree), ambient);
@@ -1317,9 +1579,8 @@ export async function synchronizeNotionDocument(runtime, url, source, base, mark
     const titleRich = split.title === "" ? object(remote.tree.block["properties"])["title"] : titleRichText(split.title);
     if (split.title !== "" && compact(object(remote.tree.block["properties"])["title"]) !== compact(titleRich))
         operations.unshift({ pointer: pointer(remote.tree.id, remote.spaceId), path: ["properties", "title"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: titleRich } } });
-    if (operations.length > 0)
-        await notionPost(runtime, "saveTransactionsFanout", remote.cookie, { requestId: randomUUID(), transactions: [{ id: randomUUID(), spaceId: remote.spaceId, operations }] }, remote.headers);
+    await save(operations);
     const outputTree = { id: remote.tree.id, block: { ...remote.tree.block, properties: { ...object(remote.tree.block["properties"]), title: titleRich } }, children: localTree(localBlocks).map((node, index) => outputNode(node, remote.tree.children[index], remote.tree.id, remote, ambient.currentTime)) };
-    return notionDocument(remote.tree.id, outputTree, mentions, emailMentions, remote.comments);
+    return { ...notionDocument(remote.tree.id, outputTree, mentions, emailMentions, remote.comments), wroteRemote: operations.length > 0 };
 }
 //# sourceMappingURL=notion-sync.js.map

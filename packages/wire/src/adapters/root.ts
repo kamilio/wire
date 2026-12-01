@@ -1,18 +1,23 @@
+import type { editCodeSignal, runCodeSignal } from "./codesignal.js";
 import { UserError, defineCommand, defineGroup, S, type Group } from "toolcraft";
 
 import { defaultWireBackend, registryPathForBackend, type JsonObject, type FetchedDocument, type InitializedWire, type Resource, type SwitchedWireBackend, type Wire, type WireBackend, type WireResult, type WireWatchSession } from "wire-core";
 import type { listAsanaProjects, listAsanaTasks, moveAsanaTask, showAsanaProject } from "provider-asana";
+import type { searchNotion } from "provider-notion";
 import type { zoomProvider } from "provider-zoom";
 import type { SlackSentMessage } from "provider-slack";
 import type { Auth, AuthResult, AuthService } from "../auth.js";
 
 import { formatAgenda, type readAgenda } from "./calendar.js";
 
+import { formatDocComments, type listDocComments, type changeDocComment } from "./doc-comments.js";
+
+type Comments = { comments?: Awaited<ReturnType<typeof listDocComments>> };
 export type WireRoot = Group;
 export type TextInputReader = () => Promise<string>;
-export type WireRootOptions = Readonly<{ allowPaste: boolean; calendarAgenda?: (date?: string, calendarId?: string) => ReturnType<typeof readAgenda>; latticeSync?: (url: string | undefined, file?: string) => Promise<string>; latticeRequests?: (url: string) => Promise<string>; latticeTemplate?: (url: string) => Promise<string>; latticeFill?: (url: string, file: string) => Promise<string>; scrapeZoom?: () => ReturnType<typeof zoomProvider.scrape> }>;
+export type WireRootOptions = Readonly<{ allowPaste: boolean; searchNotion?: (query: string, options: Parameters<typeof searchNotion>[2]) => ReturnType<typeof searchNotion>; codeSignalEdit?: (url: string, path: string, file: string) => ReturnType<typeof editCodeSignal>; codeSignalRun?: (url: string) => ReturnType<typeof runCodeSignal>; shareNotionWithOrg?: (id: string) => Promise<string>; scrapeClaude?: () => Promise<string>; listDocComments?: (url: string) => ReturnType<typeof listDocComments>; changeDocComment?: (action: Parameters<typeof changeDocComment>[1], url: string, value?: string) => ReturnType<typeof changeDocComment>; ashby?: (action: string, arg?: string) => Promise<string>; previewDrive?: (url: string) => Promise<string>; scrapeDrive?: (url?: string, deleteVerifiedPdfs?: boolean, deleteVerifiedDocx?: boolean) => Promise<string>; calendarAgenda?: (date?: string, calendarId?: string) => ReturnType<typeof readAgenda>; latticeSync?: (url: string | undefined, file?: string) => Promise<string>; latticeRequests?: (url: string) => Promise<string>; latticeTemplate?: (url: string) => Promise<string>; latticeFill?: (url: string, file: string) => Promise<string>; scrapeZoom?: () => ReturnType<typeof zoomProvider.scrape> }>;
 
-const authServices = ["asana", "chatgpt", "gmail", "google-docs", "notion", "slack", "zoom"] as const;
+const authServices = ["ashby", "asana", "chatgpt", "claude", "codesignal", "gmail", "google-docs", "notion", "slack", "zoom"] as const;
 const removedCliCommandNames = Object.freeze({
   create: "Use `wire attach <url>` or `wire <url>`.",
   fetch: "Use `wire download <url>`.",
@@ -206,8 +211,12 @@ function wireUserErrorMessage(message: string): boolean {
     || /^Resource path is not registered: /.test(message)
     || /^Resource (path |identifier |URL )?not found: /.test(message)
     || /^Ambiguous resource path /.test(message)
+    || /^(Unresolved Wire conflict|Working file changed since the conflict|Stale shell edit|No saved conflict|Unknown document revision|No saved (?:base|local|remote) revision|Linked Markdown is missing|Another Wire operation owns this document|Local file changed during (?:sync|detach)|This registry does not provide durable document history|This provider cannot conditionally publish|Resolve and sync the Wire draft before detaching|Notion cannot condition a save|Google Sheets cannot condition a save)/.test(message)
+    || /^((?:Invalid|Missing|Orphaned) Wire editor receipt|Editor receipts require|An older editor buffer|Document already has a different sync owner)/.test(message)
+    || /^(Configured Wire registry is missing|Wire storage is busy|Wire switch destination already exists)/.test(message)
+    || /^Wire history and tracked Markdown must be on the same filesystem/.test(message)
     || /^Login not saved$/.test(message)
-    || /authentication (is missing|is missing or expired|failed|expired).*Run `wire (asana|chatgpt|gmail|google-docs|notion|slack|zoom) login`/i.test(message)
+    || /authentication (is missing|is missing or expired|failed|expired).*Run `wire (ashby|asana|chatgpt|codesignal|gmail|google-docs|notion|slack|zoom) login`/i.test(message)
     || /^Asana API /.test(message)
     || /^(GET|POST|PUT|DELETE) \/.* failed: \d+ /.test(message)
     || /^(Invalid Asana project heading|Asana section appears|Asana milestone appears|Asana task appears|Asana subtask appears|Unsupported Asana Markdown|Duplicate Asana identity|Missing Asana project heading|Asana project identity changed|Unknown Asana identity|Conflicting Asana edits)/.test(message)
@@ -220,6 +229,9 @@ function wireUserErrorMessage(message: string): boolean {
     || /^Indented Notion Markdown block has no parent at indent \d+$/.test(message)
     || /^POST [A-Za-z0-9]+ failed: \d+ /.test(message)
     || /^Google (Docs|Sheets|Slides) changed remotely and locally\./.test(message)
+    || /^Google Docs (uploads require|saved snapshot predates|OAuth |block |read rate limited|changed before|export (?:did not include|returned an unexpected))/.test(message)
+    || /^Google Drive comment check failed: HTTP/.test(message)
+    || /^Google Docs (?:Markdown|Word) export failed: OAuth access denied/.test(message)
     || /^Google Docs local edit cannot be mapped to the live document text$/.test(message)
     || /^Google Docs sync cannot upload formatting-only Markdown edits$/.test(message)
     || /^Google Docs sync cannot preserve formatting in edited text$/.test(message)
@@ -246,7 +258,7 @@ function wireUserErrorDisplayMessage(message: string): string {
   if (unsupportedSource !== null) return `unsupported source\nurl: ${lineText(unsupportedSource[1]!)}\nsupported: Asana, ChatGPT, Gmail, Google Docs/Sheets/Slides/Forms, Notion, Slack, Zoom`;
   const existingWorkspace = /^Wire workspace already initialized with (sqlite|files) registry at ([\s\S]+)\. Existing registries are not overwritten\.$/.exec(message);
   if (existingWorkspace !== null) return `workspace already initialized\nbackend: ${existingWorkspace[1]!}\nregistry: ${lineText(existingWorkspace[2]!)}\nkept: existing registry`;
-  const authentication = /authentication (is missing or expired|is missing|failed|expired).*Run `wire (asana|chatgpt|gmail|google-docs|notion|slack|zoom) login`/i.exec(message);
+  const authentication = /authentication (is missing or expired|is missing|failed|expired).*Run `wire (ashby|asana|chatgpt|codesignal|gmail|google-docs|notion|slack|zoom) login`/i.exec(message);
   if (authentication !== null) return `login required\nservice: ${serviceTitle(authentication[2] as AuthService)}\nrun: wire ${authentication[2]} login`;
   const asanaApi = /^Asana API ([^\s]+) failed: HTTP (\d+)(?: ([\s\S]+))?$/.exec(message);
   if (asanaApi !== null) return `api failed\nservice: Asana\nrequest: ${lineText(asanaApi[1]!)}\nstatus: HTTP ${asanaApi[2]!}${asanaApi[3] === undefined ? "" : `\ndetail: ${lineText(asanaApi[3]!)}`}`;
@@ -288,8 +300,8 @@ function wireUserErrorDisplayMessage(message: string): string {
   if (googleSaveFailed !== null) return `save failed\nservice: Google Docs/Sheets/Slides\nsource: Google ${googleSaveFailed[1]!}\ndetail: ${lineText(googleSaveFailed[2]!)}`;
   const googleSaveVerification = /^Google (Docs|Sheets) save verification failed$/.exec(message);
   if (googleSaveVerification !== null) return `save verification failed\nservice: Google Docs/Sheets/Slides\nsource: Google ${googleSaveVerification[1]!}`;
-  const googleConflict = /^Google (Docs|Sheets|Slides) changed remotely and locally\. Resolve the conflict in Google (Docs|Sheets|Slides) or the local Markdown file before syncing again\.$/.exec(message);
-  if (googleConflict !== null) return `sync conflict\nservice: Google Docs/Sheets/Slides\nsource: Google ${googleConflict[1]!}\nresolve: edit Google ${googleConflict[2]!} or local Markdown, then sync again`;
+  const googleConflict = /^Google (Docs|Sheets|Slides) changed remotely and locally\.(?: Local Markdown (lines?) (\d+(?:-\d+)?(?: \(start of block\))?)\.)? Resolve the conflict in Google (Docs|Sheets|Slides) or the local Markdown file before syncing again\.$/.exec(message);
+  if (googleConflict !== null) return `sync conflict\nservice: Google Docs/Sheets/Slides\nsource: Google ${googleConflict[1]!}${googleConflict[2] ? `\nlocal Markdown ${googleConflict[2]}: ${googleConflict[3]}` : ""}\nresolve: edit Google ${googleConflict[4]!} or local Markdown, then sync again`;
   const googleDocsMapping = /^Google Docs local edit cannot be mapped to the live document text$/.exec(message);
   if (googleDocsMapping !== null) return "local edit not mappable\nservice: Google Docs/Sheets/Slides\nsource: Google Docs\nresolve: edit Google Docs or simplify local Markdown";
   const googleFormattingOnly = /^Google Docs sync cannot upload formatting-only Markdown edits$/.exec(message);
@@ -345,8 +357,11 @@ function userFacing<T>(operation: () => Promise<T>): Promise<T> {
 
 function serviceTitle(service: AuthService): string {
   return {
+    ashby: "Ashby",
     asana: "Asana",
     chatgpt: "ChatGPT",
+    claude: "Claude",
+    codesignal: "CodeSignal",
     gmail: "Gmail",
     "google-docs": "Google Docs/Sheets/Slides",
     notion: "Notion",
@@ -410,7 +425,7 @@ export const wirePresentation: WirePresentation = Object.freeze({
 function authGroup(service: AuthService, description: string, loginDescription: string, auth: Auth, readInput: TextInputReader | undefined, options: WireRootOptions): Group {
   const login = async (paste: boolean | undefined) => {
     if (paste === true && !options.allowPaste) throw new UserError("Cookie paste is CLI-only.");
-    return paste === true ? auth.pasteCookies(service, await readInput!()) : service === "asana" ? auth.extractAsana() : service === "chatgpt" ? auth.extractChatgpt() : service === "gmail" ? auth.extractGmail() : service === "google-docs" ? auth.extractGoogleDocs() : service === "notion" ? auth.extractNotion() : service === "slack" ? auth.extractSlack() : auth.extractZoom();
+    return paste === true ? auth.pasteCookies(service, await readInput!()) : service === "ashby" ? auth.extractAshby() : service === "asana" ? auth.extractAsana() : service === "chatgpt" ? auth.extractChatgpt() : service === "claude" ? auth.extractClaude() : service === "codesignal" ? auth.extractCodeSignal() : service === "gmail" ? auth.extractGmail() : service === "google-docs" ? auth.extractGoogleDocs() : service === "notion" ? auth.extractNotion() : service === "slack" ? auth.extractSlack() : auth.extractZoom();
   };
   const title = serviceTitle(service);
   return defineGroup({ name: service, description, children: [
@@ -427,6 +442,7 @@ type AsanaExplorer = {
   tasks(project: string): ReturnType<typeof listAsanaTasks>;
   show(task: string): Promise<FetchedDocument>;
   writes?: {
+    depend?(task: string, dependency: string): Promise<{ task: string; dependency: string }>;
     create?(project: string, title: string, section: string, body?: string, assignee?: string): Promise<JsonObject>;
     move(task: string, project: string, section: string): ReturnType<typeof moveAsanaTask>;
     edit(task: string, fields: JsonObject): Promise<JsonObject>;
@@ -436,39 +452,103 @@ type AsanaExplorer = {
 };
 
 export function createRoot(wire: Wire, currentDirectory: string, auth?: Auth, readInput?: TextInputReader, options: WireRootOptions = { allowPaste: true }, sendSlack?: (destination: string, markdown: string) => Promise<SlackSentMessage>, lookupSlack?: (query: string) => Promise<readonly JsonObject[]>, editSlack?: (url: string, markdown: string) => Promise<SlackSentMessage>, lookupNotion?: (query: string) => Promise<readonly JsonObject[]>, asana?: AsanaExplorer, latticeRoot?: () => Promise<string>): WireRoot {
-  const attachFromCliUrl = (url: string) => {
+  const attachFromCliUrl = (url: string, editorReceipts?: boolean) => {
     const removedCommand = removedCliCommandNames[url as keyof typeof removedCliCommandNames];
     if (removedCommand !== undefined) throw new UserError(`Unknown command: ${url}. ${removedCommand}`);
     if (!/^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(url)) throw new UserError(`Expected source URL: ${url}`);
-    return userFacing(() => wire.attach(url, currentDirectory));
+    return userFacing(() => wire.attach(url, currentDirectory, editorReceipts));
   };
   const defaultAttach = defineCommand({
     name: "attach",
     description: "Track a source URL as local Markdown. Shorthand: wire <url>.",
     positional: ["url"],
-    params: S.Object({ url: S.String({ description: "Supported source URL to attach." }) }),
-    handler: ({ params }) => attachFromCliUrl(params.url),
+    params: S.Object({ url: S.String({ description: "Supported source URL to attach." }),
+      "editor-receipts": S.Optional(S.Boolean({ description: "Google Docs: keep a local Markdown comment identifying the revision each editor buffer saw." })),
+    }),
+    handler: ({ params }) => attachFromCliUrl(params.url, params["editor-receipts"]),
     render: wirePresentation.attach,
   });
+  const comments = S.Optional(S.Boolean({ description: "Show Google Docs comment threads and replies, including resolved threads." }));
+  const readComments = async (url: string) => {
+    if (!options.listDocComments) throw new UserError("Google Docs comments unavailable.");
+    return options.listDocComments(url);
+  };
+  const commentText = (v: Comments) => v.comments ? "\n\n" + formatDocComments(v.comments) : "";
   const preview = defineCommand({
     name: "preview",
     description: "Preview a source URL without writing files.",
     positional: ["url"],
-    params: S.Object({ url: S.String({ description: "Supported source URL to preview." }) }),
-    handler: ({ params }) => userFacing(() => wire.view(params.url)),
-    render: wirePresentation.view,
+    params: S.Object({ url: S.String({ description: "Supported source URL to preview." }), comments }),
+    handler: ({ params }) => userFacing(async () => {
+      const threads = params.comments ? await readComments(params.url) : undefined;
+      const doc = await wire.view(params.url);
+      return threads ? { ...doc, comments: threads } : doc;
+    }),
+    render: render((v: FetchedDocument & Comments) => v.markdown + commentText(v)),
   });
-  const sync = defineCommand({
+  const sync = (notion: boolean) => defineCommand({
     name: "sync",
-    description: "Two-way sync one registered resource.",
+    description: notion ? "Sync a tracked resource or upload a new Markdown file to Notion." : "Two-way sync one registered resource.",
     positional: ["resource"],
-    params: S.Object({ resource: S.String({ description: "Registered resource URL, resource ID, or Markdown path." }) }),
-    handler: ({ params }) => userFacing(() => wire.sync(params.resource, currentDirectory)),
-    render: wirePresentation.sync,
+    params: S.Object({ resource: S.String({ description: "Registered resource URL, resource ID, or Markdown path." }), comments,
+      ...(notion && { "share-org": S.Optional(S.Boolean({ description: "After a successful Notion sync or upload, give workspace members view access." })) }),
+    }),
+    handler: ({ params }) => userFacing(async () => {
+      const threads = params.comments ? await readComments((await wire.showResource(params.resource, currentDirectory)).urls[0]!) : undefined;
+      if (params["share-org"] && !options.shareNotionWithOrg) throw new UserError("Notion workspace sharing is unavailable");
+      const result = await wire.sync(params.resource, currentDirectory, params["share-org"] ? options.shareNotionWithOrg : undefined);
+      return threads ? { ...result, comments: threads } : result;
+    }),
+    render: {
+      json: (v: WireResult & Comments) => ({ ...wireResultJson(v), ...(v.comments && { comments: v.comments }) }),
+      markdown: (v: WireResult & Comments) => formatWireResult(v) + commentText(v),
+      rich: (v: WireResult & Comments, p: any) => richText(formatWireResultRich(v, p) + commentText(v), p),
+    },
   });
+  const resource = S.String({ description: "Registered resource URL, resource ID, or Markdown path." });
+  type RevisionList = Awaited<ReturnType<Wire["historyLog"]>>;
+  const historyText = (revisions: RevisionList, theme?: {success(s: string): string; error(s: string): string}) =>
+    revisions.map(r => {
+      const title = `${r.id}  ${r.at}  ${r.kind}`;
+      if (!r.patch) return title;
+      const patch = theme ? r.patch.replace(/^[+-].*$/gm, line => line[0] === "+" ? theme.success(line) : theme.error(line)) : r.patch;
+      return title + "\n" + patch;
+    }).join("\n") || "No revisions recorded.";
+  const historyStatusText = (status: Awaited<ReturnType<Wire["historyStatus"]>>) =>
+    `${status.path}: ${status.conflict ? "conflict" : status.modified ? "local changes" : "clean"}`;
   const authCommand = (service: (typeof authServices)[number]) => {
     const title = serviceTitle(service);
     const group = authGroup(service, `Manage ${title} login.`, "Capture cookies once; normal commands reuse saved cookies.", auth!, readInput, options);
+    if (service === "claude" && options.scrapeClaude) return defineGroup({ ...group, description: "Archive Claude.ai conversations and manage a separate login.", children: [...group.children,
+      defineCommand({ name: "scrape", description: "Save active and archived conversations from all your Claude chat workspaces into ./claude using your saved Wire login.", scope: ["cli"], params: S.Object({}),
+        handler: () => userFacing(options.scrapeClaude!), render: render<string>(v => v),
+      }),
+    ] });
+    if (service === "codesignal" && options.codeSignalEdit && options.codeSignalRun) return defineGroup({ ...group,
+      description: "Read, edit, and run live interview code, and manage login.", children: [...group.children,
+        defineCommand({ name: "edit", description: "Replace a file in the current filesystem coding question from a local UTF-8 file.", positional: ["url", "path"],
+          params: S.Object({ url: S.String(), path: S.String(), file: S.String({ description: "Local UTF-8 file containing the replacement code." }) }),
+          handler: ({ params }) => userFacing(() => options.codeSignalEdit!(params.url, params.path, params.file)),
+          render: render((v: Awaited<ReturnType<typeof editCodeSignal>>) => "Updated " + v.path),
+        }),
+        defineCommand({ name: "run", description: "Run the current filesystem coding question and return its verdict and output.", positional: ["url"],
+          params: S.Object({ url: S.String() }), handler: ({ params }) => userFacing(() => options.codeSignalRun!(params.url)),
+          render: render((v: Awaited<ReturnType<typeof runCodeSignal>>) => ["Verdict: " + v.verdict, v.compilationLog, v.output].filter(Boolean).join("\n")),
+        }),
+      ] });
+    if (service === "google-docs" && options.changeDocComment) {
+      const thread = S.String({ description: "Google Docs thread URL from --comments." });
+      return defineGroup({ ...group, children: [...group.children, defineGroup({ name: "comments", description: "Reply to, resolve, or reopen Google Docs threads.", children:
+        (["reply", "resolve", "reopen", "delete-reply"] as const).map(action => defineCommand({
+          name: action, description: { reply: "Reply to a thread.", resolve: "Resolve a thread and print its undo command.",
+            reopen: "Reopen a resolved thread.", "delete-reply": "Delete your own reply by ID." }[action],
+          positional: action === "delete-reply" ? ["thread", "reply"] : ["thread"],
+          params: S.Object({ thread, ...(action === "reply" && { body: S.String({ description: "Reply text." }) }),
+            ...(action === "delete-reply" && { reply: S.String({ description: "Reply ID." }) }) }),
+          handler: ({params}) => userFacing(() => options.changeDocComment!(action, params.thread, params.body ?? params.reply)),
+          render: render((v: Awaited<ReturnType<typeof changeDocComment>>) => v.message + " " + v.url + (v.undo ? "\nUndo: " + v.undo : "")),
+        })) })] });
+    }
     const lookup = service === "slack" ? lookupSlack : service === "notion" ? lookupNotion : service === "asana" ? asana?.lookup : undefined;
     const users = lookup === undefined ? [] : [defineGroup({ name: "users", description: "Find people by email or name.", children: [defineCommand({
       name: "lookup",
@@ -482,8 +562,52 @@ export function createRoot(wire: Wire, currentDirectory: string, auth?: Auth, re
         return service === "slack" ? `${user["id"]}  ${user["real_name"] ?? user["name"]}  ${profile?.["email"] ?? ""}` : `${user["userId"]}  ${user["name"] ?? ""}  ${(user["aliases"] as readonly string[] | undefined ?? []).join(", ")}`;
       }).join("\n")),
     })] })];
+    if (service === "notion" && options.searchNotion) return defineGroup({ ...group, description: "Search Notion pages, find people, and manage login.", children: [...group.children, ...users, defineCommand({
+      name: "search", description: "Search page titles and content with Notion's native matching and ranking. Does not save files.", positional: ["query"],
+      params: S.Object({
+        query: S.String({ description: "Search text. Use an empty string to search by filters alone." }),
+        "created-by": S.Optional(S.Array(S.String(), { description: "Authors: names, exact emails, or Notion user IDs. Repeat for multiple people (OR)." })),
+        "edited-by": S.Optional(S.Array(S.String(), { description: "Editors: names, exact emails, or Notion user IDs. Repeat for multiple people (OR)." })),
+        "title-only": S.Optional(S.Boolean({ description: "Search page titles only." })),
+        in: S.Optional(S.Array(S.String(), { description: "Search within these parent page IDs." })),
+        teamspace: S.Optional(S.Array(S.String(), { description: "Filter by Notion teamspace IDs." })),
+        "created-after": S.Optional(S.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Creation range start, YYYY-MM-DD." })),
+        "created-before": S.Optional(S.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Creation range end, YYYY-MM-DD." })),
+        "edited-after": S.Optional(S.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Last-edited range start, YYYY-MM-DD." })),
+        "edited-before": S.Optional(S.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Last-edited range end, YYYY-MM-DD." })),
+        "content-status": S.Optional(S.Enum(["all_without_archived", "all_with_archived", "verified_only", "archived_only"], { default: "all_without_archived", description: "Notion content status filter." })),
+        sort: S.Optional(S.Enum(["relevance", "lastEdited", "created"], { default: "relevance", description: "Notion sort field." })),
+        direction: S.Optional(S.Enum(["asc", "desc"], { default: "desc", description: "Date sort order. Ignored for relevance." })),
+        limit: S.Optional(S.Number({ jsonType: "integer", minimum: 1, maximum: 100, default: 20, description: "Maximum results per workspace, 1–100." })),
+        space: S.Optional(S.String({ description: "Workspace ID. Searches all accessible workspaces when omitted." })),
+      }),
+      handler: ({ params }) => userFacing(() => {
+        const dateRange = (start: string | undefined, end: string | undefined) => ({
+          ...(start === undefined ? {} : { starting: { type: "date", start_date: start } }),
+          ...(end === undefined ? {} : { ending: { type: "date", start_date: end } }),
+        });
+        const field = params.sort ?? "relevance";
+        return options.searchNotion!(params.query, {
+          filters: { createdBy: params["created-by"] ?? [], editedBy: params["edited-by"] ?? [], navigableBlockContentOnly: params["title-only"] ?? false,
+            ancestors: params.in ?? [], inTeams: params.teamspace ?? [], contentStatusFilter: params["content-status"] ?? "all_without_archived",
+            createdTime: dateRange(params["created-after"], params["created-before"]), lastEditedTime: dateRange(params["edited-after"], params["edited-before"]),
+          },
+          sort: field === "relevance" ? { field } : { field, direction: params.direction ?? "desc" },
+          limit: params.limit ?? 20, ...(params.space === undefined ? {} : { spaceId: params.space }),
+        });
+      }),
+      render: render<Awaited<ReturnType<typeof searchNotion>>>((searches) => searches.map((search) => [
+        `Workspace ${search.spaceId}: ${search.results.length} returned (Notion total: ${search.total}${search.total === 100 ? "+" : ""})`,
+        ...search.results.map((page) => [
+          `- [${lineText(page.title || "Untitled").replace(/[\\\[\]]/g, "\\$&")}](${page.url})`,
+          `  Created by ${page.created_by ?? page.created_by_id} · Edited by ${page.last_edited_by ?? page.last_edited_by_id}`,
+          ...(page.excerpt === "" ? [] : [`  ${lineText(page.excerpt)}`]),
+        ].join("\n")),
+      ].join("\n\n")).join("\n\n") || "No accessible Notion workspaces"),
+    })] });
     const writes = asana?.writes;
     const createTask = writes?.create;
+    const depend = writes?.depend;
     if (service === "asana" && asana !== undefined) return defineGroup({ ...group, description: "Browse Asana projects, edit tasks and comments, and manage login.", children: [...group.children, ...users,
       defineGroup({ name: "projects", description: "Browse projects.", children: [defineCommand({
         name: "list", description: "List active projects by workspace and team.", params: S.Object({}),
@@ -511,7 +635,12 @@ export function createRoot(wire: Wire, currentDirectory: string, auth?: Auth, re
         name: "show", description: "Show a task's properties, custom field IDs, Markdown description, comments, and activity.", positional: ["task"],
         params: S.Object({ task: S.String({ description: "Asana task ID." }) }),
         handler: ({ params }) => userFacing(() => asana.show(params.task)), render: wirePresentation.view,
-      }), ...(createTask ? [defineCommand({
+      }), ...(depend ? [defineCommand({
+        name: "depend", description: "Make a task depend on another task without changing existing dependencies.", positional: ["task"],
+        params: S.Object({ task: S.String({ description: "Task that must wait." }), on: S.String({ description: "Task that must finish first." }) }),
+        handler: ({ params }) => userFacing(() => depend(params.task, params.on)),
+        render: render<{ task: string; dependency: string }>((result) => `Task ${result.task} depends on ${result.dependency}.`),
+      })] : []), ...(createTask ? [defineCommand({
         name: "create", description: "Create a task in a project section. List sections with wire asana projects show <project>.", positional: ["project"],
         params: S.Object({
           project: S.String({ description: "Asana project ID." }),
@@ -561,13 +690,25 @@ export function createRoot(wire: Wire, currentDirectory: string, auth?: Auth, re
         render: render<JsonObject>((comment) => `Updated comment ${comment["gid"]}`),
       })] })] : []),
     ] });
+    if (service === "ashby" && options.ashby) {
+      const run = options.ashby;
+      return defineGroup({ ...group, description: "Read your interviews and sync feedback drafts.", children: [...group.children,
+        ...([["interviews","List your upcoming interviews."],["pending","List interviews awaiting your feedback."],["latest","Read your most recently submitted feedback."]] as const).map(([name,description])=>defineCommand({
+          name,description,params:S.Object({}),handler:()=>userFacing(()=>run(name)),render:render<string>(v=>v),
+        })),
+        ...([["prep","Read the interview briefing and candidate background."],["template","Print your editable Markdown feedback draft."]] as const).map(([name,description])=>defineCommand({
+          name,description,positional:["url"],params:S.Object({url:S.String({description:"Interview briefing URL."})}),handler:({params})=>userFacing(()=>run(name,params.url)),render:render<string>(v=>v),
+        })),
+        defineCommand({name:"sync",description:"Save edited Markdown sections as drafts. Blank answers are skipped. Final submission is manual.",positional:["file"],params:S.Object({file:S.String({description:"Markdown file created with ashby template."})}),handler:({params})=>userFacing(()=>run("sync",params.file)),render:render<string>(v=>v)}),
+      ]});
+    }
     if (service === "zoom" && options.scrapeZoom) return defineGroup({ ...group, children: [...group.children, defineCommand({
       name: "scrape", scope: ["cli"], description: "Sync available Zoom Hub transcripts into ./zoom without deleting existing files.", params: S.Object({}),
       handler: () => userFacing(options.scrapeZoom!),
       render: render<Awaited<ReturnType<typeof zoomProvider.scrape>>>(v => `Zoom: ${v.downloaded} downloaded, ${v.unchanged} unchanged, ${v.unavailable} unavailable, ${v.locallyModified} locally modified.`),
     })] });
     if (service !== "slack") return users.length === 0 ? group : defineGroup({ ...group, children: [...group.children, ...users] });
-    return defineGroup({ name: "slack", description: "Read Slack channels, DMs, and threads, send Markdown, and manage login.", children: [preview, defaultAttach, sync, ...group.children, ...users, ...(sendSlack === undefined ? [] : [defineCommand({
+    return defineGroup({ name: "slack", description: "Read Slack channels, DMs, and threads, send Markdown, and manage login.", children: [preview, defaultAttach, sync(false), ...group.children, ...users, ...(sendSlack === undefined ? [] : [defineCommand({
       name: "send",
       description: "Send Markdown to a channel, email, @username, user ID, or URL. Top-level --- separators split it into a parent and thread replies; a thread URL replies there.",
       positional: ["destination", "markdown"],
@@ -589,6 +730,16 @@ export function createRoot(wire: Wire, currentDirectory: string, auth?: Auth, re
     scope: ["cli", "mcp", "sdk"],
     children: [
       defaultAttach,
+      ...(options.scrapeDrive ? [defineGroup({ name: "gdrive", description: "Download Google Drive folders and spreadsheets.", scope: ["cli"], children: [
+        ...(options.previewDrive ? [defineCommand({ name: "preview", description: "List a Drive folder or read a file without saving it.", scope: ["cli"], positional: ["url"],
+          params: S.Object({ url: S.String({description: "Google Drive folder or file URL."}) }),
+          handler: ({ params }) => userFacing(() => options.previewDrive!(params.url)), render: render<string>(v => v),
+        })] : []),
+        defineCommand({ name: "scrape", description: "Download a folder, or a spreadsheet and its linked Drive files, into its own directory. Run there without a URL to refresh.", scope: ["cli"], positional: ["url"],
+          params: S.Object({ url: S.Optional(S.String({ description: "Google Drive folder or Google Sheets URL." })), "delete-verified-docx": S.Optional(S.Boolean({ description: "Remove local DOCX files only after independently verifying their Markdown." })), "delete-verified-pdfs": S.Optional(S.Boolean({ description: "Remove local PDFs only after verifying their Markdown independently. Originals are kept by default." })) }),
+          handler: ({ params }) => userFacing(() => options.scrapeDrive!(params.url, params["delete-verified-pdfs"], params["delete-verified-docx"])), render: render<string>(v => v),
+        }),
+      ] })] : []),
       ...(options.calendarAgenda ? [defineGroup({ name: "google-calendar", description: "Read Google Calendar.", scope: ["cli"], children: [
         defineCommand({ name: "agenda", description: "List events overlapping a local day across readable calendars.", scope: ["cli"],
           params: S.Object({
@@ -632,7 +783,69 @@ export function createRoot(wire: Wire, currentDirectory: string, auth?: Auth, re
         handler: () => userFacing(() => wire.switchBackend(currentDirectory)),
         render: wirePresentation.switchBackend,
       }),
-      sync,
+      sync(true),
+      defineCommand({
+        name: "status", scope: ["cli"], description: "Show local changes or conflicts for one tracked document.",
+        positional: ["resource"], params: S.Object({ resource }),
+        handler: ({ params }) => userFacing(() => wire.historyStatus(params.resource, currentDirectory)),
+        render: render(historyStatusText),
+      }),
+      defineCommand({
+        name: "history", scope: ["cli"], description: "List local revisions, newest first.",
+        positional: ["resource"], params: S.Object({ resource,
+          patch: S.Optional(S.Boolean({ short: "p", description: "Show a unified diff against the first parent of each revision." })),
+        }),
+        handler: ({ params }) => userFacing(async () => wire.historyLog(params.resource, currentDirectory,
+          params.patch ? (await import("./document-shell.js")).documentDiff : undefined)),
+        render: { ...render<RevisionList>(revisions => historyText(revisions)),
+          rich: (revisions: RevisionList, primitives: any) => richText(historyText(revisions, primitives.getTheme()), primitives),
+        },
+      }),
+      defineCommand({
+        name: "diff", scope: ["cli"], description: "Compare two versions. Defaults to the last sync and working copy.",
+        positional: ["resource"], params: S.Object({ resource,
+          from: S.Optional(S.String({ description: "Revision ID, base, working, local, remote, editor, or shell." })),
+          to: S.Optional(S.String({ description: "Revision ID, base, working, local, remote, editor, or shell." })),
+        }),
+        handler: ({ params }) => userFacing(async () => {
+          const d = await wire.historyDiff(params.resource, currentDirectory, params.from, params.to);
+          const { documentDiff } = await import("./document-shell.js");
+          return { from: d.from, to: d.to, diff: await documentDiff(d.from, d.to, d.before, d.after) };
+        }),
+        render: render<{ diff: string }>(result => result.diff || "No changes."),
+      }),
+      defineCommand({
+        name: "conflicts", scope: ["cli"], description: "Show both saved sides of an unresolved conflict.",
+        positional: ["resource"], params: S.Object({ resource }),
+        handler: ({ params }) => userFacing(async () => (await wire.historyStatus(params.resource, currentDirectory)).conflict),
+        render: render<Awaited<ReturnType<Wire["historyStatus"]>>["conflict"]>(c => c && "editor" in c ?
+          `editor: ${c.editor}\nshell: ${c.shell}\nCompare with wire diff <resource> --from editor --to shell. Edit the working file and resolve working, or choose editor or shell.` : c ?
+          `base: ${c.base}\nlocal: ${c.local}\nremote: ${c.remote}\nCompare with wire diff <resource> --from local --to remote, then wire resolve <resource> <choice>.` : "No conflicts."),
+      }),
+      defineCommand({
+        name: "resolve", scope: ["cli"], description: "Resolve a conflict locally. Sync to publish.",
+        positional: ["resource", "choice"], params: S.Object({ resource,
+          choice: S.Enum(["local", "remote", "working", "editor", "shell"] as const, { description: "Choose a saved side of the conflict, or working to keep your edited file." }),
+        }),
+        handler: ({ params }) => userFacing(() => wire.resolveConflict(params.resource, currentDirectory, params.choice)),
+        render: render(historyStatusText),
+      }),
+      defineCommand({
+        name: "shell", scope: ["cli"], description: "Run a quoted safe-bash script on /document.md. Successful edits stay local until sync.",
+        positional: ["resource", "script"], params: S.Object({ resource,
+          script: S.String({ description: "Shell script; /document.md is the only tracked file in the in-memory filesystem." }),
+        }),
+        handler: ({ params }) => userFacing(async () => {
+          const d = await wire.historyDiff(params.resource, currentDirectory, "working", "working");
+          const { editDocument } = await import("./document-shell.js");
+          const { edited, stdout, stderr } = await editDocument(d.before, params.script).catch(error => { throw new UserError(thrownMessage(error)); });
+          const changed = edited !== d.before;
+          if (changed) await wire.checkpoint(params.resource, currentDirectory, d.before, edited, d.token);
+          return { changed, stdout, stderr };
+        }),
+        render: render<{ changed: boolean; stdout: string; stderr: string }>(r =>
+          [r.stdout.trimEnd(), r.stderr.trimEnd(), r.changed ? "Saved locally. Run wire sync to publish." : "No changes."].filter(Boolean).join("\n")),
+      }),
       defineCommand({
         name: "download",
         description: "Download a source URL as local Markdown without tracking it.",

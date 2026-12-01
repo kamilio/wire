@@ -32,6 +32,7 @@ const auth = Object.freeze({
   pasteCookies: async (service, contents) => ({ service, identity: { contents } }),
   logout: async (service) => ({ service, deleted: true }),
   extractAsana: async () => ({ service: "asana", identity: { gid: "1" } }),
+  extractClaude: async () => ({ service: "claude", identity: { workspaces: [{ id: "personal", name: "Personal" }] } }),
   extractChatgpt: async () => ({ service: "chatgpt", identity: { account_id: "A1" } }),
   extractGmail: async () => ({ service: "gmail", identity: { email: "person@example.com" } }),
   extractGoogleDocs: async () => ({ service: "google-docs", identity: { email: "person@example.com" } }),
@@ -88,9 +89,9 @@ for (const [name, args, expected] of cliCases) {
 
 test("CLI help renders the URL attach command without a blank command name", async () => {
   const execution = await execFileAsync(process.execPath, [fixture, "--help"], { env: { ...process.env, NO_COLOR: "1" } });
-  assert.match(execution.stdout, /attach <url>\s+Track a source URL as local Markdown\. Shorthand: wire <url>\./);
-  assert.match(execution.stdout, /preview <url>\s+Preview a source URL without writing files\./);
-  assert.match(execution.stdout, /sync <resource>\s+Two-way sync one registered resource\./);
+  assert.match(execution.stdout, /attach <url> \[--editor-receipts\]\s+Track a source URL as local Markdown\. Shorthand: wire <url>\./);
+  assert.match(execution.stdout, /preview <url> \[--comments\]\s+Preview a source URL without writing files\./);
+  assert.match(execution.stdout, /sync <resource> \[--comments\] \[--share-org\]\s+Sync a tracked resource or upload a new Markdown file to Notion\./);
   assert.match(execution.stdout, /download <url>\s+Download a source URL as local Markdown without tracking it\./);
   assert.match(execution.stdout, /detach <resource>\s+Download one registered resource and stop tracking it\./);
   assert.match(execution.stdout, /watch <file>\s+Continuously sync a registered Markdown file\./);
@@ -141,7 +142,7 @@ test("CLI help command renders root and command help", async () => {
   assert.equal(version.stderr, "");
   for (const args of [["help", "sync"], ["sync", "help"]]) {
     const sync = await execFileAsync(process.execPath, [fixture, ...args], { env: { ...process.env, NO_COLOR: "1" } });
-    assert.match(sync.stdout, /^sync (?:-|—) Two-way sync one registered resource\./m);
+    assert.match(sync.stdout, /^sync (?:-|—) Sync a tracked resource or upload a new Markdown file to Notion\./m);
     assert.match(sync.stdout, /Usage: wire sync \[OPTIONS\] <resource>/);
     assert.doesNotMatch(sync.stdout, /Expected source URL or command|Unknown command|Resource not found|Use --debug/);
     assert.equal(sync.stderr, "");
@@ -173,7 +174,7 @@ test("CLI help command renders root and command help", async () => {
 test("CLI command help ignores valid debug modes before command paths", async () => {
   for (const args of [["--debug=raw", "help", "sync"], ["--debug", "raw", "sync", "--help"], ["sync", "--debug=raw", "help"]]) {
     const sync = await execFileAsync(process.execPath, [fixture, ...args], { env: { ...process.env, NO_COLOR: "1" } });
-    assert.match(sync.stdout, /(?:^sync (?:-|—) Two-way sync one registered resource\.|sync <resource>\s+Two-way sync one registered resource\.)/m);
+    assert.match(sync.stdout, /(?:^sync (?:-|—) Sync a tracked resource or upload a new Markdown file to Notion\.|sync <resource> \[--comments\] \[--share-org\]\s+Sync a tracked resource or upload a new Markdown file to Notion\.)/m);
     assert.match(sync.stdout, /(?:Usage: wire sync \[OPTIONS\] <resource>|Usage: wire \[command\] \[OPTIONS\])/);
     assert.doesNotMatch(sync.stdout, /Expected source URL or command|Unknown command|Use --debug/);
     assert.equal(sync.stderr, "");
@@ -239,7 +240,7 @@ test("CLI open help describes URL opening and resource details", async () => {
 
 test("CLI sync, download, and detach help distinguish tracking semantics", async () => {
   const sync = await execFileAsync(process.execPath, [fixture, "sync", "--help"], { env: { ...process.env, NO_COLOR: "1" } });
-  assert.match(sync.stdout, /^sync (?:-|—) Two-way sync one registered resource\./m);
+  assert.match(sync.stdout, /^sync (?:-|—) Sync a tracked resource or upload a new Markdown file to Notion\./m);
   assert.match(sync.stdout, /<resource>\s+Registered resource URL, resource ID, or Markdown path\. \(required\)/);
   assert.doesNotMatch(sync.stdout, /without tracking/);
   const download = await execFileAsync(process.execPath, [fixture, "download", "--help"], { env: { ...process.env, NO_COLOR: "1" } });
@@ -296,7 +297,7 @@ test("CLI help in a tty does not render literal command row backticks", async (t
     else Object.defineProperty(process.stdout, "isTTY", originalIsTty);
   });
   await runWireCli(createRoot(createFakeWire(), "/workspace", auth, async () => ""), ["node", "wire", "--help"], "/workspace");
-  assert.match(output, /^\s+attach <url>\s+Track a source URL as/m);
+  assert.match(output, /^\s+attach <url> \[--editor-receipts\]\s+Track a source URL as/m);
   assert.doesNotMatch(output, /^\s+`attach <url>`/m);
 });
 
@@ -1136,6 +1137,7 @@ test("CLI invalid output errors honor the last valid output format", async () =>
 
 test("CLI Google sync conflicts are user-facing", async () => {
   for (const [message, patterns, rawPattern] of [
+    ["Google Docs changed remotely and locally. Local Markdown lines 7-10. Resolve the conflict in Google Docs or the local Markdown file before syncing again.", [/sync conflict/, /source: Google Docs/, /local Markdown lines: 7-10/, /resolve: edit Google Docs or local Markdown, then sync again/], /Google Docs changed remotely and locally/],
     ["Google Docs changed remotely and locally. Resolve the conflict in Google Docs or the local Markdown file before syncing again.", [/sync conflict/, /service: Google Docs\/Sheets/, /source: Google Docs/, /resolve: edit Google Docs or local Markdown, then sync again/], /Google Docs changed remotely and locally/],
     ["Google Sheets changed remotely and locally. Resolve the conflict in Google Sheets or the local Markdown file before syncing again.", [/sync conflict/, /service: Google Docs\/Sheets/, /source: Google Sheets/, /resolve: edit Google Sheets or local Markdown, then sync again/], /Google Sheets changed remotely and locally/],
   ]) await assert.rejects(
@@ -1454,14 +1456,14 @@ test("CLI auth login Markdown output is compact", async () => {
 });
 
 test("CLI auth manual capture Markdown output is compact for every service", async () => {
-  for (const [service, title] of [["asana", "Asana"], ["chatgpt", "ChatGPT"], ["gmail", "Gmail"], ["google-docs", "Google Docs/Sheets/Slides"], ["notion", "Notion"], ["slack", "Slack"], ["zoom", "Zoom"]]) {
+  for (const [service, title] of [["asana", "Asana"], ["chatgpt", "ChatGPT"], ["claude", "Claude"], ["gmail", "Gmail"], ["google-docs", "Google Docs/Sheets/Slides"], ["notion", "Notion"], ["slack", "Slack"], ["zoom", "Zoom"]]) {
     const execution = await execFileAsync(process.execPath, [fixture, service, "login", "--markdown"], { env: { ...process.env, NO_COLOR: "1", WIRE_FAKE_AUTH_MANUAL_SAVE: service } });
     assert.equal(execution.stdout, `${title} login saved\n`);
   }
 });
 
 test("CLI auth login cancellation is user-facing for every service", async () => {
-  for (const service of ["asana", "chatgpt", "gmail", "google-docs", "notion", "slack", "zoom"]) await assert.rejects(
+  for (const service of ["asana", "chatgpt", "claude", "gmail", "google-docs", "notion", "slack", "zoom"]) await assert.rejects(
     () => execFileAsync(process.execPath, [fixture, service, "login"], { env: { ...process.env, NO_COLOR: "1", WIRE_FAKE_AUTH_CANCEL_LOGIN: service } }),
     (error) => {
       assert.match(error.stdout, /Login not saved/);
@@ -1848,6 +1850,8 @@ test("executable discovers repository cookies from op_secrets without an environ
   await rm(root, { recursive: true, force: true });
   await mkdir(nested, { recursive: true });
   await mkdir(home, { recursive: true });
+  await mkdir(join(project, ".wire"), { recursive: true });
+  await writeFile(join(project, ".wire", "config.json"), "{}", "utf8");
   await writeFile(join(project, "op_secrets.py"), "", "utf8");
   await writeFile(cookieFile, ".google.com\tTRUE\t/\tTRUE\t0\tSID\trepo\n", "utf8");
   t.after(async () => rm(root, { recursive: true, force: true }));
@@ -1859,7 +1863,7 @@ test("executable discovers repository cookies from op_secrets without an environ
 });
 
 test("every Wire and auth command invokes its structured operation", async () => {
-  for (const service of ["asana", "chatgpt", "gmail", "google-docs", "notion", "slack", "zoom"]) assert.deepEqual(await serviceCommand(service, "status").handler(context({})), { service, identity: { service } });
+  for (const service of ["asana", "chatgpt", "claude", "gmail", "google-docs", "notion", "slack", "zoom"]) assert.deepEqual(await serviceCommand(service, "status").handler(context({})), { service, identity: { service } });
   const pasteRoot = createRoot(createFakeWire(), "/workspace", auth, async () => "Cookie: a=b");
   const mcpRoot = createRoot(createFakeWire(), "/workspace", auth, async () => "Cookie: a=b", { allowPaste: false });
   const pasteCommands = new Map(pasteRoot.children.map((command) => [command.name, command]));
@@ -1919,7 +1923,7 @@ test("MCP exposes only Wire tools", async () => {
   const listed = await server.handleMessage("tools/list");
   assert.deepEqual(listed.result.tools.map((tool) => tool.name), [
     "attach", "init", "preview", "sync", "download", "detach", "open", "sync_all",
-    "asana__status", "asana__login", "asana__logout", "chatgpt__status", "chatgpt__login", "chatgpt__logout", "gmail__status", "gmail__login", "gmail__logout", "google_docs__status", "google_docs__login", "google_docs__logout", "notion__status", "notion__login", "notion__logout", "slack__preview", "slack__attach", "slack__sync", "slack__status", "slack__login", "slack__logout", "zoom__status", "zoom__login", "zoom__logout",
+    "ashby__status", "ashby__login", "ashby__logout", "asana__status", "asana__login", "asana__logout", "chatgpt__status", "chatgpt__login", "chatgpt__logout", "claude__status", "claude__login", "claude__logout", "codesignal__status", "codesignal__login", "codesignal__logout", "gmail__status", "gmail__login", "gmail__logout", "google_docs__status", "google_docs__login", "google_docs__logout", "notion__status", "notion__login", "notion__logout", "slack__preview", "slack__attach", "slack__sync", "slack__status", "slack__login", "slack__logout", "zoom__status", "zoom__login", "zoom__logout",
   ]);
   const called = await server.handleMessage("tools/call", { name: "notion__status", arguments: {} });
   assert.deepEqual(JSON.parse(called.result.content[0].text), { service: "notion", identity: { service: "notion" } });
@@ -2000,4 +2004,42 @@ test("CLI nested user lookup and edit dispatch through their operations", async 
   const markdown = "Hello [@Alice](mailto:alice@example.com)\n\n---\n\nReply";
   const execution = await execFileAsync(process.execPath, [fixture, "slack", "edit", "https://example.slack.com/archives/C1/p1234567890000001", markdown, "--output", "json"], { env: { ...process.env, NO_COLOR: "1" } });
   assert.equal(JSON.parse(execution.stdout).markdown, markdown);
+});
+
+
+test("Notion search exposes author and native filters through CLI and MCP", async () => {
+  const calls = [];
+  const page = { id: "page", title: "[Research]", url: "https://www.notion.so/page", excerpt: "Observed workflows", created_by_id: "author", last_edited_by_id: "editor", created_by: "Alex", last_edited_by: "Erin" };
+  const searchRoot = createRoot(createFakeWire(), "/workspace", auth, undefined, { allowPaste: false,
+    searchNotion: async (...args) => { calls.push(args); return [{ spaceId: "space", total: 1, results: [page] }]; },
+  });
+  const server = createWireMcpServer(searchRoot);
+  await server.handleMessage("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  const listed = await server.handleMessage("tools/list");
+  const search = listed.result.tools.find(tool => tool.name === "notion__search");
+  assert.equal(search.inputSchema.properties["created_by"].type, "array");
+  assert.equal(search.inputSchema.properties["edited_by"].type, "array");
+  const response = await server.handleMessage("tools/call", { name: "notion__search", arguments: {
+    query: "research", "created_by": ["Alex", "other@example.com"], "edited_by": ["Erin"], "title_only": true,
+    in: ["parent"], teamspace: ["team"], "created_after": "2026-01-01", "created_before": "2026-02-01",
+    "edited_after": "2026-03-01", "edited_before": "2026-04-01", "content_status": "archived_only", sort: "lastEdited", direction: "asc", limit: 50, space: "space",
+  } });
+  assert.ok(!response.result.isError, JSON.stringify(response));
+  assert.deepEqual(calls, [["research", { filters: { createdBy: ["Alex", "other@example.com"], editedBy: ["Erin"], navigableBlockContentOnly: true,
+    ancestors: ["parent"], inTeams: ["team"], contentStatusFilter: "archived_only",
+    createdTime: { starting: { type: "date", start_date: "2026-01-01" }, ending: { type: "date", start_date: "2026-02-01" } },
+    lastEditedTime: { starting: { type: "date", start_date: "2026-03-01" }, ending: { type: "date", start_date: "2026-04-01" } },
+  }, sort: { field: "lastEdited", direction: "asc" }, limit: 50, spaceId: "space" }]]);
+  const command = searchRoot.children.find(group => group.name === "notion").children.find(command => command.name === "search");
+  const markdown = command.render.markdown([{ spaceId: "space", total: 1, results: [page] }]);
+  assert.ok(markdown.includes(String.raw`[\[Research\]](https://www.notion.so/page)`));
+  const execution = await execFileAsync(process.execPath, [resolve(import.meta.dirname, "../bin/wire.mjs"), "notion", "search", "--help"], { env: { ...process.env, NO_COLOR: "1" } });
+  assert.match(execution.stdout, /--created-by/);
+  assert.match(execution.stdout, /--edited-by/);
+  assert.match(execution.stdout, /--title-only/);
+});
+
+test("CLI Claude login uses the separate saved-session extractor", async () => {
+  const execution = await execFileAsync(process.execPath, [fixture, "claude", "login", "--output", "json"], { env: { ...process.env, NO_COLOR: "1" } });
+  assert.deepEqual(JSON.parse(execution.stdout), { service: "claude", identity: { workspaces: [{id: "personal", name: "Personal"}] } });
 });

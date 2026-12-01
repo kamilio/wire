@@ -127,7 +127,7 @@ async function pageDevtoolsUrl(browserUrl, domains) {
     endpoint.search = "";
     endpoint.hash = "";
     const targets = await (await fetch(endpoint)).json();
-    return targets.find((target) => target.type === "page" && domains.some((domain) => new URL(target.url).hostname === domain || new URL(target.url).hostname.endsWith(`.${domain}`))).webSocketDebuggerUrl;
+    return targets.find((target) => target.type === "page" && URL.canParse(target.url) && domains.some((domain) => new URL(target.url).hostname === domain || new URL(target.url).hostname.endsWith(`.${domain}`)))?.webSocketDebuggerUrl;
 }
 function chromeCookies(values, domains) {
     return Object.freeze(values.filter((cookie) => domains.some((domain) => cookie.domain === domain || cookie.domain.endsWith(`.${domain}`))).map((cookie) => Object.freeze({
@@ -234,15 +234,22 @@ export async function extractChromeCookies(environment, extraction) {
     const browserUrl = await devtoolsUrl(chrome.stderr);
     const connection = new ChromeConnection(browserUrl);
     await connection.opened();
-    const pageConnection = extraction.metadataExpression === undefined ? undefined : new ChromeConnection(await pageDevtoolsUrl(browserUrl, extraction.domains));
-    if (pageConnection !== undefined)
-        await pageConnection.opened();
-    if (pageConnection !== undefined)
-        await Promise.race([sleep(2000), interruptPromise]);
+    let pageConnection;
+    let pageUrl;
     const currentResult = async () => {
         const result = await connection.request("Storage.getCookies");
         const cookies = chromeCookies(result.cookies, extraction.domains);
         let metadata = Object.freeze({});
+        if (extraction.metadataExpression !== undefined) {
+            const currentPageUrl = await pageDevtoolsUrl(browserUrl, extraction.domains);
+            if (currentPageUrl !== pageUrl || pageConnection?.closed) {
+                pageConnection?.close();
+                pageUrl = currentPageUrl;
+                pageConnection = pageUrl === undefined ? undefined : new ChromeConnection(pageUrl);
+                if (pageConnection !== undefined)
+                    await pageConnection.opened();
+            }
+        }
         if (extraction.metadataExpression !== undefined && pageConnection !== undefined) {
             const evaluation = await pageConnection.request("Runtime.evaluate", { expression: extraction.metadataExpression, returnByValue: true });
             if (evaluation.result.value !== undefined)
