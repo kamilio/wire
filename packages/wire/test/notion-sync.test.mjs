@@ -7,6 +7,7 @@ import {
   fetchNotionDocument,
   lookupNotionUsers,
   notionBlockContentHash,
+  notionService,
   parseNotionMarkdown,
   renderNotionTreeToMarkdown,
   sidecarBlocksFromNotionTree,
@@ -26,6 +27,7 @@ function treeBlock(block) {
   if (block.type === "divider") return { type: "divider", alive: true, content: [] };
   if (block.type === "code") return { type: "code", properties: { title: [[block.content]], language: [[block.properties.language]] }, alive: true, content: [] };
   if (block.type === "to_do") return { type: "to_do", properties: { title: block.rich_text, checked: [[block.properties.checked ? "Yes" : "No"]] }, alive: true, content: [] };
+  if (block.type === "embed") return { type: "embed", properties: { source: [[block.properties.source]] }, format: block.properties.format, file_ids: [block.properties.source.split(":")[1]], alive: true, content: [] };
   if (block.type === "image") return { type: "image", properties: { source: [[block.properties.source]], alt_text: [[block.properties.alt_text]], ...(block.properties.caption === undefined ? {} : { caption: block.properties.caption }) }, alive: true, content: [] };
   if (block.type === "table") return { type: "table", properties: {}, format: { table_block_column_order: block.properties.column_ids, table_block_column_header: block.properties.has_header, table_block_row_header: block.properties.has_row_header }, alive: true, content: [] };
   if (block.type === "table_row") return { type: "table_row", properties: block.properties.cells, alive: true, content: [] };
@@ -841,4 +843,103 @@ test("Notion retries the throttled record read without replaying a write", async
   assert.ok(reads.length >= 2);
   assert.equal(reads[0], reads[1]);
   assert.equal(writes, 1);
+});
+
+
+test("HTML iframes preserve attachment identities and dimensions", () => {
+  const source = "attachment:12345678-1234-4234-8234-123456789abc:chart.html";
+  const markdown = `<iframe src="${source}" width="100%" height="360"></iframe>`;
+  const page = remoteTree(markdown);
+  assert.equal(body(renderNotionTreeToMarkdown(page)), markdown);
+  assert.deepEqual(diffNotionBlockTrees(page, parseNotionMarkdown(markdown), [], { spaceId: "space", userId: "user", currentTime: 1 }).operations, []);
+  const created = buildNotionCreateOperations(parseNotionMarkdown(markdown), "page", "space", "user", 1).operations[0].args;
+  assert.deepEqual(created.file_ids, [source.split(":")[1]]);
+  assert.deepEqual(created.format, { block_page_width: true, block_height: 360 });
+  assert.equal(parseNotionMarkdown(`Paragraph\n${markdown}`)[1].type, "embed");
+  assert.throws(() => parseNotionMarkdown('<iframe src="chart.html" onload="alert(1)"></iframe>'), /Unsupported iframe attribute/);
+  assert.equal(parseNotionMarkdown('```html\n<iframe src="chart.html"></iframe>\n```')[0].type, "code");
+});
+
+function htmlRuntime(page, submitted, files) {
+  const runtime = notionRuntime(page, submitted);
+  const request = runtime.http.request;
+  let uploads = 0;
+  runtime.filesystem = {
+    exists: async (path) => files.has(path),
+    readText: async (path) => { assert.ok(files.has(path), path); return files.get(path); },
+    writeText: async (path, contents) => { files.set(path, contents); },
+  };
+  runtime.http.request = async (url, init) => {
+    if (String(url).endsWith("/getUploadFileUrl")) {
+      uploads += 1;
+      const payload = JSON.parse(init.body);
+      assert.equal(payload.contentType, "text/html");
+      assert.equal(payload.record.table, "block");
+      assert.equal(payload.record.spaceId, "space");
+      return Response.json({ type: "POST", url: `attachment:${id()}:chart.html`, signedUploadPostUrl: "https://upload.example.com/form", postHeaders: {}, fields: { key: "uploaded.html", Policy: "policy" } });
+    }
+    if (String(url) === "https://upload.example.com/form") {
+      assert.equal(init.method, "POST");
+      assert.deepEqual(init.headers, {});
+      assert.equal(init.body.get("key"), "uploaded.html");
+      assert.equal(init.body.get("file").type, "text/html");
+      assert.equal(await init.body.get("file").text(), files.get("/workspace/chart.html"));
+      return new Response(null, { status: 204 });
+    }
+    return request(url, init);
+  };
+  return { runtime, uploads: () => uploads };
+}
+
+test("HTML upload, unchanged sync, file-only edit, and conflict do not lose content", async () => {
+  const files = new Map([["/workspace/chart.html", "<h1>First</h1>"]]);
+  const writes = [];
+  const first = htmlRuntime(remoteTree("", "HTML test"), writes, files);
+  const markdown = '# HTML test\n\n<iframe src="file:///workspace/chart.html" width="100%" height="360"></iframe>';
+  const uploaded = await notionService.upload(first.runtime, markdown, "/workspace/note.md");
+  assert.equal(first.uploads(), 1);
+  assert.equal(uploaded.markdown, markdown);
+  assert.equal(writes[0][0].args.type, "page");
+  assert.ok(writes[1].every((operation) => operation.args?.type !== "page"), "must not recreate the page after upload adds file_ids");
+  const page = remoteTree(body(uploaded.data.remote_markdown), "HTML test");
+  const secondWrites = [];
+  const second = htmlRuntime(page, secondWrites, files);
+  const unchanged = await synchronizeNotionDocument(second.runtime, uploaded.url, notionSource, uploaded.data, uploaded.markdown, "/workspace/note.md");
+  assert.equal(unchanged.markdown, markdown);
+  assert.equal(second.uploads(), 0);
+  assert.equal(secondWrites.length, 0);
+  files.set("/workspace/chart.html", "<h1>Second</h1>");
+  const changed = await synchronizeNotionDocument(second.runtime, uploaded.url, notionSource, unchanged.data, unchanged.markdown, "/workspace/note.md");
+  assert.equal(second.uploads(), 1);
+  assert.equal(changed.markdown, markdown);
+  assert.notEqual(changed.data.html_assets[0].hash, unchanged.data.html_assets[0].hash);
+  const conflict = htmlRuntime(remoteTree("Remote edit", "HTML test"), [], files);
+  await assert.rejects(synchronizeNotionDocument(conflict.runtime, uploaded.url, notionSource, unchanged.data, unchanged.markdown, "/workspace/note.md"), /Markdown and Notion changed/);
+  assert.equal(conflict.uploads(), 0);
+});
+
+test("HTML attachments download beside Markdown and reject overwriting local edits", async () => {
+  const source = "attachment:12345678-1234-4234-8234-123456789abc:chart.html";
+  const page = remoteTree(`<iframe src="${source}" height="360"></iframe>`, "HTML test");
+  const files = new Map();
+  const { runtime } = htmlRuntime(page, [], files);
+  const request = runtime.http.request;
+  runtime.http.request = async (url, init) => {
+    if (String(url).endsWith("/getSignedFileUrls")) {
+      assert.equal(JSON.parse(init.body).urls[0].url, source);
+      return Response.json({ signedUrls: ["https://file.notion.so/chart.html"] });
+    }
+    if (String(url) === "https://file.notion.so/chart.html") {
+      assert.match(init.headers.cookie, /token_v2=token/);
+      return new Response("<h1>Downloaded</h1>", { headers: { "content-type": "text/html" } });
+    }
+    return request(url, init);
+  };
+  const fetched = await fetchNotionDocument(runtime, "https://www.notion.so/test", notionSource);
+  assert.equal(files.size, 0, "preview must not create files");
+  const local = await notionService.materialize(runtime, fetched, "/workspace/note.md");
+  assert.match(local.markdown, /file:\/\/\/workspace\/note.assets\/12345678/);
+  assert.equal(files.get(local.data.html_assets[0].path), "<h1>Downloaded</h1>");
+  files.set(local.data.html_assets[0].path, "Local edit");
+  await assert.rejects(notionService.materialize(runtime, fetched, "/workspace/note.md"), /Local HTML edits exist/);
 });

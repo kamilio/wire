@@ -68,7 +68,8 @@ export type Service<FetchInput = never> = Readonly<{
   matches(url: URL): boolean;
   parse(url: URL): Source;
   fetch(input: FetchInput, url: string, source: Source): Promise<FetchedDocument>;
-  download?(input: FetchInput, url: string, source: Source, write: DownloadWriter, addMarkdown?: AddMarkdown): Promise<DownloadedDocument | null>;
+  materialize?(input: FetchInput, document: FetchedDocument, markdownPath: string, previous?: JsonValue): Promise<FetchedDocument>;
+  download?(input: FetchInput, url: string, source: Source, write: DownloadWriter, addMarkdown?: AddMarkdown, directory?: string): Promise<DownloadedDocument | null>;
   synchronize?(input: FetchInput, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string): Promise<FetchedDocument>;
   upload?(input: FetchInput, markdown: string, markdownPath: string): Promise<UploadedDocument>;
 }>;

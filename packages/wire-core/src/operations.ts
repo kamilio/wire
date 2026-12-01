@@ -210,6 +210,8 @@ export function composeWire<FetchInput>(dependencies: WireDependencies<FetchInpu
       const baseMarkdown = markdownSnapshot(syncBase(source.service, snapshot, current.data));
       if (baseMarkdown !== null && previous !== baseMarkdown) throw new Error(`Local edits exist for ${primaryLink(current).path}. Run \`wire sync ${primaryLink(current).path}\` before attaching this URL again.`);
     }
+    const materialize = dependencies.catalog.find((service) => service.matches(new URL(url)))!.materialize;
+    if (materialize !== undefined) fetched = await materialize(dependencies.fetchInput, fetched, outputPath, current?.data.find((item) => item.namespace === source.service && item.key === "snapshot")?.value);
     await dependencies.filesystem.writeText(outputPath, fetched.markdown);
     const id = resourceId(source);
     const primary = current?.filesystem_links.find((link) => link.path === relativePath && link.role === "primary");
@@ -276,13 +278,14 @@ export function composeWire<FetchInput>(dependencies: WireDependencies<FetchInpu
         if (dependencies.filesystem.writeBytes === undefined) throw new Error("This filesystem does not support binary downloads");
         await dependencies.filesystem.writeBytes(target, contents);
       }
-    }, addMarkdown);
-    const fetched = downloaded ?? await fetchSource(dependencies.fetchInput, url, dependencies.catalog);
+    }, addMarkdown, directory);
+    let fetched = downloaded ?? await fetchSource(dependencies.fetchInput, url, dependencies.catalog);
     const outputPath = downloaded == null
       ? await availableMarkdownPath(directory, fetched.title, source.service, source.identifier, async (candidate) =>
         await dependencies.filesystem.exists(candidate) && (!await dependencies.filesystem.isFile(candidate) || await dependencies.filesystem.readText(candidate) !== fetched.markdown))
       : downloadPath(downloaded.path);
     const previous = !additions.get(outputPath) && await dependencies.filesystem.exists(outputPath) ? await dependencies.filesystem.readText(outputPath) : "";
+    if (service.materialize !== undefined) fetched = await service.materialize(dependencies.fetchInput, fetched, outputPath);
     if (!additions.has(outputPath)) await dependencies.filesystem.writeText(outputPath, fetched.markdown);
     const id = resourceId(source);
     const resource: Resource = {
@@ -366,7 +369,9 @@ export function composeWire<FetchInput>(dependencies: WireDependencies<FetchInpu
     const resource = await resolveResource(registry, value, root, path);
     const outputPath = join(dirname(root), primaryLink(resource).path);
     const previous = await dependencies.filesystem.exists(outputPath) ? await dependencies.filesystem.readText(outputPath) : "";
-    const fetched = await fetchSource(dependencies.fetchInput, resource.urls[0]!, dependencies.catalog);
+    let fetched = await fetchSource(dependencies.fetchInput, resource.urls[0]!, dependencies.catalog);
+    const materialize = dependencies.catalog.find((service) => service.matches(new URL(resource.urls[0]!)))!.materialize;
+    if (materialize !== undefined) fetched = await materialize(dependencies.fetchInput, fetched, outputPath);
     await dependencies.filesystem.writeText(outputPath, fetched.markdown);
     await registry.delete(resource.id);
     return { resource, path: outputPath, markdown: fetched.markdown, summary: { action: "detached", ...changeSummary(previous, fetched.markdown), remote: resource.urls[0]!, local: outputPath } };

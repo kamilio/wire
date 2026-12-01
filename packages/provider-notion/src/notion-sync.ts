@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
-import { posix } from "node:path";
+import { basename, dirname, extname, posix, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-import type { DownloadedDocument, DownloadWriter, FetchedDocument, JsonObject, JsonValue, Source, UploadedDocument } from "wire-core";
+import type { AddMarkdown, DownloadedDocument, DownloadWriter, FetchedDocument, JsonObject, JsonValue, Source, UploadedDocument } from "wire-core";
 import { markdownFilename, stableJsonCompact, stableJsonPretty } from "wire-core";
 import type { RuntimeCapabilities } from "wire-core";
 
@@ -11,6 +12,8 @@ export type NotionTree = Readonly<{ id: string; block: JsonObject; children: rea
 export type NotionOperation = Readonly<{ pointer: JsonObject; path: readonly JsonValue[]; command: string; args: JsonValue }>;
 export type NotionSidecarBlock = Readonly<{ id: string; path: readonly number[]; type: string; hash: string; snapshot: JsonObject }>;
 export type NotionDiffSummary = Readonly<{ inserted: number; updated: number; deleted: number; moved: number }>;
+type HtmlAsset = { source: string; path: string; hash: string };
+type HtmlEmbed = { source: string; block_id: string; space_id: string };
 type UserMentions = Readonly<Record<string, string>>;
 type EmailMentions = Record<string, string>;
 
@@ -253,7 +256,14 @@ function baseUserMentions(base: JsonObject): UserMentions | undefined {
 }
 
 function notionData(pageId: string, markdown: string, tree: NotionTree, mentions: UserMentions | undefined, emailMentions: EmailMentions = {}): JsonObject {
-  return { page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...(mentions === undefined ? {} : { user_mentions: mentions }), ...(Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions }) };
+  const embeds: HtmlEmbed[] = [];
+  const visit = (node: NotionTree) => {
+    const source = object(node.block["properties"] ?? {})["source"];
+    if (node.block["type"] === "embed" && source !== undefined && /^attachment:[a-f0-9-]{36}:[^/\\]+\.html?$/i.test(richTextText(source))) embeds.push({ source: richTextText(source), block_id: node.id, space_id: node.block["space_id"] as string });
+    node.children.forEach(visit);
+  };
+  visit(tree);
+  return { ...(embeds.length === 0 ? {} : { html_embeds: embeds }), page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...(mentions === undefined ? {} : { user_mentions: mentions }), ...(Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions }) };
 }
 
 function lineIndent(line: string): number { return Math.floor(line.match(/^ */)![0].length / 2); }
@@ -288,7 +298,7 @@ function isTableSeparator(row: readonly string[]): boolean {
 }
 
 function markdownBlockStart(stripped: string): boolean {
-  return /^(#{1,6})\s+|^[-*]\s+|^\d+\.\s+|^-\s+\[[ xX]\]\s+|^```|^---$|^!\[|^>|^\||^:::/.test(stripped);
+  return /^(#{1,6})\s+|^[-*]\s+|^\d+\.\s+|^-\s+\[[ xX]\]\s+|^```|^---$|^!\[|^>|^\||^:::|^<iframe\s/.test(stripped);
 }
 
 function escapeBlockMarkdownLine(line: string): string {
@@ -361,6 +371,28 @@ function parseLines(lines: readonly string[], baseIndent = 0): NotionBlock[] {
     }
     if (stripped === "---") {
       blocks.push({ type: "divider", content: "", properties: {}, rich_text: [], indent });
+      index += 1;
+      continue;
+    }
+    if (stripped.startsWith("<iframe ")) {
+      const iframe = /^<iframe\s+(.+?)><\/iframe>$/.exec(stripped);
+      if (iframe === null) throw new Error("HTML embeds require a single-line iframe with src, width and height attributes");
+      const attributes: Record<string, string> = {};
+      const rest = iframe[1]!.replace(/([\w-]+)=(?:"([^"]*)"|'([^']*)')/g, (_match, name: string, double: string | undefined, single: string) => {
+        if (!["src", "width", "height"].includes(name) || attributes[name] !== undefined) throw new Error(`Unsupported iframe attribute: ${name}`);
+        attributes[name] = unescapeHtml(double ?? single);
+        return "";
+      });
+      if (rest.trim() !== "" || !attributes["src"]) throw new Error("HTML embeds require a src attribute");
+      const format: Record<string, JsonValue> = {};
+      for (const dimension of ["width", "height"]) {
+        const value = attributes[dimension];
+        if (value === undefined) continue;
+        if (dimension === "width" && value === "100%") format["block_page_width"] = true;
+        else if (/^[1-9]\d*$/.test(value)) format[`block_${dimension}`] = Number(value);
+        else throw new Error(`Unsupported iframe ${dimension}: ${value}`);
+      }
+      blocks.push({ type: "embed", content: "", properties: { source: attributes["src"]!, format }, rich_text: [], indent });
       index += 1;
       continue;
     }
@@ -533,6 +565,10 @@ function parserBlockToNotionBlock(block: NotionBlock, id: string, parentId: stri
   if (block.type === "toggle") return { ...base, type: "text", properties: { title: block.rich_text }, format: { toggleable: true } };
   if (block.type === "code") return { ...base, properties: { title: [[block.content]], language: [[block.properties["language"]!]] } };
   if (block.type === "to_do") return { ...base, properties: { title: block.rich_text, checked: [[block.properties["checked"] === true ? "Yes" : "No"]] } };
+  if (block.type === "embed") {
+    const source = block.properties["source"] as string;
+    return { ...base, properties: { source: [[source]] }, format: block.properties["format"]!, ...(source.startsWith("attachment:") ? { file_ids: [source.split(":")[1]!] } : {}) };
+  }
   if (block.type === "image") return { ...base, properties: { source: [[block.properties["source"]!]], alt_text: [[block.properties["alt_text"]!]], ...(block.properties["caption"] === undefined ? {} : { caption: block.properties["caption"]! }) } };
   if (block.type === "table") return { ...base, properties: {}, format: { table_block_column_order: columnOrder ?? block.properties["column_ids"]!, table_block_column_header: block.properties["has_header"]!, table_block_row_header: block.properties["has_row_header"]! } };
   if (block.type === "table_row") return { ...base, properties: tableRowCells(block, columnOrder) };
@@ -575,6 +611,10 @@ export function buildNotionCreateOperations(blocks: readonly NotionBlock[], page
   return { operations, topLevelIds };
 }
 
+function embedDimensions(format: JsonObject): JsonObject {
+  return Object.fromEntries(Object.entries(format).filter(([key, value]) => ["block_width", "block_height"].includes(key) || key === "block_page_width" && value === true));
+}
+
 function canonicalBlock(value: JsonObject, columnOrder?: readonly string[]): JsonObject {
   const type = value["type"] as string;
   if (type === "text" && object(value["format"] ?? {})["toggleable"] === true) return { type: "toggle", title: normalizeRichText(object(value["properties"]!)["title"]!) };
@@ -582,6 +622,7 @@ function canonicalBlock(value: JsonObject, columnOrder?: readonly string[]): Jso
   if (type === "to_do") return { type, title: normalizeRichText(object(value["properties"]!)["title"]!), checked: object(value["properties"]!)["checked"] ?? [["No"]] };
   if (type === "table") return { type, column_count: (object(value["format"]!)["table_block_column_order"] as JsonValue[]).length };
   if (type === "table_row") return { type, cells: columnOrder!.map((column) => normalizeRichText(object(value["properties"]!)[column] ?? [])) };
+  if (type === "embed") return { type, source: object(value["properties"] ?? {})["source"] ?? null, format: embedDimensions(object(value["format"] ?? {})) };
   if (type === "image") return { type, source: object(value["properties"]!)["source"]!, alt_text: object(value["properties"]!)["alt_text"] ?? [[""]], caption: object(value["properties"]!)["caption"] ?? null };
   if (["divider", "column_list", "transclusion_container"].includes(type)) return { type };
   if (type === "column") return { type, column_ratio: object(value["format"] ?? {})["column_ratio"] ?? null };
@@ -600,6 +641,7 @@ function canonicalParserBlock(block: NotionBlock, columnOrder?: readonly string[
     const cells = tableRowCells(block, columnOrder);
     return { type: "table_row", cells: columnOrder!.map((column) => normalizeRichText(cells[column] ?? [])) };
   }
+  if (block.type === "embed") return { type: "embed", source: [[block.properties["source"]!]], format: block.properties["format"]! };
   if (block.type === "image") return { type: "image", source: [[block.properties["source"]!]], alt_text: [[block.properties["alt_text"]!]], caption: block.properties["caption"] ?? null };
   if (block.type === "page" || block.type === "equation") return { type: block.type, title: normalizeRichText(block.rich_text) };
   if (block.type === "column") return { type: "column", column_ratio: object(block.properties["format"] ?? {})["column_ratio"] ?? null };
@@ -659,7 +701,8 @@ function emitUpdates(remote: JsonObject, local: NotionBlock, blockId: string, sp
   } else {
     for (const key of Object.keys(nextProperties)) if (compact(remoteProperties[key] ?? null) !== compact(nextProperties[key]!)) operations.push({ pointer: pointer(blockId, spaceId), path: ["properties", key], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: nextProperties[key]! } } });
   }
-  const nextFormat = object(args["format"] ?? {});
+  if (local.type === "embed" && compact(remote["file_ids"] ?? []) !== compact(args["file_ids"] ?? [])) operations.push({ pointer: pointer(blockId, spaceId), path: ["file_ids"], command: "set", args: [...new Set([...(remote["file_ids"] as string[] | undefined ?? []), ...(args["file_ids"] as string[] | undefined ?? [])])] });
+  const nextFormat = local.type === "embed" ? { ...Object.fromEntries(Object.entries(object(remote["format"] ?? {})).filter(([key]) => !["block_width", "block_height", "block_page_width"].includes(key))), ...object(args["format"] ?? {}) } : object(args["format"] ?? {});
   if ((typeChanged || args["format"] !== undefined || remote["format"] !== undefined) && compact(remote["format"] ?? {}) !== compact(nextFormat)) operations.push({ pointer: pointer(blockId, spaceId), path: ["format"], command: "set", args: nextFormat });
   return operations;
 }
@@ -810,6 +853,10 @@ function renderNode(tree: NotionTree, indent: number, parentType = "", download 
     const fence = "`".repeat(Math.max(3, longest + 1));
     const language = richTextText(properties["language"]!).replace("Plain Text", "");
     return [`${prefix}${fence}${language}`, ...code.split("\n").map((line) => `${prefix}${line}`), `${prefix}${fence}`];
+  }
+  if (type === "embed" && properties["source"] !== undefined && /^attachment:[a-f0-9-]{36}:[^/\\]+\.html?$/i.test(richTextText(properties["source"]!))) {
+    const width = format["block_page_width"] === true ? "100%" : format["block_width"];
+    return [`${prefix}<iframe src="${escapeHtml(richTextText(properties["source"]!))}"${width === undefined ? "" : ` width="${width}"`}${format["block_height"] === undefined ? "" : ` height="${format["block_height"]}"`}></iframe>`];
   }
   if (type === "image") return [`${prefix}![${escapeInlineMarkdown(richTextText(properties["alt_text"] ?? []))}](${encodeURI(richTextText(properties["source"]!))})`];
   if (type === "equation") return [`${prefix}:::equation`, ...title.split("\n").map((line) => `${prefix}${line}`), `${prefix}:::`];
@@ -1031,7 +1078,7 @@ export async function fetchNotionDocument(runtime: RuntimeCapabilities, url: str
   return notionDocument(source.identifier, tree, undefined, {}, comments);
 }
 
-export async function downloadNotionDirectory(runtime: RuntimeCapabilities, url: string, source: Source, write: DownloadWriter): Promise<DownloadedDocument | null> {
+export async function downloadNotionDirectory(runtime: RuntimeCapabilities, url: string, source: Source, write: DownloadWriter, _addMarkdown?: AddMarkdown, destination?: string): Promise<DownloadedDocument | null> {
   const cookies = await runtime.cookies.loadSaved("notion");
   if (cookies === null) throw notionAuthError();
   const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
@@ -1117,12 +1164,87 @@ export async function downloadNotionDirectory(runtime: RuntimeCapabilities, url:
     };
     const tree = await build(id, true);
     const markdown = renderNotionTreeToMarkdown(tree, undefined, {}, true) + renderComments(id, threads, comments, users);
-    return { path, title: richTextText(object(page["properties"]!)["title"]!), markdown, data: { page_id: id } };
+    const document = { title: richTextText(object(page["properties"]!)["title"]!), markdown, data: notionData(id, markdown, tree, undefined) };
+    return { path, ...destination === undefined ? document : await materializeNotionDocument(runtime, document, resolve(destination, path)) };
   };
   return exportPage(root, directoryName(root));
 }
 
-export async function uploadNotionDocument(runtime: RuntimeCapabilities, markdown: string, _markdownPath: string): Promise<UploadedDocument> {
+function replaceIframeSources(markdown: string, sources: ReadonlyMap<string, string>): string {
+  let fence: string | undefined;
+  return markdown.split("\n").map((line) => {
+    const marker = /^ *(`{3,})/.exec(line)?.[1];
+    if (marker !== undefined) {
+      if (fence === undefined) fence = marker;
+      else if (marker.length >= fence.length) fence = undefined;
+      return line;
+    }
+    if (fence !== undefined) return line;
+    return line.replace(/^( *<iframe\s+[^\n]*?src=)(["'])(.*?)\2/, (match, prefix: string, quote: string, source: string) => {
+      const replacement = sources.get(unescapeHtml(source));
+      return replacement === undefined ? match : `${prefix}${quote}${escapeHtml(replacement)}${quote}`;
+    });
+  }).join("\n");
+}
+
+export async function materializeNotionDocument(runtime: RuntimeCapabilities, document: FetchedDocument, markdownPath: string, previous?: JsonValue): Promise<FetchedDocument> {
+  const data = object(document.data);
+  const embeds = data["html_embeds"] as HtmlEmbed[] | undefined;
+  if (embeds === undefined || embeds.length === 0) return document;
+  const known = data["html_assets"] as HtmlAsset[] | undefined ?? (previous === undefined ? [] : object(previous)["html_assets"] as HtmlAsset[] | undefined ?? []);
+  const assets: HtmlAsset[] = [];
+  const sources = new Map<string, string>();
+  for (const embed of embeds) {
+    let asset = known.find((item) => item.source === embed.source);
+    if (asset === undefined || !await runtime.filesystem.exists(asset.path)) {
+      const cookies = await runtime.cookies.loadSaved("notion");
+      if (cookies === null) throw notionAuthError();
+      const cookie = cookies.map((value) => `${value.name}=${value.value}`).join("; ");
+      const signed = await notionPost(runtime, "getSignedFileUrls", cookie, { urls: [{ url: embed.source, permissionRecord: { table: "block", id: embed.block_id, spaceId: embed.space_id } }] }, {});
+      const url = (signed["signedUrls"] as string[])[0]!;
+      const target = new URL(url);
+      if (target.protocol !== "https:" || target.hostname !== "file.notion.so") throw new Error("Unexpected Notion HTML download host");
+      const response = await runtime.http.request(url, { headers: { cookie } });
+      if (!response.ok) throw new Error(`Notion HTML download failed: ${response.status}`);
+      const contents = await response.text();
+      const path = asset?.path ?? resolve(dirname(markdownPath), `${basename(markdownPath, extname(markdownPath))}.assets`, `${embed.source.split(":")[1]!}.html`);
+      if (await runtime.filesystem.exists(path) && await runtime.filesystem.readText(path) !== contents) throw new Error(`Local HTML edits exist: ${path}`);
+      await runtime.filesystem.writeText(path, contents);
+      asset = { source: embed.source, path, hash: hash(contents) };
+    }
+    assets.push(asset);
+    sources.set(embed.source, pathToFileURL(asset.path).href);
+  }
+  const remoteMarkdown = data["remote_markdown"] as string | undefined ?? document.markdown;
+  const markdown = replaceIframeSources(remoteMarkdown, sources);
+  return { ...document, markdown, data: { ...data, markdown, remote_markdown: remoteMarkdown, html_assets: assets } };
+}
+
+async function uploadHtmlEmbeds(runtime: RuntimeCapabilities, blocks: readonly NotionBlock[], markdownPath: string, pageId: string, spaceId: string, cookie: string, headers: HeadersInit, assets: HtmlAsset[]): Promise<void> {
+  for (const block of blocks) {
+    const source = block.properties["source"] as string | undefined;
+    if (block.type !== "embed" || source === undefined || source.startsWith("attachment:") || /^https?:/.test(source)) continue;
+    const path = source.startsWith("file:") ? fileURLToPath(new URL(source)) : resolve(dirname(markdownPath), source);
+    if (!/\.html?$/i.test(path)) throw new Error(`HTML embed must reference an HTML file: ${path}`);
+    const contents = await runtime.filesystem.readText(path);
+    const uploaded = assets.find((asset) => asset.path === path && asset.hash === hash(contents));
+    if (uploaded !== undefined) {
+      (block.properties as Record<string, JsonValue>)["source"] = uploaded.source;
+      continue;
+    }
+    const upload = await notionPost(runtime, "getUploadFileUrl", cookie, { bucket: "secure", contentType: "text/html", name: basename(path), record: { table: "block", id: pageId, spaceId } }, headers);
+    const body = new FormData();
+    for (const [key, value] of Object.entries(object(upload["fields"]!))) body.append(key, text(value));
+    body.append("file", new Blob([contents], { type: "text/html" }), basename(path));
+    const response = await runtime.http.request(text(upload["signedUploadPostUrl"]!), { method: "POST", headers: upload["postHeaders"] as Record<string, string>, body });
+    if (!response.ok) throw new Error(`Notion HTML upload failed: ${response.status}`);
+    const uploadedSource = text(upload["url"]!);
+    (block.properties as Record<string, JsonValue>)["source"] = uploadedSource;
+    assets.push({ source: uploadedSource, path, hash: hash(contents) });
+  }
+}
+
+export async function uploadNotionDocument(runtime: RuntimeCapabilities, markdown: string, markdownPath: string): Promise<UploadedDocument> {
   const split = splitTitle(withoutComments(markdown));
   if (split.title === "") throw new Error("Markdown document requires a first heading");
   const cookies = await runtime.cookies.loadSaved("notion");
@@ -1160,9 +1282,15 @@ export async function uploadNotionDocument(runtime: RuntimeCapabilities, markdow
     },
   };
   const localBlocks = parseNotionMarkdown(split.body);
+  const assets: HtmlAsset[] = [];
+  const hasEmbeds = localBlocks.some((block) => block.type === "embed" && block.properties["source"] !== undefined);
+  if (hasEmbeds) {
+    await notionPost(runtime, "saveTransactionsFanout", cookie, { requestId: randomUUID(), transactions: [{ id: randomUUID(), spaceId, operations: [pageOperation] }] }, headers);
+    await uploadHtmlEmbeds(runtime, localBlocks, markdownPath, pageId, spaceId, cookie, headers, assets);
+  }
   const emailMentions: EmailMentions = {};
   await resolveNotionEmailMentions(runtime, localBlocks, cookie, spaceId, headers, emailMentions);
-  const operations = [pageOperation, ...buildNotionCreateOperations(localBlocks, pageId, spaceId, userId, currentTime).operations];
+  const operations = [...(hasEmbeds ? [] : [pageOperation]), ...buildNotionCreateOperations(localBlocks, pageId, spaceId, userId, currentTime).operations];
   await notionPost(runtime, "saveTransactionsFanout", cookie, { requestId: randomUUID(), transactions: [{ id: randomUUID(), spaceId, operations }] }, headers);
   const pageTree: NotionTree = {
     id: pageId,
@@ -1171,7 +1299,8 @@ export async function uploadNotionDocument(runtime: RuntimeCapabilities, markdow
   };
   const output = renderNotionTreeToMarkdown(pageTree, undefined, emailMentions);
   const slug = split.title.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  return { url: slug === "" ? `https://www.notion.so/${compactPageId}` : `https://www.notion.so/${slug}-${compactPageId}`, title: split.title, markdown: output, data: notionData(compactPageId, output, pageTree, undefined, emailMentions) };
+  const document = await materializeNotionDocument(runtime, { title: split.title, markdown: output, data: { ...notionData(compactPageId, output, pageTree, undefined, emailMentions), html_assets: assets } }, markdownPath);
+  return { ...document, url: slug === "" ? `https://www.notion.so/${compactPageId}` : `https://www.notion.so/${slug}-${compactPageId}` };
 }
 
 function splitTitle(markdown: string): Readonly<{ title: string; body: string }> {
@@ -1182,7 +1311,24 @@ function splitTitle(markdown: string): Readonly<{ title: string; body: string }>
   return { title: "", body: markdown };
 }
 
-export async function synchronizeNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, base: JsonValue, markdown: string, _markdownPath: string): Promise<FetchedDocument> {
+export async function synchronizeNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string): Promise<FetchedDocument> {
+  const data = object(base);
+  const assets = [...(data["html_assets"] as HtmlAsset[] | undefined ?? [])];
+  const sources = new Map<string, string>();
+  for (const block of parseNotionMarkdown(splitTitle(withoutComments(markdown)).body)) {
+    const src = block.properties["source"] as string | undefined;
+    if (block.type !== "embed" || src === undefined || src.startsWith("attachment:") || /^https?:/.test(src)) continue;
+    const path = src.startsWith("file:") ? fileURLToPath(src) : resolve(dirname(markdownPath), src);
+    const digest = hash(await runtime.filesystem.readText(path));
+    const asset = assets.find((item) => item.path === path && item.hash === digest);
+    sources.set(src, asset?.source ?? `${pathToFileURL(path).href}#${digest}`);
+  }
+  const remoteBase = { ...data, markdown: data["remote_markdown"] ?? data["markdown"]! };
+  const result = await synchronizeNotionContent(runtime, url, source, remoteBase, replaceIframeSources(markdown, sources), markdownPath, assets);
+  return materializeNotionDocument(runtime, { ...result, data: { ...object(result.data), html_assets: assets } }, markdownPath);
+}
+
+async function synchronizeNotionContent(runtime: RuntimeCapabilities, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string, assets: HtmlAsset[]): Promise<FetchedDocument> {
   const remote = await fetchTree(runtime, url, source);
   const baseObject = object(base);
   const mentions = baseUserMentions(baseObject);
@@ -1228,6 +1374,7 @@ export async function synchronizeNotionDocument(runtime: RuntimeCapabilities, ur
   }
   const localBody = mentions === undefined ? split.body : hydrateUserMentions(split.body, mentions);
   const localBlocks = parseNotionMarkdown(localBody);
+  await uploadHtmlEmbeds(runtime, localBlocks, markdownPath, remote.tree.id, remote.spaceId, remote.cookie, remote.headers, assets);
   await resolveNotionEmailMentions(runtime, localBlocks, remote.cookie, remote.spaceId, remote.headers, emailMentions);
   const ambient = { spaceId: remote.spaceId, userId: remote.userId, currentTime: runtime.clock.now().getTime() };
   const diffResult = diffNotionBlockTrees(remote.tree, localBlocks, sidecarBlocksFromNotionTree(remote.tree), ambient);

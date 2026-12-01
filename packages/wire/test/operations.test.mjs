@@ -970,3 +970,34 @@ test("init uses only explicit initialization arguments", async () => {
   const wire = createWire(project, async () => ({ title: "unused", markdown: "", data: {} }));
   assert.deepEqual(await wire.init(project, "files", "records"), { root: join(project, ".wire"), backend: "files", path: join(project, ".wire", "records"), created: true });
 });
+
+test("materialize runs after choosing the local path and receives the stored snapshot", async () => {
+  const project = join(testRoot, "materialize");
+  await mkdir(project, { recursive: true });
+  const calls = [];
+  const wire = composeWire({
+    home: project,
+    fetchInput: {},
+    catalog: defineServiceCatalog([defineService({
+      name: "notion",
+      matches: (url) => url.hostname === "assets.test",
+      parse: () => ({ service: "notion", identifier: "page", type: "document" }),
+      fetch: async () => ({ title: "Assets", markdown: "# Assets\n\nRemote", data: {} }),
+      materialize: async (_input, document, path, previous) => {
+        calls.push({ path, previous });
+        return { ...document, markdown: "# Assets\n\nLocal", data: { localized: true } };
+      },
+    })]),
+    filesystem: filesystem(), workspace,
+    initialization: { backend: "sqlite", registryPath: "registry.sqlite3" },
+    now: () => new Date("2026-06-10T12:00:00.000Z"),
+  });
+  const first = await wire.attach("https://assets.test/page", project);
+  assert.equal(await readFile(first.path, "utf8"), "# Assets\n\nLocal");
+  assert.deepEqual(calls[0], { path: first.path, previous: undefined });
+  await wire.attach("https://assets.test/page", project);
+  assert.equal(calls[1].previous.localized, true);
+  assert.equal(calls[1].previous.markdown, "# Assets\n\nLocal");
+  await wire.detach(first.path, project);
+  assert.equal(await readFile(first.path, "utf8"), "# Assets\n\nLocal");
+});
