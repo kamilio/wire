@@ -134,18 +134,18 @@ function markdownLines(markdown: string): readonly string[] {
 }
 
 function changeSummary(before: string, after: string) {
-  const beforeLines = markdownLines(before);
-  const afterLines = markdownLines(after);
-  let start = 0;
-  while (start < beforeLines.length && start < afterLines.length && beforeLines[start] === afterLines[start]) start += 1;
-  let beforeEnd = beforeLines.length;
-  let afterEnd = afterLines.length;
-  while (beforeEnd > start && afterEnd > start && beforeLines[beforeEnd - 1] === afterLines[afterEnd - 1]) {
-    beforeEnd -= 1;
-    afterEnd -= 1;
+  const unmatched = new Map<string, number>();
+  for (const line of markdownLines(before)) unmatched.set(line, (unmatched.get(line) ?? 0) + 1);
+  let removed = markdownLines(before).length;
+  let added = 0;
+  for (const line of markdownLines(after)) {
+    const count = unmatched.get(line) ?? 0;
+    if (count === 0) added += 1;
+    else {
+      unmatched.set(line, count - 1);
+      removed -= 1;
+    }
   }
-  const removed = beforeEnd - start;
-  const added = afterEnd - start;
   const modified = Math.min(removed, added);
   return { added: added - modified, removed: removed - modified, modified };
 }

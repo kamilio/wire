@@ -443,6 +443,20 @@ test("sync passes stored snapshot and edited Markdown into service synchronizati
   assert.deepEqual(synced.summary, { action: "uploaded", added: 0, modified: 1, removed: 0, remote: "https://sync.test/project", local: created.path });
 });
 
+test("sync summary counts changed lines, not the span between the first and last change", async () => {
+  const project = join(testRoot, "service-synchronize-summary");
+  await mkdir(project);
+  await initializeWire(project, "sqlite", "registry.sqlite3");
+  const wire = createSynchronizingWire(project, async (_url, _source, _base, markdown) => ({ title: "Project", markdown, data: { revision: 2 } }));
+  const created = await wire.attach("https://sync.test/project", project);
+  const before = `# Remote\n\n${Array.from({ length: 50 }, (_, index) => `line ${index}`).join("\n")}\n`;
+  await writeFile(created.path, before);
+  await wire.sync(created.path, project);
+  await writeFile(created.path, before.replace("line 0\n", "line zero\n").replace("line 49\n", "line forty-nine\nextra\n"));
+  const synced = await wire.sync(created.path, project);
+  assert.deepEqual(synced.summary, { action: "uploaded", added: 1, modified: 2, removed: 0, remote: "https://sync.test/project", local: created.path });
+});
+
 test("sync reports an already-applied draft without counting it as an upload", async () => {
   for (const hasWebEdit of [false, true]) {
     const project = join(testRoot, "synced-existing-" + hasWebEdit);

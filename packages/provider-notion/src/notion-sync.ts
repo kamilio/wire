@@ -589,13 +589,13 @@ export function buildNotionCreateOperations(blocks: readonly NotionBlock[], page
   for (const block of blocks) {
     const blockId = formatBlockId(createId().replaceAll("-", ""));
     let parentId = pageId;
-    if (block.type === "table_row") parentId = lastTableId!;
+    if (block.type === "table_row") parentId = lastTableId ?? pageId;
     else if (block.indent > 0) {
       const parent = lastAtIndent.get(block.indent - 1);
       if (parent === undefined) throw new Error(`Indented Notion Markdown block has no parent at indent ${block.indent - 1}`);
       parentId = parent;
     }
-    if (block.type !== "table_row" && block.indent === 0) topLevelIds.push(blockId);
+    if (parentId === pageId) topLevelIds.push(blockId);
     const parentTable = "block";
     operations.push({ pointer: pointer(blockId, spaceId), path: [], command: "set", args: parserBlockToNotionBlock(block, blockId, parentId, parentTable, spaceId, userId, currentTime, block.type === "table_row" ? tableColumnOrder : undefined) });
     const after = lastChildByParent.get(parentId);
@@ -744,70 +744,71 @@ function deleteRemoteSubtreeOperations(node: NotionTree, parentId: string, space
   ];
 }
 
-function diffNotionChildLists(remoteParent: NotionTree, localChildren: readonly LocalNotionNode[], ambient: Readonly<{ spaceId: string; userId: string; currentTime: number }>, summary: { inserted: number; updated: number; deleted: number; moved: number }, columnOrder?: readonly string[], localParent?: NotionBlock): NotionOperation[] {
-  const operations: NotionOperation[] = [];
-  const remoteChildren = [...remoteParent.children];
-  const nextColumnOrder = localParent?.type === "table" ? tableColumnOrder(remoteParent.block, localParent) : columnOrder;
-  const remoteHash = (index: number) => notionBlockContentHash(remoteChildren[index]!.block, nextColumnOrder);
-  const localHash = (index: number) => notionBlockContentHash(localChildren[index]!.block, nextColumnOrder);
+function commonSubsequence(remote: readonly string[], local: readonly string[]): ReadonlyArray<readonly [number, number]> {
+  const lengths = Array.from({ length: remote.length + 1 }, () => new Uint32Array(local.length + 1));
+  for (let remoteIndex = remote.length - 1; remoteIndex >= 0; remoteIndex--) {
+    for (let localIndex = local.length - 1; localIndex >= 0; localIndex--) lengths[remoteIndex]![localIndex] = remote[remoteIndex] === local[localIndex] ? lengths[remoteIndex + 1]![localIndex + 1]! + 1 : Math.max(lengths[remoteIndex + 1]![localIndex]!, lengths[remoteIndex]![localIndex + 1]!);
+  }
+  const pairs: Array<readonly [number, number]> = [];
   let remoteIndex = 0;
   let localIndex = 0;
+  while (remoteIndex < remote.length && localIndex < local.length) {
+    if (remote[remoteIndex] === local[localIndex]) pairs.push([remoteIndex++, localIndex++]);
+    else if (lengths[remoteIndex + 1]![localIndex]! > lengths[remoteIndex]![localIndex + 1]!) remoteIndex += 1;
+    else localIndex += 1;
+  }
+  return pairs;
+}
+
+function diffNotionChildLists(remoteParent: NotionTree, localChildren: readonly LocalNotionNode[], ambient: Readonly<{ spaceId: string; userId: string; currentTime: number }>, summary: { inserted: number; updated: number; deleted: number; moved: number }, columnOrder?: readonly string[], localParent?: NotionBlock): NotionOperation[] {
+  const operations: NotionOperation[] = [];
+  const remoteChildren = remoteParent.children;
+  const nextColumnOrder = localParent?.type === "table" ? tableColumnOrder(remoteParent.block, localParent) : columnOrder;
+  // Alignment keys, strictest first: same content, same type, then any two blocks Notion can convert in place.
+  const remoteKeys = remoteChildren.map((child) => [notionBlockContentHash(child.block, nextColumnOrder), child.block["type"] as string, child.block["type"] === "table" ? "remote table" : ""]);
+  const localKeys = localChildren.map((child) => [notionBlockContentHash(child.block, nextColumnOrder), child.block.type === "toggle" ? "text" : child.block.type, child.block.type === "table" ? "local table" : ""]);
+  const remoteByLocal = new Map<number, number>();
+  const align = (remotes: readonly number[], locals: readonly number[], level: number): void => {
+    if (level === 3) return;
+    const pairs = commonSubsequence(remotes.map((index) => remoteKeys[index]![level]!), locals.map((index) => localKeys[index]![level]!));
+    let remoteStart = 0;
+    let localStart = 0;
+    for (const [remoteEnd, localEnd] of [...pairs, [remotes.length, locals.length] as const]) {
+      align(remotes.slice(remoteStart, remoteEnd), locals.slice(localStart, localEnd), level + 1);
+      if (remoteEnd < remotes.length) remoteByLocal.set(locals[localEnd]!, remotes[remoteEnd]!);
+      remoteStart = remoteEnd + 1;
+      localStart = localEnd + 1;
+    }
+  };
+  align(remoteChildren.map((_, index) => index), localChildren.map((_, index) => index), 0);
+  const kept = new Set(remoteByLocal.values());
   let previousId: string | undefined;
-  while (remoteIndex < remoteChildren.length && localIndex < localChildren.length) {
-    const remoteNode = remoteChildren[remoteIndex]!;
-    const localNode = localChildren[localIndex]!;
-    if (remoteHash(remoteIndex) === localHash(localIndex)) {
-      operations.push(...diffNotionChildLists(remoteNode, localNode.children, ambient, summary, nextColumnOrder, localNode.block));
-      previousId = remoteNode.id;
-      remoteIndex += 1;
-      localIndex += 1;
-      continue;
-    }
-    const remoteNodeAppearsLaterLocally = localChildren.some((child, index) => index > localIndex && notionBlockContentHash(child.block, nextColumnOrder) === remoteHash(remoteIndex));
-    const movedRemoteIndex = remoteNodeAppearsLaterLocally ? remoteChildren.findIndex((child, index) => index > remoteIndex && notionBlockContentHash(child.block, nextColumnOrder) === localHash(localIndex)) : -1;
-    if (movedRemoteIndex !== -1) {
-      const moved = remoteChildren[movedRemoteIndex]!;
+  for (const [localIndex, localNode] of localChildren.entries()) {
+    let remoteIndex = remoteByLocal.get(localIndex);
+    if (remoteIndex === undefined) {
+      remoteIndex = remoteKeys.findIndex((keys, index) => !kept.has(index) && keys[0] === localKeys[localIndex]![0]);
+      if (remoteIndex === -1) {
+        const built = buildNotionCreateSubtreeOperations(localNode, remoteParent.id, ambient, nextColumnOrder);
+        operations.push(...positionRootCreateOperations(built.operations, remoteParent.id, ambient.spaceId, previousId));
+        summary.inserted += localSubtreeSize(localNode);
+        previousId = built.topLevelIds[0]!;
+        continue;
+      }
+      kept.add(remoteIndex);
+      const moved = remoteChildren[remoteIndex]!;
       operations.push({ pointer: pointer(remoteParent.id, ambient.spaceId), path: ["content"], command: previousId === undefined ? "listBefore" : "listAfter", args: previousId === undefined ? { id: moved.id } : { id: moved.id, after: previousId } });
-      remoteChildren.splice(movedRemoteIndex, 1);
-      remoteChildren.splice(remoteIndex, 0, moved);
       summary.moved += 1;
-      continue;
     }
-    if (localIndex + 1 < localChildren.length && remoteHash(remoteIndex) === localHash(localIndex + 1)) {
-      const built = buildNotionCreateSubtreeOperations(localNode, remoteParent.id, ambient, nextColumnOrder);
-      operations.push(...positionRootCreateOperations(built.operations, remoteParent.id, ambient.spaceId, previousId));
-      summary.inserted += localSubtreeSize(localNode);
-      previousId = built.topLevelIds[0]!;
-      localIndex += 1;
-      continue;
-    }
-    if (remoteIndex + 1 < remoteChildren.length && remoteHash(remoteIndex + 1) === localHash(localIndex)) {
-      operations.push(...deleteRemoteSubtreeOperations(remoteNode, remoteParent.id, ambient.spaceId));
-      summary.deleted += remoteSubtreeSize(remoteNode);
-      remoteIndex += 1;
-      continue;
-    }
-    const before = operations.length;
-    operations.push(...emitUpdates(remoteNode.block, localNode.block, remoteNode.id, ambient.spaceId, nextColumnOrder));
-    operations.push(...diffNotionChildLists(remoteNode, localNode.children, ambient, summary, nextColumnOrder, localNode.block));
-    if (operations.length > before) summary.updated += 1;
+    const remoteNode = remoteChildren[remoteIndex]!;
+    const updates = remoteKeys[remoteIndex]![0] === localKeys[localIndex]![0] ? [] : emitUpdates(remoteNode.block, localNode.block, remoteNode.id, ambient.spaceId, nextColumnOrder);
+    if (updates.length > 0) summary.updated += 1;
+    operations.push(...updates, ...diffNotionChildLists(remoteNode, localNode.children, ambient, summary, nextColumnOrder, localNode.block));
     previousId = remoteNode.id;
-    remoteIndex += 1;
-    localIndex += 1;
   }
-  while (localIndex < localChildren.length) {
-    const localNode = localChildren[localIndex]!;
-    const built = buildNotionCreateSubtreeOperations(localNode, remoteParent.id, ambient, nextColumnOrder);
-    operations.push(...positionRootCreateOperations(built.operations, remoteParent.id, ambient.spaceId, previousId ?? remoteChildren[remoteChildren.length - 1]?.id));
-    summary.inserted += localSubtreeSize(localNode);
-    previousId = built.topLevelIds[0]!;
-    localIndex += 1;
-  }
-  while (remoteIndex < remoteChildren.length) {
-    const child = remoteChildren[remoteIndex]!;
+  for (const [remoteIndex, child] of remoteChildren.entries()) {
+    if (kept.has(remoteIndex)) continue;
     operations.push(...deleteRemoteSubtreeOperations(child, remoteParent.id, ambient.spaceId));
     summary.deleted += remoteSubtreeSize(child);
-    remoteIndex += 1;
   }
   return operations;
 }

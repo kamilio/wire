@@ -502,6 +502,47 @@ test("notion diff reorders existing siblings without recreating blocks", () => {
   assert.equal(result.operations.some((operation) => operation.command === "listBefore" && operation.args.id === base.children[1].id), true);
 });
 
+test("notion diff inserts several blocks ahead of a table without touching later blocks", () => {
+  const ambient = { spaceId: "space", userId: "user", currentTime: 1700000000000 };
+  const tail = "before\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nbetween\n\n| C | D |\n| --- | --- |\n| 3 | 4 |\n\nafter";
+  const base = remoteTree(`- one\n- two\n\n${tail}`);
+  const result = diffNotionBlockTrees(base, parseNotionMarkdown(`- one\n- added\n- two\n\nnew paragraph\n\n- a\n- b\n- c\n- d\n\n${tail}`), sidecarBlocksFromNotionTree(base), ambient);
+  assert.deepEqual(result.summary, { inserted: 6, updated: 0, deleted: 0, moved: 0 });
+  assert.deepEqual(result.operations.filter((operation) => operation.pointer.id !== base.id).map((operation) => operation.path.length), [0, 0, 0, 0, 0, 0]);
+});
+
+test("notion diff updates exactly one block for a one-paragraph edit in a long document", () => {
+  const ambient = { spaceId: "space", userId: "user", currentTime: 1700000000000 };
+  const paragraphs = Array.from({ length: 200 }, (_, index) => index % 10 === 0 ? `| H${index} | V |\n| --- | --- |\n| ${index} | x |` : `paragraph ${index}`);
+  const base = remoteTree(paragraphs.join("\n\n"));
+  const result = diffNotionBlockTrees(base, parseNotionMarkdown(paragraphs.join("\n\n").replace("paragraph 101", "paragraph one hundred and one")), sidecarBlocksFromNotionTree(base), ambient);
+  assert.deepEqual(result.summary, { inserted: 0, updated: 1, deleted: 0, moved: 0 });
+  assert.deepEqual(result.operations.map((operation) => operation.path.join("/")), ["properties/title", "last_edited_time"]);
+});
+
+test("notion diff deletes and creates instead of converting between tables and other blocks", () => {
+  const ambient = { spaceId: "space", userId: "user", currentTime: 1700000000000 };
+  const table = "| A | B |\n| --- | --- |\n| 1 | 2 |";
+  for (const [before, after, summary] of [[table, "replacement", { inserted: 1, updated: 0, deleted: 3, moved: 0 }], ["replacement", table, { inserted: 3, updated: 0, deleted: 1, moved: 0 }]]) {
+    const base = remoteTree(`first\n\n${before}\n\nlast`);
+    const result = diffNotionBlockTrees(base, parseNotionMarkdown(`first\n\n${after}\n\nlast`), sidecarBlocksFromNotionTree(base), ambient);
+    assert.deepEqual(result.summary, summary);
+    assert.equal(result.operations.some((operation) => operation.path.join("/") === "type"), false);
+    assert.equal(result.operations.some((operation) => operation.path.join("/") === "alive" && operation.pointer.id === base.children[1].id), true);
+  }
+});
+
+test("notion diff creates new rows inside their existing table in order", () => {
+  const ambient = { spaceId: "space", userId: "user", currentTime: 1700000000000 };
+  const base = remoteTree("| A | B |\n| --- | --- |\n| 1 | 2 |");
+  const result = diffNotionBlockTrees(base, parseNotionMarkdown("| A | B |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |\n| 5 | 6 |"), sidecarBlocksFromNotionTree(base), ambient);
+  const created = result.operations.filter((operation) => operation.command === "set" && operation.path.length === 0);
+  const placed = result.operations.filter((operation) => operation.path.join("/") === "content");
+  assert.deepEqual(result.summary, { inserted: 2, updated: 0, deleted: 0, moved: 0 });
+  assert.deepEqual(created.map((operation) => operation.args.parent_id), [base.children[0].id, base.children[0].id]);
+  assert.deepEqual(placed.map((operation) => [operation.pointer.id, operation.command, operation.args.after]), [[base.children[0].id, "listAfter", base.children[0].children[1].id], [base.children[0].id, "listAfter", created[0].args.id]]);
+});
+
 test("notion create operations parent nested blocks and preserve metadata", () => {
   const blocks = parseNotionMarkdown(":::callout\nCareful\n  - child item\n:::\n\n![Diagram](https://example.com/diagram.png)");
   const { operations, topLevelIds } = buildNotionCreateOperations(blocks, "page-id", "space", "user", 1700000000000, () => id());
