@@ -548,7 +548,7 @@ function tableRowCells(block: NotionBlock, columnOrder?: readonly string[]): Jso
 
 function tableColumnOrder(remote: JsonObject | undefined, local: NotionBlock): readonly string[] {
   const localColumns = local.properties["column_ids"] as readonly string[];
-  if (remote === undefined) return localColumns;
+  if (remote === undefined || remote["type"] !== "table") return localColumns;
   const remoteColumns = object(remote["format"]!)["table_block_column_order"] as readonly string[];
   const used = new Set<string>();
   return localColumns.map((column, index) => {
@@ -747,7 +747,7 @@ function deleteRemoteSubtreeOperations(node: NotionTree, parentId: string, space
 function diffNotionChildLists(remoteParent: NotionTree, localChildren: readonly LocalNotionNode[], ambient: Readonly<{ spaceId: string; userId: string; currentTime: number }>, summary: { inserted: number; updated: number; deleted: number; moved: number }, columnOrder?: readonly string[], localParent?: NotionBlock): NotionOperation[] {
   const operations: NotionOperation[] = [];
   const remoteChildren = [...remoteParent.children];
-  const nextColumnOrder = remoteParent.block["type"] === "table" ? tableColumnOrder(remoteParent.block, localParent!) : columnOrder;
+  const nextColumnOrder = localParent?.type === "table" ? tableColumnOrder(remoteParent.block, localParent) : columnOrder;
   const remoteHash = (index: number) => notionBlockContentHash(remoteChildren[index]!.block, nextColumnOrder);
   const localHash = (index: number) => notionBlockContentHash(localChildren[index]!.block, nextColumnOrder);
   let remoteIndex = 0;

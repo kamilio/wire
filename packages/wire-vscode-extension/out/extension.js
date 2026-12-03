@@ -22066,7 +22066,7 @@ function tableRowCells(block2, columnOrder) {
 }
 function tableColumnOrder(remote, local) {
   const localColumns = local.properties["column_ids"];
-  if (remote === void 0) return localColumns;
+  if (remote === void 0 || remote["type"] !== "table") return localColumns;
   const remoteColumns = object4(remote["format"])["table_block_column_order"];
   const used = /* @__PURE__ */ new Set();
   return localColumns.map((column, index) => {
@@ -22246,7 +22246,7 @@ function deleteRemoteSubtreeOperations(node, parentId, spaceId) {
 function diffNotionChildLists(remoteParent, localChildren, ambient, summary, columnOrder, localParent) {
   const operations = [];
   const remoteChildren = [...remoteParent.children];
-  const nextColumnOrder = remoteParent.block["type"] === "table" ? tableColumnOrder(remoteParent.block, localParent) : columnOrder;
+  const nextColumnOrder = localParent?.type === "table" ? tableColumnOrder(remoteParent.block, localParent) : columnOrder;
   const remoteHash = (index) => notionBlockContentHash(remoteChildren[index].block, nextColumnOrder);
   const localHash = (index) => notionBlockContentHash(localChildren[index].block, nextColumnOrder);
   let remoteIndex = 0;

@@ -292,6 +292,20 @@ test("notion table rows map local positional cells onto remote column ids", () =
   ]);
 });
 
+test("notion diff replaces a remote table with local text in the same position", () => {
+  const columns = ["first-random", "second-random"];
+  const remote = { id: "page", block: { type: "page", properties: { title: [["Root"]] }, alive: true }, children: [
+    { id: "table", block: { type: "table", format: { table_block_column_order: columns, table_block_column_header: true, table_block_row_header: false }, alive: true }, children: [
+      { id: "row", block: { type: "table_row", properties: { "first-random": [["A"]], "second-random": [["B"]] }, alive: true }, children: [] },
+    ] },
+  ] };
+  const local = parseNotionMarkdown("- one\n- two\n");
+  const diff = diffNotionBlockTrees(remote, local, sidecarBlocksFromNotionTree(remote), { spaceId: "space", userId: "user", currentTime: 1700000000000 });
+  assert.ok(diff.operations.length > 0);
+  const reverse = diffNotionBlockTrees({ id: "page", block: remote.block, children: [{ id: "text", block: { type: "text", properties: { title: [["one"]] }, alive: true }, children: [] }] }, parseNotionMarkdown(body(renderNotionTreeToMarkdown(remote))), [], { spaceId: "space", userId: "user", currentTime: 1700000000000 });
+  assert.ok(reverse.operations.length > 0);
+});
+
 test("notion table column growth preserves remote column ids", () => {
   const columns = ["first-random", "second-random"];
   const remote = { id: "page", block: { type: "page", properties: { title: [["Root"]] }, alive: true }, children: [
