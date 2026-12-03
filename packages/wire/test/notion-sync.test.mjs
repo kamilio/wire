@@ -422,6 +422,39 @@ test("notion create operations reject orphan-indented Markdown", () => {
   );
 });
 
+test("notion nested lists create and sync with spaces, tabs, and mixed indentation", () => {
+  const canonical = "- Parent\n  - Child\n    - Grandchild\n  - Sibling\n- Next\n  - Last child";
+  const base = remoteTree(canonical);
+  for (const padding of ["  ", "    ", "\t", " \t"]) {
+    const markdown = canonical.replace(/^( +)/gm, (spaces) => padding.repeat(spaces.length / 2));
+    const blocks = parseNotionMarkdown(markdown);
+    const { operations, topLevelIds } = buildNotionCreateOperations(blocks, "page-id", "space", "user", 0, () => id());
+    const created = operations.filter((operation) => operation.command === "set" && operation.path.length === 0).map((operation) => operation.args);
+    assert.deepEqual(created.map((block) => block.type), Array(6).fill("bulleted_list"));
+    assert.deepEqual(created.map((block) => block.parent_id), ["page-id", created[0].id, created[1].id, created[0].id, "page-id", created[4].id]);
+    assert.deepEqual(topLevelIds, [created[0].id, created[4].id]);
+    assert.deepEqual(diffNotionBlockTrees(base, blocks, sidecarBlocksFromNotionTree(base), { spaceId: "space", userId: "user", currentTime: 0 }), { operations: [], summary: { inserted: 0, updated: 0, deleted: 0, moved: 0 } });
+  }
+});
+
+test("notion tab indentation preserves continuation text and code tabs", () => {
+  const blocks = parseNotionMarkdown("- Parent\n\tcontinuation\n\t- Child\n\t\t```go\n\t\tfunc f() {\n\t\t\treturn\n\t\t}\n\t\t```");
+  assert.deepEqual(blocks.map((block) => [block.type, block.content]), [
+    ["bulleted_list", "Parent\ncontinuation"],
+    ["bulleted_list", "Child"],
+    ["code", "func f() {\n\treturn\n}"],
+  ]);
+  assert.equal(parseNotionMarkdown("- Parent\n\t```go\n    func f() {\n    \treturn\n    }\n\t```")[1].content, "func f() {\n\treturn\n}");
+  assert.equal(parseNotionMarkdown("- Parent\n  ```text\n\tcontent\n  ```")[1].content, "  content");
+});
+
+test("notion creation clears parents from previous list branches", () => {
+  const blocks = parseNotionMarkdown("- First\n  - Old child\n- Next\n    - New child");
+  const { operations } = buildNotionCreateOperations(blocks, "page-id", "space", "user", 0, () => id());
+  const created = operations.filter((operation) => operation.command === "set" && operation.path.length === 0).map((operation) => operation.args);
+  assert.equal(created[3].parent_id, created[2].id);
+});
+
 test("notion diff operations preserve stable ids for local edits", () => {
   const ambient = { spaceId: "space", userId: "user", currentTime: 1700000000000 };
   const base = remoteTree("first\n\nsecond\n\nthird\n");

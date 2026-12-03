@@ -266,8 +266,12 @@ function notionData(pageId: string, markdown: string, tree: NotionTree, mentions
   return { ...(embeds.length === 0 ? {} : { html_embeds: embeds }), page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...(mentions === undefined ? {} : { user_mentions: mentions }), ...(Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions }) };
 }
 
-function lineIndent(line: string): number { return Math.floor(line.match(/^ */)![0].length / 2); }
-function stripIndent(line: string): string { return line.replace(/^ +/, ""); }
+function lineIndent(line: string): number {
+  let columns = 0;
+  for (const character of line.match(/^[ \t]*/)![0]) columns += character === "\t" ? 4 - columns % 4 : 1;
+  return Math.floor(columns / 2);
+}
+function stripIndent(line: string): string { return line.replace(/^[ \t]+/, ""); }
 
 function tableCellText(value: string): string {
   return value.trim().replace(/(^|[^\\])<br>/g, "$1\n").replace(/\\<br>/g, "<br>");
@@ -321,7 +325,7 @@ function colonFenceBody(lines: readonly string[], index: number): Readonly<{ bod
 
 function listContinuation(lines: readonly string[], index: number, baseIndent: number, indent: number, firstLine: string): Readonly<{ content: string; index: number }> {
   const content = [firstLine];
-  while (index < lines.length && lines[index]!.trim() !== "" && baseIndent + lineIndent(lines[index]!) === indent + 1 && !markdownBlockStart(stripIndent(lines[index]!))) {
+  while (index < lines.length && lines[index]!.trim() !== "" && baseIndent + lineIndent(lines[index]!) > indent && !markdownBlockStart(stripIndent(lines[index]!))) {
     content.push(stripIndent(lines[index]!));
     index += 1;
   }
@@ -405,12 +409,19 @@ function parseLines(lines: readonly string[], baseIndent = 0): NotionBlock[] {
     const codeFence = /^(`{3,})(.*)$/.exec(stripped);
     if (codeFence !== null) {
       const fence = codeFence[1]!;
-      const fenceIndent = line.match(/^ */)![0].length;
+      const fenceIndent = lineIndent(line) * 2;
       const language = codeFence[2]!.trim();
       const body: string[] = [];
       index += 1;
       while (index < lines.length && !stripIndent(lines[index]!).startsWith(fence)) {
-        body.push(lines[index]!.slice(fenceIndent));
+        const bodyLine = lines[index]!;
+        let offset = 0;
+        let columns = 0;
+        while (columns < fenceIndent && (bodyLine[offset] === " " || bodyLine[offset] === "\t")) {
+          columns += bodyLine[offset] === "\t" ? 4 - columns % 4 : 1;
+          offset += 1;
+        }
+        body.push(" ".repeat(Math.max(0, columns - fenceIndent)) + bodyLine.slice(offset));
         index += 1;
       }
       index += 1;
@@ -591,7 +602,8 @@ export function buildNotionCreateOperations(blocks: readonly NotionBlock[], page
     let parentId = pageId;
     if (block.type === "table_row") parentId = lastTableId ?? pageId;
     else if (block.indent > 0) {
-      const parent = lastAtIndent.get(block.indent - 1);
+      const parentIndent = Math.max(...[...lastAtIndent.keys()].filter((indent) => indent < block.indent));
+      const parent = lastAtIndent.get(parentIndent);
       if (parent === undefined) throw new Error(`Indented Notion Markdown block has no parent at indent ${block.indent - 1}`);
       parentId = parent;
     }
@@ -601,6 +613,7 @@ export function buildNotionCreateOperations(blocks: readonly NotionBlock[], page
     const after = lastChildByParent.get(parentId);
     operations.push({ pointer: pointer(parentId, spaceId), path: ["content"], command: after === undefined ? "listBefore" : "listAfter", args: after === undefined ? { id: blockId } : { id: blockId, after } });
     lastChildByParent.set(parentId, blockId);
+    for (const indent of lastAtIndent.keys()) if (indent >= block.indent) lastAtIndent.delete(indent);
     if (["bulleted_list", "numbered_list", "to_do", "quote", "callout", "toggle", "header", "sub_header", "sub_sub_header", "table", "page", "column_list", "column", "transclusion_container"].includes(block.type)) lastAtIndent.set(block.indent, blockId);
     if (block.type === "table") {
       lastTableId = blockId;
