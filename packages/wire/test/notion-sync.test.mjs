@@ -446,6 +446,7 @@ test("notion tab indentation preserves continuation text and code tabs", () => {
   ]);
   assert.equal(parseNotionMarkdown("- Parent\n\t```go\n    func f() {\n    \treturn\n    }\n\t```")[1].content, "func f() {\n\treturn\n}");
   assert.equal(parseNotionMarkdown("- Parent\n  ```text\n\tcontent\n  ```")[1].content, "  content");
+  assert.equal(parseNotionMarkdown("   ```text\n   content\n   ```")[0].content, "content");
 });
 
 test("notion creation clears parents from previous list branches", () => {

@@ -422,7 +422,9 @@ function parseLines(lines, baseIndent = 0) {
         const codeFence = /^(`{3,})(.*)$/.exec(stripped);
         if (codeFence !== null) {
             const fence = codeFence[1];
-            const fenceIndent = lineIndent(line) * 2;
+            let fenceIndent = 0;
+            for (const character of line.match(/^[ \t]*/)[0])
+                fenceIndent += character === "\t" ? 4 - fenceIndent % 4 : 1;
             const language = codeFence[2].trim();
             const body = [];
             index += 1;
