@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { WireMergeConflict } from "wire-core";
+import { PdfDocument } from "@poe-platform/safe-bash/pdf-ast";
+import { pdfMarkdown } from "../dist/adapters/drive-pdf.js";
 
 import {
   buildNotionCreateOperations,
@@ -13,6 +15,7 @@ import {
   notionBlockContentHash,
   notionService,
   parseNotionMarkdown,
+  previewNotionDocument,
   renderNotionTreeToMarkdown,
   sidecarBlocksFromNotionTree,
   synchronizeNotionDocument,
@@ -1280,6 +1283,75 @@ function attachmentRuntime(types = ["file"]) {
   };
   return { page, runtime, submitted, files, bytes, signed, downloads };
 }
+
+test("PDF file-block previews resolve fresh attachments and extract text without saving or changing sync data", async () => {
+  const pdf = PdfDocument.create();
+  pdf.addPage().drawText("Attachment body, not just its title", { x: 30, y: 700, size: 12 });
+  const bytes = pdf.save();
+  for (const type of ["file", "pdf"]) {
+    for (const url of [
+      `https://www.notion.so/${notionSource.identifier}`,
+      `https://www.notion.so/signed/attachment%3A12345678-1234-4234-8234-123456789abc%3Areport.pdf?table=block&id=${notionSource.identifier}`,
+      `https://file.notion.so/f/f/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/report.pdf?table=block&id=${notionSource.identifier}&signature=expired`,
+    ]) {
+      const page = remoteTree("", "Report.pdf");
+      page.block.type = type;
+      page.block.properties.source = [["attachment:12345678-1234-4234-8234-123456789abc:report.pdf"]];
+      const submitted = [], signed = [];
+      const runtime = notionRuntime(page, submitted), request = runtime.http.request;
+      runtime.http.request = async (input, init) => {
+        if (String(input).endsWith("/getSignedFileUrls")) {
+          signed.push(JSON.parse(init.body));
+          return Response.json({ signedUrls: ["https://file.notion.so/fresh.pdf"] });
+        }
+        if (String(input) === "https://file.notion.so/fresh.pdf") {
+          assert.match(init.headers.cookie, /token_v2=token/);
+          assert.equal(init.redirect, "error");
+          return new Response(bytes);
+        }
+        assert.equal(new URL(input).hostname, "www.notion.so");
+        assert.equal(new URL(input).pathname.startsWith("/signed/"), false);
+        return request(input, init);
+      };
+      const source = notionService.parse(new URL(url));
+      const before = await fetchNotionDocument(runtime, url, source);
+      const preview = await previewNotionDocument(runtime, url, source, pdfMarkdown);
+      assert.match(preview.markdown, /Attachment body, not just its title/);
+      assert.equal(preview.data.markdown, preview.markdown);
+      assert.deepEqual(preview.data.blocks, before.data.blocks);
+      assert.deepEqual(await fetchNotionDocument(runtime, url, source), before);
+      assert.deepEqual(signed, [{ urls: [{ url: page.block.properties.source[0][0], permissionRecord: { table: "block", id: page.id, spaceId: "space" } }] }]);
+      assert.deepEqual(submitted, []);
+    }
+  }
+});
+
+test("PDF preview propagates download errors and does not forward cookies to storage hosts", async () => {
+  const page = remoteTree("", "Report.pdf");
+  page.block.type = "file";
+  page.block.properties.source = [["attachment:12345678-1234-4234-8234-123456789abc:report.pdf"]];
+  const runtime = notionRuntime(page, []), request = runtime.http.request;
+  runtime.http.request = async (url, init) => {
+    if (String(url).endsWith("/getSignedFileUrls")) return Response.json({ signedUrls: ["https://storage.example.com/report.pdf"] });
+    if (String(url).startsWith("https://storage.example.com/")) {
+      assert.equal(new Headers(init.headers).has("cookie"), false);
+      return new Response("Denied", { status: 403 });
+    }
+    return request(url, init);
+  };
+  await assert.rejects(previewNotionDocument(runtime, "https://www.notion.so/test", notionSource, () => assert.fail("Parser must not receive an error page")), /Notion attachment download failed: 403/);
+});
+
+test("ordinary pages and non-PDF file blocks keep their existing preview", async () => {
+  const page = remoteTree("Body", "Page");
+  for (const type of ["page", "file"]) {
+    page.block.type = type;
+    if (type === "file") page.block.properties.source = [["attachment:12345678-1234-4234-8234-123456789abc:report.txt"]];
+    const runtime = notionRuntime(page, []);
+    const document = await fetchNotionDocument(runtime, "https://www.notion.so/test", notionSource);
+    assert.deepEqual(await previewNotionDocument(runtime, "https://www.notion.so/test", notionSource, () => assert.fail("Not a PDF")), document);
+  }
+});
 
 test("Notion attachments preview as links and download exact bytes without changing block metadata", async () => {
   const { runtime, files, bytes, signed, downloads } = attachmentRuntime(["file", "pdf", "audio", "video", "image"]);

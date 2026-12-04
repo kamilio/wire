@@ -7,10 +7,11 @@ import { sendSlackMessage, editSlackMessage, lookupSlackUsers } from "provider-s
 
 import { listLatticeReviewRequests, latticeReviewDraft, syncLatticeDrafts } from "provider-lattice";
 import { zoomProvider } from "provider-zoom";
-import { lookupNotionUsers, searchNotion, shareNotionWithOrg } from "provider-notion";
+import { lookupNotionUsers, notionService, previewNotionDocument, searchNotion, shareNotionWithOrg } from "provider-notion";
 
 import { changeDocComment, listDocComments } from "./adapters/doc-comments.js";
 import { previewDrive, scrapeDrive } from "./adapters/gdrive.js";
+import { pdfMarkdown } from "./adapters/drive-pdf.js";
 import { codeSignalInterviewId, editCodeSignal, previewCodeSignal, runCodeSignal } from "./adapters/codesignal.js";
 import { ashby } from "./adapters/ashby.js";
 import { scrapeClaude } from "./adapters/claude.js";
@@ -135,7 +136,13 @@ export function createExecutableRoot(environment: NodeEnvironment, currentDirect
     ...baseWire,
     attach: async (url: string, path: string, editorReceipts?: boolean) => { activeConfigurationPath = path; return baseWire.attach(url, path, editorReceipts); },
     create: async (url: string, path: string) => { activeConfigurationPath = path; return baseWire.create(url, path); },
-    view: async (url: string) => { activeConfigurationPath = currentDirectory; const id = codeSignalInterviewId(url); return id ? previewCodeSignal(runtime, id) : baseWire.view(url); },
+    view: async (url: string) => {
+      activeConfigurationPath = currentDirectory;
+      const id = codeSignalInterviewId(url);
+      if (id) return previewCodeSignal(runtime, id);
+      const target = new URL(url);
+      return notionService.matches(target) ? previewNotionDocument(runtime, url, notionService.parse(target), pdfMarkdown) : baseWire.view(url);
+    },
     downloadSource: async (url: string, path: string) => { activeConfigurationPath = path; return baseWire.downloadSource(url, path); },
     sync: async (value: string, path: string) => { activeConfigurationPath = operationPath(value, path); return baseWire.sync(value, path); },
     download: async (value: string, path: string) => { activeConfigurationPath = operationPath(value, path); return baseWire.download(value, path); },

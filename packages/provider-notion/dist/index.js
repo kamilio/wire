@@ -4,5 +4,5 @@ export { buildNotionCreateOperations, diffNotionBlockTrees, fetchNotionDocument,
 export const notionProvider = Object.freeze({
     services: [notionService],
 });
-export { lookupNotionUsers, searchNotion, shareNotionWithOrg } from "./notion-sync.js";
+export { lookupNotionUsers, previewNotionDocument, searchNotion, shareNotionWithOrg } from "./notion-sync.js";
 //# sourceMappingURL=index.js.map

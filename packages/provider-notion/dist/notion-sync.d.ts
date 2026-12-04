@@ -74,6 +74,7 @@ export declare function searchNotion(runtime: RuntimeCapabilities, query: string
 }[]>;
 export declare function shareNotionWithOrg(runtime: RuntimeCapabilities, identifier: string): Promise<string>;
 export declare function fetchNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source): Promise<FetchedDocument>;
+export declare function previewNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, pdfMarkdown: (bytes: Uint8Array) => string | null): Promise<FetchedDocument>;
 export declare function downloadNotionDirectory(runtime: RuntimeCapabilities, url: string, source: Source, write: DownloadWriter, _addMarkdown?: AddMarkdown, destination?: string): Promise<DownloadedDocument | null>;
 export declare function materializeNotionDocument(runtime: RuntimeCapabilities, document: FetchedDocument, markdownPath: string, previous?: JsonValue): Promise<FetchedDocument>;
 export declare function uploadNotionDocument(runtime: RuntimeCapabilities, markdown: string, markdownPath: string): Promise<UploadedDocument>;

@@ -65,6 +65,15 @@ test("parseSourceUrl rejects non-thread Gmail URLs", () => {
   for (const url of ["https://mail.google.com/mail/u/0/#inbox", "https://mail.google.com/mail/u/0/#settings/general", "https://mail.google.com/mail/u/0/#compose/new", "https://mail.google.com/mail/u/0/#label/customer", "https://mail.google.com/mail/u/0/#category/promotions", "https://mail.google.com/mail/u/0/#unknown/thread-id", "https://mail.google.com/mail/u/0/"]) assert.throws(() => parseSourceUrl(url, serviceCatalog), /Unsupported source URL/);
 });
 
+test("Notion attachment URLs use the permission block ID and reject missing or invalid IDs", () => {
+  const prefix = "https://www.notion.so/signed/attachment%3Aaaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa%3Areport.pdf";
+  for (const url of [prefix, `${prefix}?table=block&id=invalid`, `${prefix}?table=block&id=prefix0123456789abcdef0123456789abcdef`, `${prefix}?table=space&id=0123456789abcdef0123456789abcdef`, "https://file.notion.so/f/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/report.pdf", "https://www.notion.so/?unrelated=0123456789abcdef0123456789abcdef"]) {
+    assert.throws(() => parseSourceUrl(url, serviceCatalog), /Unsupported source URL/);
+  }
+  const source = parseSourceUrl(`${prefix}?table=block&id=01234567-89ab-cdef-0123-456789abcdef`, serviceCatalog);
+  assert.equal(source.identifier, "0123456789abcdef0123456789abcdef");
+});
+
 test("parseSourceUrl rejects non-task Asana app URLs", () => {
   for (const url of ["https://app.asana.com/0/home", "https://app.asana.com/0/search/123", "https://app.asana.com/0/inbox"]) assert.throws(() => parseSourceUrl(url, serviceCatalog), /Unsupported source URL/);
 });

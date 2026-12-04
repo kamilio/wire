@@ -22125,7 +22125,7 @@ function buildNotionCreateOperations(blocks, pageId, spaceId, userId, currentTim
   let lastTableId = null;
   let tableColumnOrder2 = initialTableColumnOrder;
   for (const block2 of blocks) {
-    const blockId = formatBlockId(createId().replaceAll("-", ""));
+    const blockId2 = formatBlockId(createId().replaceAll("-", ""));
     let parentId = pageId;
     if (block2.type === "table_row") parentId = lastTableId ?? pageId;
     else if (block2.indent > 0) {
@@ -22134,16 +22134,16 @@ function buildNotionCreateOperations(blocks, pageId, spaceId, userId, currentTim
       if (parent === void 0) throw new Error(`Indented Notion Markdown block has no parent at indent ${block2.indent - 1}`);
       parentId = parent;
     }
-    if (parentId === pageId) topLevelIds.push(blockId);
+    if (parentId === pageId) topLevelIds.push(blockId2);
     const parentTable = "block";
-    operations.push({ pointer: pointer(blockId, spaceId), path: [], command: "set", args: parserBlockToNotionBlock(block2, blockId, parentId, parentTable, spaceId, userId, currentTime, block2.type === "table_row" ? tableColumnOrder2 : void 0) });
+    operations.push({ pointer: pointer(blockId2, spaceId), path: [], command: "set", args: parserBlockToNotionBlock(block2, blockId2, parentId, parentTable, spaceId, userId, currentTime, block2.type === "table_row" ? tableColumnOrder2 : void 0) });
     const after = lastChildByParent.get(parentId);
-    operations.push({ pointer: pointer(parentId, spaceId), path: ["content"], command: after === void 0 ? "listBefore" : "listAfter", args: after === void 0 ? { id: blockId } : { id: blockId, after } });
-    lastChildByParent.set(parentId, blockId);
+    operations.push({ pointer: pointer(parentId, spaceId), path: ["content"], command: after === void 0 ? "listBefore" : "listAfter", args: after === void 0 ? { id: blockId2 } : { id: blockId2, after } });
+    lastChildByParent.set(parentId, blockId2);
     for (const indent of lastAtIndent.keys()) if (indent >= block2.indent) lastAtIndent.delete(indent);
-    if (["bulleted_list", "numbered_list", "to_do", "quote", "callout", "toggle", "header", "sub_header", "sub_sub_header", "table", "page", "column_list", "column", "transclusion_container"].includes(block2.type)) lastAtIndent.set(block2.indent, blockId);
+    if (["bulleted_list", "numbered_list", "to_do", "quote", "callout", "toggle", "header", "sub_header", "sub_sub_header", "table", "page", "column_list", "column", "transclusion_container"].includes(block2.type)) lastAtIndent.set(block2.indent, blockId2);
     if (block2.type === "table") {
-      lastTableId = blockId;
+      lastTableId = blockId2;
       tableColumnOrder2 = block2.properties["column_ids"];
     }
   }
@@ -22216,24 +22216,24 @@ function outputNode(node, remoteNode, parentId, remote, currentTime, columnOrder
   const nextColumnOrder = block2["type"] === "table" ? object4(block2["format"])["table_block_column_order"] : columnOrder;
   return { id, block: block2, children: node.children.map((child, index) => outputNode(child, remoteNode?.children[index], id, remote, currentTime, nextColumnOrder)) };
 }
-function emitUpdates(remote, local, blockId, spaceId, columnOrder) {
+function emitUpdates(remote, local, blockId2, spaceId, columnOrder) {
   const operations = [];
   const remoteType = remote["type"] === "text" && object4(remote["format"] ?? {})["toggleable"] === true ? "toggle" : remote["type"];
   const localType = local.type === "toggle" ? "text" : local.type;
   const typeChanged = remoteType !== local.type;
-  if (typeChanged) operations.push({ pointer: pointer(blockId, spaceId), path: ["type"], command: "set", args: localType });
+  if (typeChanged) operations.push({ pointer: pointer(blockId2, spaceId), path: ["type"], command: "set", args: localType });
   const effectiveColumnOrder = local.type === "table" ? tableColumnOrder(remote, local) : columnOrder;
-  const args = parserBlockToNotionBlock(local, blockId, remote["parent_id"] ?? "", "block", spaceId, "", 0, local.type === "table" || local.type === "table_row" ? effectiveColumnOrder : void 0);
+  const args = parserBlockToNotionBlock(local, blockId2, remote["parent_id"] ?? "", "block", spaceId, "", 0, local.type === "table" || local.type === "table_row" ? effectiveColumnOrder : void 0);
   const remoteProperties = object4(remote["properties"] ?? {});
   const nextProperties = object4(args["properties"] ?? {});
   if (typeChanged) {
-    if (compact(remoteProperties) !== compact(nextProperties)) operations.push({ pointer: pointer(blockId, spaceId), path: ["properties"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: nextProperties } } });
+    if (compact(remoteProperties) !== compact(nextProperties)) operations.push({ pointer: pointer(blockId2, spaceId), path: ["properties"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: nextProperties } } });
   } else {
-    for (const key2 of Object.keys(nextProperties)) if (compact(remoteProperties[key2] ?? null) !== compact(nextProperties[key2])) operations.push({ pointer: pointer(blockId, spaceId), path: ["properties", key2], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: nextProperties[key2] } } });
+    for (const key2 of Object.keys(nextProperties)) if (compact(remoteProperties[key2] ?? null) !== compact(nextProperties[key2])) operations.push({ pointer: pointer(blockId2, spaceId), path: ["properties", key2], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: nextProperties[key2] } } });
   }
-  if (local.type === "embed" && compact(remote["file_ids"] ?? []) !== compact(args["file_ids"] ?? [])) operations.push({ pointer: pointer(blockId, spaceId), path: ["file_ids"], command: "set", args: [.../* @__PURE__ */ new Set([...remote["file_ids"] ?? [], ...args["file_ids"] ?? []])] });
+  if (local.type === "embed" && compact(remote["file_ids"] ?? []) !== compact(args["file_ids"] ?? [])) operations.push({ pointer: pointer(blockId2, spaceId), path: ["file_ids"], command: "set", args: [.../* @__PURE__ */ new Set([...remote["file_ids"] ?? [], ...args["file_ids"] ?? []])] });
   const nextFormat = local.type === "embed" ? { ...Object.fromEntries(Object.entries(object4(remote["format"] ?? {})).filter(([key2]) => !["block_width", "block_height", "block_page_width"].includes(key2))), ...object4(args["format"] ?? {}) } : object4(args["format"] ?? {});
-  if ((typeChanged || args["format"] !== void 0 || remote["format"] !== void 0) && compact(remote["format"] ?? {}) !== compact(nextFormat)) operations.push({ pointer: pointer(blockId, spaceId), path: ["format"], command: "set", args: nextFormat });
+  if ((typeChanged || args["format"] !== void 0 || remote["format"] !== void 0) && compact(remote["format"] ?? {}) !== compact(nextFormat)) operations.push({ pointer: pointer(blockId2, spaceId), path: ["format"], command: "set", args: nextFormat });
   return operations;
 }
 function flattenLocalSubtree(node) {
@@ -22526,6 +22526,7 @@ function notionDocument(pageId, tree, mentions, emailMentions, comments) {
   return { title: markdown.split("\n")[0].replace(/^# */, ""), markdown, data: notionData(pageId, markdown, tree, mentions, emailMentions) };
 }
 async function readPage(runtime2, url, pageId) {
+  if (new URL(url).hostname === "file.notion.so" || new URL(url).pathname.startsWith("/signed/")) url = `https://www.notion.so/${pageId}`;
   const cookies = await runtime2.cookies.loadSaved("notion");
   if (cookies === null) throw notionAuthError();
   const cookie = cookies.map((value) => `${value.name}=${value.value}`).join("; ");
@@ -22581,6 +22582,15 @@ async function fetchTree(runtime2, url, source) {
 async function fetchNotionDocument(runtime2, url, source) {
   const { tree, comments } = await fetchTree(runtime2, url, source);
   return notionDocument(source.identifier, tree, void 0, {}, comments);
+}
+async function downloadAttachment(runtime2, attachment, cookie) {
+  const signed = await notionPost(runtime2, "getSignedFileUrls", cookie, { urls: [{ url: attachment.source, permissionRecord: { table: "block", id: attachment.block_id, spaceId: attachment.space_id } }] }, {});
+  const url = signed["signedUrls"][0];
+  const target = new URL(url);
+  if (target.protocol !== "https:") throw new Error("Unexpected Notion attachment download protocol");
+  const response = await runtime2.http.request(url, { ...target.hostname === "file.notion.so" ? { headers: { cookie }, redirect: "error" } : {} });
+  if (!response.ok) throw new Error(`Notion attachment download failed: ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
 }
 async function downloadNotionDirectory(runtime2, url, source, write2, _addMarkdown, destination) {
   const cookies = await runtime2.cookies.loadSaved("notion");
@@ -22639,20 +22649,20 @@ async function downloadNotionDirectory(runtime2, url, source, write2, _addMarkdo
     const path = import_node_path8.posix.join(directory, "index.md");
     paths.set(id, path);
     const threads = [];
-    const build = async (blockId, pageRoot) => {
-      const block2 = blocks.get(blockId);
+    const build = async (blockId2, pageRoot) => {
+      const block2 = blocks.get(blockId2);
       if (block2 === void 0 || !pageRoot && block2["type"] === "page") {
         let label = "Unavailable Notion block";
-        let href = `https://www.notion.so/${blockId.replaceAll("-", "")}`;
+        let href = `https://www.notion.so/${blockId2.replaceAll("-", "")}`;
         if (block2 !== void 0) {
           label = richTextText(object4(block2["properties"] ?? {})["title"] ?? []) || "Untitled";
-          if (!paths.has(blockId)) {
+          if (!paths.has(blockId2)) {
             const child = await exportPage(block2, import_node_path8.posix.join(directory, directoryName(block2)));
             await write2(child.path, child.markdown);
           }
-          href = import_node_path8.posix.relative(directory, paths.get(blockId));
+          href = import_node_path8.posix.relative(directory, paths.get(blockId2));
         }
-        return { id: blockId, block: { type: "text", properties: { title: [[label, [["a", href]]]] } }, children: [] };
+        return { id: blockId2, block: { type: "text", properties: { title: [[label, [["a", href]]]] } }, children: [] };
       }
       for (const threadId of block2["discussions"] ?? []) {
         const thread = discussions.get(threadId);
@@ -22662,7 +22672,7 @@ async function downloadNotionDirectory(runtime2, url, source, write2, _addMarkdo
       for (const child of block2["content"] ?? []) {
         if (blocks.get(child)?.["alive"] !== false) children.push(await build(child, false));
       }
-      return { id: blockId, block: block2, children };
+      return { id: blockId2, block: block2, children };
     };
     const tree = await build(id, true);
     const markdown = renderNotionTreeToMarkdown(tree, void 0, {}, true) + renderComments(id, threads, comments, users);
@@ -22748,13 +22758,7 @@ async function materializeNotionDocument(runtime2, document, markdownPath, previ
       const cookies = await runtime2.cookies.loadSaved("notion");
       if (cookies === null) throw notionAuthError();
       const cookie = cookies.map(({ name: name2, value }) => `${name2}=${value}`).join("; ");
-      const signed = await notionPost(runtime2, "getSignedFileUrls", cookie, { urls: [{ url: attachment.source, permissionRecord: { table: "block", id: attachment.block_id, spaceId: attachment.space_id } }] }, {});
-      const url = signed["signedUrls"][0];
-      const target = new URL(url);
-      if (target.protocol !== "https:") throw new Error("Unexpected Notion attachment download protocol");
-      const response = await runtime2.http.request(url, { ...target.hostname === "file.notion.so" ? { headers: { cookie }, redirect: "error" } : {} });
-      if (!response.ok) throw new Error(`Notion attachment download failed: ${response.status}`);
-      const contents = new Uint8Array(await response.arrayBuffer());
+      const contents = await downloadAttachment(runtime2, attachment, cookie);
       if (await runtime2.filesystem.exists(path) && !Buffer.from(await runtime2.filesystem.readBytes(path)).equals(contents)) throw new Error(`Local attachment edits exist: ${path}`);
       await runtime2.filesystem.writeBytes(path, contents);
     }
@@ -22950,10 +22954,17 @@ ${split.body}`;
 
 // ../provider-notion/src/notion.ts
 var notionPageId = /[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i;
+function blockId(url) {
+  if (url.hostname === "file.notion.so" || url.pathname.startsWith("/signed/")) {
+    const id = url.searchParams.get("id");
+    return url.searchParams.get("table") === "block" && id !== null && notionPageId.exec(id)?.[0] === id ? id : void 0;
+  }
+  return notionPageId.exec(url.pathname)?.[0];
+}
 var notionService = defineService({
   name: "notion",
-  matches: (url) => (url.hostname === "www.notion.so" || url.hostname === "notion.so" || url.hostname === "app.notion.com" || url.hostname.endsWith(".notion.site")) && notionPageId.test(url.href),
-  parse: (url) => Object.freeze({ service: "notion", identifier: notionPageId.exec(url.href)[0].replaceAll("-", "").toLowerCase(), type: "document" }),
+  matches: (url) => (url.hostname === "www.notion.so" || url.hostname === "notion.so" || url.hostname === "file.notion.so" || url.hostname === "app.notion.com" || url.hostname.endsWith(".notion.site")) && blockId(url) !== void 0,
+  parse: (url) => Object.freeze({ service: "notion", identifier: blockId(url).replaceAll("-", "").toLowerCase(), type: "document" }),
   fetch: fetchNotionDocument,
   download: downloadNotionDirectory,
   materialize: materializeNotionDocument,

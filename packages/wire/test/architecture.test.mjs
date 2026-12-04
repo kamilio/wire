@@ -179,6 +179,7 @@ test("public entry point imports without runtime capabilities", async () => {
     "parsePastedCookieMetadata",
     "parsePastedCookies",
     "parseSourceUrl",
+    "previewNotionDocument",
     "registryPathForBackend",
     "renderAsanaMarkdown",
     "renderNotionTreeToMarkdown",

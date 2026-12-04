@@ -1118,6 +1118,7 @@ function notionDocument(pageId: string, tree: NotionTree, mentions: UserMentions
 }
 
 async function readPage(runtime: RuntimeCapabilities, url: string, pageId: string) {
+  if (new URL(url).hostname === "file.notion.so" || new URL(url).pathname.startsWith("/signed/")) url = `https://www.notion.so/${pageId}`;
   const cookies = await runtime.cookies.loadSaved("notion");
   if (cookies === null) throw notionAuthError();
   const cookie = cookies.map((value) => `${value.name}=${value.value}`).join("; ");
@@ -1193,6 +1194,27 @@ async function fetchTree(runtime: RuntimeCapabilities, url: string, source: Sour
 export async function fetchNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source): Promise<FetchedDocument> {
   const { tree, comments } = await fetchTree(runtime, url, source);
   return notionDocument(source.identifier, tree, undefined, {}, comments);
+}
+
+export async function previewNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, pdfMarkdown: (bytes: Uint8Array) => string | null): Promise<FetchedDocument> {
+  const { tree, comments, cookie } = await fetchTree(runtime, url, source);
+  const document = notionDocument(source.identifier, tree, undefined, {}, comments);
+  const data = object(document.data);
+  const attachment = (data["attachments"] as Attachment[] | undefined)?.find(item => item.block_id === tree.id);
+  if (attachment === undefined || (tree.block["type"] !== "pdf" && !(tree.block["type"] === "file" && /\.pdf$/i.test(attachment.name)))) return document;
+  const contents = await downloadAttachment(runtime, attachment, cookie);
+  const markdown = `${document.markdown}\n\n${pdfMarkdown(contents) ?? "This PDF has no extractable text.\n"}`;
+  return { ...document, markdown, data: { ...data, markdown } };
+}
+
+async function downloadAttachment(runtime: RuntimeCapabilities, attachment: Attachment, cookie: string): Promise<Uint8Array> {
+  const signed = await notionPost(runtime, "getSignedFileUrls", cookie, { urls: [{ url: attachment.source, permissionRecord: { table: "block", id: attachment.block_id, spaceId: attachment.space_id } }] }, {});
+  const url = (signed["signedUrls"] as string[])[0]!;
+  const target = new URL(url);
+  if (target.protocol !== "https:") throw new Error("Unexpected Notion attachment download protocol");
+  const response = await runtime.http.request(url, { ...(target.hostname === "file.notion.so" ? { headers: { cookie }, redirect: "error" as const } : {}) });
+  if (!response.ok) throw new Error(`Notion attachment download failed: ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 export async function downloadNotionDirectory(runtime: RuntimeCapabilities, url: string, source: Source, write: DownloadWriter, _addMarkdown?: AddMarkdown, destination?: string): Promise<DownloadedDocument | null> {
@@ -1366,13 +1388,7 @@ export async function materializeNotionDocument(runtime: RuntimeCapabilities, do
       const cookies = await runtime.cookies.loadSaved("notion");
       if (cookies === null) throw notionAuthError();
       const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
-      const signed = await notionPost(runtime, "getSignedFileUrls", cookie, { urls: [{ url: attachment.source, permissionRecord: { table: "block", id: attachment.block_id, spaceId: attachment.space_id } }] }, {});
-      const url = (signed["signedUrls"] as string[])[0]!;
-      const target = new URL(url);
-      if (target.protocol !== "https:") throw new Error("Unexpected Notion attachment download protocol");
-      const response = await runtime.http.request(url, { ...(target.hostname === "file.notion.so" ? { headers: { cookie }, redirect: "error" as const } : {}) });
-      if (!response.ok) throw new Error(`Notion attachment download failed: ${response.status}`);
-      const contents = new Uint8Array(await response.arrayBuffer());
+      const contents = await downloadAttachment(runtime, attachment, cookie);
       if (await runtime.filesystem.exists(path) && !Buffer.from(await runtime.filesystem.readBytes(path)).equals(contents)) throw new Error(`Local attachment edits exist: ${path}`);
       await runtime.filesystem.writeBytes(path, contents);
     }

@@ -47,5 +47,5 @@ export declare const notionProvider: Readonly<{
         upload?(input: import("wire-core").RuntimeCapabilities, markdown: string, markdownPath: string): Promise<import("wire-core").UploadedDocument>;
     }>];
 }>;
-export { lookupNotionUsers, searchNotion, shareNotionWithOrg } from "./notion-sync.js";
+export { lookupNotionUsers, previewNotionDocument, searchNotion, shareNotionWithOrg } from "./notion-sync.js";
 //# sourceMappingURL=index.d.ts.map
