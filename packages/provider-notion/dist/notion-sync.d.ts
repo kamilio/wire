@@ -77,7 +77,7 @@ export declare function fetchNotionDocument(runtime: RuntimeCapabilities, url: s
 export declare function previewNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, pdfMarkdown: (bytes: Uint8Array) => string | null): Promise<FetchedDocument>;
 export declare function downloadNotionDirectory(runtime: RuntimeCapabilities, url: string, source: Source, write: DownloadWriter, _addMarkdown?: AddMarkdown, destination?: string): Promise<DownloadedDocument | null>;
 export declare function materializeNotionDocument(runtime: RuntimeCapabilities, document: FetchedDocument, markdownPath: string, previous?: JsonValue): Promise<FetchedDocument>;
-export declare function uploadNotionDocument(runtime: RuntimeCapabilities, markdown: string, markdownPath: string): Promise<UploadedDocument>;
-export declare function synchronizeNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string, observeRemote?: (remote: FetchedDocument) => void | Promise<void>, requireConditionalWrite?: boolean): Promise<SynchronizedDocument>;
+export declare function uploadNotionDocument(runtime: RuntimeCapabilities, markdown: string, markdownPath: string, icon?: string): Promise<UploadedDocument>;
+export declare function synchronizeNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string, observeRemote?: (remote: FetchedDocument) => void | Promise<void>, requireConditionalWrite?: boolean, _expectedFile?: string, icon?: string): Promise<SynchronizedDocument>;
 export {};
 //# sourceMappingURL=notion-sync.d.ts.map

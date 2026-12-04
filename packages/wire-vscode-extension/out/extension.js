@@ -14189,15 +14189,15 @@ function fetchSource(input, value, catalog) {
   const service = serviceForUrl(url, catalog);
   return service.fetch(input, value, service.parse(url));
 }
-function synchronizeSource(input, value, catalog, base, markdown, markdownPath, observeRemote, requireConditionalWrite, expectedFile) {
+function synchronizeSource(input, value, catalog, base, markdown, markdownPath, observeRemote, requireConditionalWrite, expectedFile, icon) {
   plainMarkdown(markdown);
   const url = new URL(value);
   const service = serviceForUrl(url, catalog);
   const source = service.parse(url);
   const ownedFile = service.owner && service.supportsEditorReceipts === true && source.service === "google-docs" && source.type === "document" ? expectedFile : void 0;
-  return service.synchronize === void 0 ? service.fetch(input, value, source) : service.synchronize(input, value, source, base, markdown, markdownPath, observeRemote, requireConditionalWrite, ownedFile);
+  return service.synchronize === void 0 ? service.fetch(input, value, source) : service.synchronize(input, value, source, base, markdown, markdownPath, observeRemote, requireConditionalWrite, ownedFile, icon);
 }
-function uploadSource(input, catalog, markdown, markdownPath) {
+function uploadSource(input, catalog, markdown, markdownPath, icon) {
   plainMarkdown(markdown);
   const header = /^(?:\uFEFF)?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown)?.[1];
   if (header && /^google_doc:/m.test(header) && /^google_drive_folder:/m.test(header)) {
@@ -14205,7 +14205,7 @@ function uploadSource(input, catalog, markdown, markdownPath) {
   }
   const service = catalog.find((item) => item.name === "notion" && item.upload !== void 0);
   if (service === void 0 || service.upload === void 0) throw new Error("No Notion upload service configured");
-  return service.upload(input, markdown, markdownPath);
+  return service.upload(input, markdown, markdownPath, icon);
 }
 var WireMergeConflict = class extends Error {
 };
@@ -16059,7 +16059,7 @@ function composeWire(dependencies) {
     if (pathLikeResourceValue(value)) throw new Error(`Resource path not found: ${value}`);
     return registry.get(value);
   };
-  const syncInner = async (value, path, shareOrg) => {
+  const syncInner = async (value, path, shareOrg, icon) => {
     const candidatePath = (0, import_node_path4.resolve)(path, value);
     const root = await wireRoot(dependencies, await dependencies.filesystem.exists(candidatePath) ? candidatePath : path);
     const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
@@ -16069,7 +16069,7 @@ function composeWire(dependencies) {
       if (durable(registry)) await requireHistoryVolume((0, import_node_path4.join)(root, "history"), (0, import_node_path4.dirname)(candidatePath));
       const markdown2 = durable(registry) ? await working(candidatePath) : await dependencies.filesystem.readText(candidatePath);
       if (markdown2 === null) throw new Error("Cannot upload a missing Markdown file.");
-      const uploaded2 = await uploadSource(dependencies.fetchInput, dependencies.catalog, plainMarkdown(markdown2), candidatePath);
+      const uploaded2 = await uploadSource(dependencies.fetchInput, dependencies.catalog, plainMarkdown(markdown2), candidatePath, icon);
       const source2 = parseSourceUrl(uploaded2.url, dependencies.catalog);
       return locked(root, registry, sourceLock(source2), async () => store(uploaded2.url, (0, import_node_path4.dirname)(candidatePath), uploaded2, markdown2, "uploaded", candidatePath, void 0, uploaded2.markdown, await restore(root, registry, source2)));
     }
@@ -16077,6 +16077,7 @@ function composeWire(dependencies) {
     const outputPath = (0, import_node_path4.join)((0, import_node_path4.dirname)(root), primaryLink(resource).path);
     const outputDirectory = (0, import_node_path4.dirname)(outputPath);
     const source = legacyDefaultTab(resource, dependencies.catalog) ?? parseSourceUrl(resource.urls[0], dependencies.catalog);
+    if (icon !== void 0 && source.service !== "notion") throw new Error("--icon is only supported for Notion pages");
     if (shareOrg && source.service !== "notion") throw new Error("--share-org is only supported for Notion pages");
     await owner(registry, source, resource.urls[0]);
     const history = await restore(root, registry, source, outputPath);
@@ -16167,7 +16168,7 @@ function composeWire(dependencies) {
           }
         });
         return observations;
-      }, strict, raw);
+      }, strict, raw, icon);
       await observations;
     } catch (error) {
       await observations;
@@ -16197,8 +16198,8 @@ function composeWire(dependencies) {
     const key2 = !ids.length && await dependencies.filesystem.exists(candidate) ? "path:" + dependencies.workspace.relativePath(candidate, root) : sourceLock(parseSourceUrl((await resolveResource(registry, value, root, path)).urls[0], dependencies.catalog));
     return locked(root, registry, key2, fn);
   };
-  const sync = (value, path, shareOrg) => underResourceLock(value, path, async () => {
-    const result = await syncInner(value, path, shareOrg !== void 0);
+  const sync = (value, path, shareOrg, icon) => underResourceLock(value, path, async () => {
+    const result = await syncInner(value, path, shareOrg !== void 0, icon);
     if (shareOrg) await shareOrg(parseSourceUrl(result.summary.remote, dependencies.catalog).identifier);
     return result;
   });
@@ -17100,7 +17101,7 @@ function withWireHooks(wire2, options) {
     ...wire2,
     attach: async (url, path, editorReceipts) => runSingleResultHooks(options, "attach", await wire2.attach(url, path, editorReceipts)),
     create: async (url, path) => runSingleResultHooks(options, "attach", await wire2.create(url, path)),
-    sync: async (value, path) => runSingleResultHooks(options, "sync", await wire2.sync(value, path)),
+    sync: async (...args) => runSingleResultHooks(options, "sync", await wire2.sync(...args)),
     downloadSource: async (url, path) => runSingleResultHooks(options, "download", await wire2.downloadSource(url, path), false),
     download: async (value, path) => runSingleResultHooks(options, "download", await wire2.download(value, path)),
     detach: async (value, path) => runSingleResultHooks(options, "detach", await wire2.detach(value, path)),
@@ -21796,7 +21797,8 @@ function notionData(pageId, markdown, tree, mentions, emailMentions = {}) {
     node.children.forEach(visit);
   };
   visit(tree);
-  return { ...attachments.length === 0 ? {} : { attachments }, ...embeds.length === 0 ? {} : { html_embeds: embeds }, page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...mentions === void 0 ? {} : { user_mentions: mentions }, ...Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions } };
+  const icon = object4(tree.block["format"] ?? {})["page_icon"];
+  return { ...typeof icon === "string" && icon !== "" ? { icon } : {}, ...attachments.length === 0 ? {} : { attachments }, ...embeds.length === 0 ? {} : { html_embeds: embeds }, page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...mentions === void 0 ? {} : { user_mentions: mentions }, ...Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions } };
 }
 function lineIndent(line) {
   let columns = 0;
@@ -22791,7 +22793,7 @@ async function uploadHtmlEmbeds(runtime2, blocks, markdownPath, pageId, spaceId,
     assets2.push({ source: uploadedSource, path, hash: hash3(contents) });
   }
 }
-async function uploadNotionDocument(runtime2, markdown, markdownPath) {
+async function uploadNotionDocument(runtime2, markdown, markdownPath, icon) {
   const split = splitTitle(withoutReadOnlyContent(markdown));
   if (split.title === "") throw new Error("Markdown document requires a first heading");
   const cookies = await runtime2.cookies.loadSaved("notion");
@@ -22828,20 +22830,22 @@ async function uploadNotionDocument(runtime2, markdown, markdownPath) {
       permissions: [{ type: "user_permission", role: "editor", user_id: userId }]
     }
   };
+  const pageOperations = [pageOperation];
+  if (icon !== void 0) pageOperations.push({ pointer: pointer(pageId, spaceId), path: ["format", "page_icon"], command: "set", args: icon });
   const localBlocks = parseNotionMarkdown(split.body);
   const assets2 = [];
   const hasEmbeds = localBlocks.some((block2) => block2.type === "embed" && block2.properties["source"] !== void 0);
   if (hasEmbeds) {
-    await notionPost(runtime2, "saveTransactionsFanout", cookie, { requestId: (0, import_node_crypto11.randomUUID)(), transactions: [{ id: (0, import_node_crypto11.randomUUID)(), spaceId, operations: [pageOperation] }] }, headers);
+    await notionPost(runtime2, "saveTransactionsFanout", cookie, { requestId: (0, import_node_crypto11.randomUUID)(), transactions: [{ id: (0, import_node_crypto11.randomUUID)(), spaceId, operations: pageOperations }] }, headers);
     await uploadHtmlEmbeds(runtime2, localBlocks, markdownPath, pageId, spaceId, cookie, headers, assets2);
   }
   const emailMentions = {};
   await resolveNotionEmailMentions(runtime2, localBlocks, cookie, spaceId, headers, emailMentions);
-  const operations = [...hasEmbeds ? [] : [pageOperation], ...buildNotionCreateOperations(localBlocks, pageId, spaceId, userId, currentTime).operations];
+  const operations = [...hasEmbeds ? [] : pageOperations, ...buildNotionCreateOperations(localBlocks, pageId, spaceId, userId, currentTime).operations];
   await notionPost(runtime2, "saveTransactionsFanout", cookie, { requestId: (0, import_node_crypto11.randomUUID)(), transactions: [{ id: (0, import_node_crypto11.randomUUID)(), spaceId, operations }] }, headers);
   const pageTree = {
     id: pageId,
-    block: pageOperation.args,
+    block: { ...object4(pageOperation.args), ...icon === void 0 ? {} : { format: { page_icon: icon } } },
     children: localTree(localBlocks).map((node) => outputNode(node, void 0, pageId, { spaceId, userId }, currentTime))
   };
   const output2 = renderNotionTreeToMarkdown(pageTree, void 0, emailMentions);
@@ -22856,7 +22860,7 @@ function splitTitle(markdown) {
   if (/^#{1,6}\s+\S/.test(first)) return { title: first.replace(/^#+\s+/, "").trim(), body: lines.slice(1).join("\n") };
   return { title: "", body: markdown };
 }
-async function synchronizeNotionDocument(runtime2, url, source, base, markdown, markdownPath, observeRemote, requireConditionalWrite = false) {
+async function synchronizeNotionDocument(runtime2, url, source, base, markdown, markdownPath, observeRemote, requireConditionalWrite = false, _expectedFile, icon) {
   const data = object4(base);
   const assets2 = [...data["html_assets"] ?? []];
   const attachmentAssets = data["attachment_assets"] ?? [];
@@ -22873,11 +22877,14 @@ async function synchronizeNotionDocument(runtime2, url, source, base, markdown, 
   const remoteBase = { ...data, markdown: data["remote_markdown"] ?? data["markdown"] };
   const result = await synchronizeNotionContent(runtime2, url, source, remoteBase, replaceIframeSources(markdown, sources), markdownPath, assets2, async (remote) => {
     await observeRemote?.(await materializeNotionDocument(runtime2, { ...remote, data: { ...object4(remote.data), html_assets: assets2, attachment_assets: attachmentAssets } }, markdownPath));
-  }, requireConditionalWrite);
+  }, requireConditionalWrite, icon);
   return { ...await materializeNotionDocument(runtime2, { ...result, data: { ...object4(result.data), html_assets: assets2, attachment_assets: attachmentAssets } }, markdownPath), wroteRemote: result.wroteRemote };
 }
-async function synchronizeNotionContent(runtime2, url, source, base, markdown, markdownPath, assets2, observeRemote, requireConditionalWrite) {
+async function synchronizeNotionContent(runtime2, url, source, base, markdown, markdownPath, assets2, observeRemote, requireConditionalWrite, icon) {
   const remote = await fetchTree(runtime2, url, source);
+  if (icon !== void 0 && remote.tree.block["type"] !== "page") throw new Error("--icon is only supported for Notion page blocks");
+  const format = object4(remote.tree.block["format"] ?? {});
+  const iconChanged = icon !== void 0 && icon !== format["page_icon"];
   let expectedRemote = remote.tree;
   const save = async (operations2) => {
     if (operations2.length === 0) return;
@@ -22895,6 +22902,15 @@ async function synchronizeNotionContent(runtime2, url, source, base, markdown, m
   const emailMentions = { ...baseObject["email_mentions"] };
   const observed = notionDocument(remote.tree.id, remote.tree, mentions, { ...emailMentions }, remote.comments);
   await observeRemote?.(observed);
+  const finish = async (tree, operations2 = []) => {
+    const wroteRemote = operations2.length > 0;
+    if (iconChanged) {
+      operations2.push({ pointer: pointer(tree.id, remote.spaceId), path: ["format", "page_icon"], command: "set", args: icon });
+      tree = { ...tree, block: { ...tree.block, format: { ...format, page_icon: icon } } };
+    }
+    await save(operations2);
+    return { ...notionDocument(tree.id, tree, mentions, emailMentions, remote.comments), wroteRemote };
+  };
   const currentMarkdown = withoutReadOnlyContent(observed.markdown);
   const baseMarkdown = baseObject["markdown"] === void 0 ? void 0 : withoutReadOnlyContent(baseObject["markdown"]);
   let split = splitTitle(withoutReadOnlyContent(markdown));
@@ -22918,22 +22934,22 @@ ${split.body}`;
     if (baseSplit !== void 0) {
       const localTitleChanged = baseSplit.title !== split.title;
       const remoteTitleChanged = baseSplit.title !== currentSplit.title;
-      if (!localTitleChanged && remoteTitleChanged) return { ...observed, wroteRemote: false };
+      if (!localTitleChanged && remoteTitleChanged) return finish(remote.tree);
       if (localTitleChanged && remoteTitleChanged && split.title !== currentSplit.title) throw new WireMergeConflict("Markdown and Notion changed since last sync");
-      if (localTitleChanged && remoteTitleChanged) return { ...observed, wroteRemote: false };
+      if (localTitleChanged && remoteTitleChanged) return finish(remote.tree);
     }
     const titleRich2 = split.title === "" ? object4(remote.tree.block["properties"])["title"] : titleRichText(split.title);
     const titleChanged = split.title !== "" && compact(object4(remote.tree.block["properties"])["title"]) !== compact(titleRich2);
-    if (titleChanged) await save([{ pointer: pointer(remote.tree.id, remote.spaceId), path: ["properties", "title"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: titleRich2 } } }, { pointer: pointer(remote.tree.id, remote.spaceId), path: ["last_edited_time"], command: "set", args: runtime2.clock.now().getTime() }]);
+    const operations2 = titleChanged ? [{ pointer: pointer(remote.tree.id, remote.spaceId), path: ["properties", "title"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: titleRich2 } } }, { pointer: pointer(remote.tree.id, remote.spaceId), path: ["last_edited_time"], command: "set", args: runtime2.clock.now().getTime() }] : [];
     const outputTree2 = { ...remote.tree, block: { ...remote.tree.block, properties: { ...object4(remote.tree.block["properties"]), title: titleRich2 } } };
-    return { ...notionDocument(remote.tree.id, outputTree2, mentions, emailMentions, remote.comments), wroteRemote: titleChanged };
+    return finish(outputTree2, operations2);
   }
   if (baseMarkdown !== void 0) {
     const localChanged = baseMarkdown !== targetMarkdown;
     const remoteChanged = baseMarkdown !== currentMarkdown;
-    if (!localChanged && remoteChanged) return { ...observed, wroteRemote: false };
+    if (!localChanged && remoteChanged) return finish(remote.tree);
     if (localChanged && remoteChanged && targetMarkdown !== currentMarkdown && !fieldMerged) throw new WireMergeConflict("Markdown and Notion changed since last sync");
-    if (localChanged && remoteChanged && targetMarkdown === currentMarkdown) return { ...observed, wroteRemote: false };
+    if (localChanged && remoteChanged && targetMarkdown === currentMarkdown) return finish(remote.tree);
   }
   const localBody = mentions === void 0 ? split.body : hydrateUserMentions(split.body, mentions);
   const localBlocks = parseNotionMarkdown(localBody);
@@ -22947,9 +22963,8 @@ ${split.body}`;
   const operations = [...diffResult.operations];
   const titleRich = split.title === "" ? object4(remote.tree.block["properties"])["title"] : titleRichText(split.title);
   if (split.title !== "" && compact(object4(remote.tree.block["properties"])["title"]) !== compact(titleRich)) operations.unshift({ pointer: pointer(remote.tree.id, remote.spaceId), path: ["properties", "title"], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: titleRich } } });
-  await save(operations);
   const outputTree = { id: remote.tree.id, block: { ...remote.tree.block, properties: { ...object4(remote.tree.block["properties"]), title: titleRich } }, children: localTree(localBlocks).map((node, index) => outputNode(node, remote.tree.children[index], remote.tree.id, remote, ambient.currentTime)) };
-  return { ...notionDocument(remote.tree.id, outputTree, mentions, emailMentions, remote.comments), wroteRemote: operations.length > 0 };
+  return finish(outputTree, operations);
 }
 
 // ../provider-notion/src/notion.ts

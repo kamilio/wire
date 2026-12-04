@@ -144,7 +144,7 @@ export function createExecutableRoot(environment: NodeEnvironment, currentDirect
       return notionService.matches(target) ? previewNotionDocument(runtime, url, notionService.parse(target), pdfMarkdown) : baseWire.view(url);
     },
     downloadSource: async (url: string, path: string) => { activeConfigurationPath = path; return baseWire.downloadSource(url, path); },
-    sync: async (value: string, path: string) => { activeConfigurationPath = operationPath(value, path); return baseWire.sync(value, path); },
+    sync: async (...args: Parameters<typeof baseWire.sync>) => { activeConfigurationPath = operationPath(args[0], args[1]); return baseWire.sync(...args); },
     download: async (value: string, path: string) => { activeConfigurationPath = operationPath(value, path); return baseWire.download(value, path); },
     detach: async (value: string, path: string) => { activeConfigurationPath = operationPath(value, path); return baseWire.detach(value, path); },
     unlink: async (value: string, path: string) => { activeConfigurationPath = operationPath(value, path); return baseWire.unlink(value, path); },

@@ -41,7 +41,7 @@ export declare const asanaProjectService: Readonly<{
         title: string;
         markdown: string;
         data: JsonValue;
-    }>) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string): Promise<import("wire-core").SynchronizedDocument>;
-    upload?(input: RuntimeCapabilities, markdown: string, markdownPath: string): Promise<import("wire-core").UploadedDocument>;
+    }>) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string, icon?: string): Promise<import("wire-core").SynchronizedDocument>;
+    upload?(input: RuntimeCapabilities, markdown: string, markdownPath: string, icon?: string): Promise<import("wire-core").UploadedDocument>;
 }>;
 //# sourceMappingURL=asana-project.d.ts.map

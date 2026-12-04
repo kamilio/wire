@@ -80,8 +80,8 @@ export type Service<FetchInput = never> = Readonly<{
   download?(input: FetchInput, url: string, source: Source, write: DownloadWriter, addMarkdown?: AddMarkdown, directory?: string): Promise<DownloadedDocument | null>;
   /** Pure combination of local drafts. A thrown error leaves both saved sides for resolution. */
   mergeDrafts?(base: string, editor: string, shell: string): string;
-  synchronize?(input: FetchInput, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string, observeRemote?: (remote: FetchedDocument) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string): Promise<SynchronizedDocument>;
-  upload?(input: FetchInput, markdown: string, markdownPath: string): Promise<UploadedDocument>;
+  synchronize?(input: FetchInput, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string, observeRemote?: (remote: FetchedDocument) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string, icon?: string): Promise<SynchronizedDocument>;
+  upload?(input: FetchInput, markdown: string, markdownPath: string, icon?: string): Promise<UploadedDocument>;
 }>;
 
 export type ServiceCatalog<FetchInput = never> = readonly Service<FetchInput>[];

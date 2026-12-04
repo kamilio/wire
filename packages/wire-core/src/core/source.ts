@@ -61,6 +61,7 @@ export function synchronizeSource<FetchInput>(
   observeRemote?: (remote: FetchedDocument) => void | Promise<void>,
   requireConditionalWrite?: boolean,
   expectedFile?: string,
+  icon?: string,
 ): Promise<SynchronizedDocument> {
   plainMarkdown(markdown);
   const url = new URL(value);
@@ -69,7 +70,7 @@ export function synchronizeSource<FetchInput>(
   // Only an explicitly opted-in owner uses raw file bytes for its final local
   // comparison. Normal providers only receive the clean Markdown payload.
   const ownedFile = service.owner && service.supportsEditorReceipts === true && source.service === "google-docs" && source.type === "document" ? expectedFile : undefined;
-  return service.synchronize === undefined ? service.fetch(input, value, source) : service.synchronize(input, value, source, base, markdown, markdownPath, observeRemote, requireConditionalWrite, ownedFile);
+  return service.synchronize === undefined ? service.fetch(input, value, source) : service.synchronize(input, value, source, base, markdown, markdownPath, observeRemote, requireConditionalWrite, ownedFile, icon);
 }
 
 export function uploadSource<FetchInput>(
@@ -77,6 +78,7 @@ export function uploadSource<FetchInput>(
   catalog: ServiceCatalog<FetchInput>,
   markdown: string,
   markdownPath: string,
+  icon?: string,
 ): Promise<UploadedDocument> {
   plainMarkdown(markdown);
   const header = /^(?:\uFEFF)?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown)?.[1];
@@ -85,7 +87,7 @@ export function uploadSource<FetchInput>(
   }
   const service = catalog.find((item) => item.name === "notion" && item.upload !== undefined);
   if (service === undefined || service.upload === undefined) throw new Error("No Notion upload service configured");
-  return service.upload(input, markdown, markdownPath);
+  return service.upload(input, markdown, markdownPath, icon);
 }
 
 /** Concurrent changes that the provider cannot combine without a user decision. */

@@ -99,6 +99,54 @@ function notionRuntime(page, submitted) {
   };
 }
 
+test("Notion previews preserve page icons in JSON metadata", async () => {
+  const page = remoteTree("Body");
+  const url = `https://www.notion.so/${notionSource.identifier}`;
+  for (const icon of ["🔥", "https://example.com/icon.png?size=32", "notion://custom_emoji/space/emoji"]) {
+    page.block.format = { page_icon: icon };
+    const preview = await previewNotionDocument(notionRuntime(page, []), url, notionSource, pdfMarkdown);
+    assert.equal(preview.data.icon, icon);
+    assert.equal(preview.markdown.includes(icon), false);
+  }
+  delete page.block.format;
+  assert.equal((await fetchNotionDocument(notionRuntime(page, []), url, notionSource)).data.icon, undefined);
+});
+
+test("Notion upload sets the icon on the new page block", async () => {
+  const submitted = [];
+  const icon = "notion://custom_emoji/space/emoji";
+  const result = await notionService.upload(notionRuntime(remoteTree(""), submitted), "# New page\n\nBody", "/workspace/page.md", icon);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0][0].args.type, "page");
+  assert.deepEqual(submitted[0][1], {
+    pointer: submitted[0][0].pointer,
+    path: ["format", "page_icon"], command: "set", args: icon,
+  });
+  assert.equal(result.data.icon, icon);
+});
+
+test("Notion sync sets only page_icon and preserves it when omitted", async () => {
+  const page = remoteTree("Old body", "Root");
+  const submitted = [];
+  const icon = "https://example.com/icon.png?size=32";
+  page.block.format = { page_icon: "🔥", page_full_width: true };
+  const runtime = notionRuntime(page, submitted);
+  const url = `https://www.notion.so/${notionSource.identifier}`;
+  const base = await fetchNotionDocument(runtime, url, notionSource);
+  const preserved = await synchronizeNotionDocument(runtime, url, notionSource, base.data, base.markdown.replace("Old body", "New body"), "/workspace/page.md");
+  assert.equal(preserved.data.icon, "🔥");
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].some(op => op.pointer.id === page.id && op.path[0] === "format"), false);
+  const updated = await synchronizeNotionDocument(runtime, url, notionSource, base.data, base.markdown, "/workspace/page.md", undefined, false, undefined, icon);
+  assert.equal(updated.data.icon, icon);
+  assert.deepEqual(submitted[1], [{
+    pointer: { table: "block", id: page.id, spaceId: "space" },
+    path: ["format", "page_icon"], command: "set", args: icon,
+  }]);
+  await synchronizeNotionDocument(runtime, url, notionSource, base.data, base.markdown, "/workspace/page.md", undefined, false, undefined, "🔥");
+  assert.equal(submitted.length, 2);
+});
+
 test("org sharing grants workspace view only and preserves existing grants on repeat", async () => {
   const page = remoteTree("");
   const owner = { type: "user_permission", user_id: "owner", role: "editor" };

@@ -77,7 +77,7 @@ export type Wire = Readonly<{
   create(url: string, path: string): Promise<WireResult>;
   view(url: string): Promise<FetchedDocument>;
   downloadSource(url: string, path: string): Promise<WireResult>;
-  sync(value: string, path: string, shareOrg?: (id: string) => Promise<string>): Promise<WireResult>;
+  sync(value: string, path: string, shareOrg?: (id: string) => Promise<string>, icon?: string): Promise<WireResult>;
   download(value: string, path: string): Promise<WireResult>;
   detach(value: string, path: string): Promise<WireResult>;
   unlink(value: string, path: string): Promise<WireResult>;
@@ -465,7 +465,7 @@ export function composeWire<FetchInput>(dependencies: WireDependencies<FetchInpu
     return registry.get(value);
   };
 
-  const syncInner = async (value: string, path: string, shareOrg: boolean): Promise<WireResult> => {
+  const syncInner = async (value: string, path: string, shareOrg: boolean, icon?: string): Promise<WireResult> => {
     const candidatePath = resolve(path, value);
     const root = await wireRoot(dependencies, await dependencies.filesystem.exists(candidatePath) ? candidatePath : path);
     const registry = await dependencies.workspace.openRegistry(root, dependencies.home);
@@ -475,7 +475,7 @@ export function composeWire<FetchInput>(dependencies: WireDependencies<FetchInpu
       if (durable(registry)) await requireHistoryVolume(join(root, "history"), dirname(candidatePath));
       const markdown = durable(registry) ? await working(candidatePath) : await dependencies.filesystem.readText(candidatePath);
       if (markdown === null) throw new Error("Cannot upload a missing Markdown file.");
-      const uploaded = await uploadSource(dependencies.fetchInput, dependencies.catalog, plainMarkdown(markdown), candidatePath);
+      const uploaded = await uploadSource(dependencies.fetchInput, dependencies.catalog, plainMarkdown(markdown), candidatePath, icon);
       const source = parseSourceUrl(uploaded.url, dependencies.catalog);
       return locked(root, registry, sourceLock(source), async () => store(uploaded.url, dirname(candidatePath), uploaded, markdown, "uploaded", candidatePath, undefined, uploaded.markdown, await restore(root, registry, source)));
     }
@@ -483,6 +483,7 @@ export function composeWire<FetchInput>(dependencies: WireDependencies<FetchInpu
     const outputPath = join(dirname(root), primaryLink(resource).path);
     const outputDirectory = dirname(outputPath);
     const source = legacyDefaultTab(resource, dependencies.catalog) ?? parseSourceUrl(resource.urls[0]!, dependencies.catalog);
+    if (icon !== undefined && source.service !== "notion") throw new Error("--icon is only supported for Notion pages");
     if (shareOrg && source.service !== "notion") throw new Error("--share-org is only supported for Notion pages");
     await owner(registry, source, resource.urls[0]!);
     const history = await restore(root, registry, source, outputPath);
@@ -566,7 +567,7 @@ export function composeWire<FetchInput>(dependencies: WireDependencies<FetchInpu
         observed.remote = remote;
         observations = observations.then(async () => { if (history) { await history.observe(remote); await history.save(); } });
         return observations;
-      }, strict, raw);
+      }, strict, raw, icon);
       await observations;
     } catch (error) {
       await observations;
@@ -594,8 +595,8 @@ export function composeWire<FetchInput>(dependencies: WireDependencies<FetchInpu
     const key = !ids.length && await dependencies.filesystem.exists(candidate) ? "path:" + dependencies.workspace.relativePath(candidate, root) : sourceLock(parseSourceUrl((await resolveResource(registry, value, root, path)).urls[0]!, dependencies.catalog));
     return locked(root, registry, key, fn);
   };
-  const sync: Wire["sync"] = (value, path, shareOrg) => underResourceLock(value, path, async () => {
-    const result = await syncInner(value, path, shareOrg !== undefined);
+  const sync: Wire["sync"] = (value, path, shareOrg, icon) => underResourceLock(value, path, async () => {
+    const result = await syncInner(value, path, shareOrg !== undefined, icon);
     if (shareOrg) await shareOrg(parseSourceUrl(result.summary.remote, dependencies.catalog).identifier);
     return result;
   });

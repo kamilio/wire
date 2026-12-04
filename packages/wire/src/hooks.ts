@@ -201,7 +201,7 @@ export function withWireHooks(wire: Wire, options: WireHookOptions): Wire {
     ...wire,
     attach: async (url, path, editorReceipts) => runSingleResultHooks(options, "attach", await wire.attach(url, path, editorReceipts)),
     create: async (url, path) => runSingleResultHooks(options, "attach", await wire.create(url, path)),
-    sync: async (value, path) => runSingleResultHooks(options, "sync", await wire.sync(value, path)),
+    sync: async (...args) => runSingleResultHooks(options, "sync", await wire.sync(...args)),
     downloadSource: async (url, path) => runSingleResultHooks(options, "download", await wire.downloadSource(url, path), false),
     download: async (value, path) => runSingleResultHooks(options, "download", await wire.download(value, path)),
     detach: async (value, path) => runSingleResultHooks(options, "detach", await wire.detach(value, path)),

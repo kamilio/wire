@@ -87,11 +87,21 @@ for (const [name, args, expected] of cliCases) {
   });
 }
 
+test("CLI sync accepts Notion icon values and rejects a blank icon", async () => {
+  const custom = "notion://custom_emoji/space/emoji";
+  for (const args of [["--icon", "🔥"], [`--icon=${custom}`]]) {
+    const execution = await execFileAsync(process.execPath, [fixture, "sync", "notion:page-1", ...args, "--output", "json"]);
+    assert.deepEqual(JSON.parse(execution.stdout), downloadedResultJson);
+  }
+  await assert.rejects(execFileAsync(process.execPath, [fixture, "sync", "notion:page-1", "--icon", " "]), error =>
+    /--icon requires a non-empty value/.test(error.stdout));
+});
+
 test("CLI help renders the URL attach command without a blank command name", async () => {
   const execution = await execFileAsync(process.execPath, [fixture, "--help"], { env: { ...process.env, NO_COLOR: "1" } });
   assert.match(execution.stdout, /attach <url> \[--editor-receipts\]\s+Track a source URL as local Markdown\. Shorthand: wire <url>\./);
   assert.match(execution.stdout, /preview <url> \[--comments\]\s+Preview a source URL without writing files\./);
-  assert.match(execution.stdout, /sync <resource> \[--comments\] \[--share-org\]\s+Sync a tracked resource or upload a new Markdown file to Notion\./);
+  assert.match(execution.stdout, /sync <resource> \[--comments\] \[--share-org\] \[--icon <value>\]\s+Sync a tracked resource or upload a new Markdown file to Notion\./);
   assert.match(execution.stdout, /download <url>\s+Download a source URL as local Markdown without tracking it\./);
   assert.match(execution.stdout, /detach <resource>\s+Download one registered resource and stop tracking it\./);
   assert.match(execution.stdout, /watch <file>\s+Continuously sync a registered Markdown file\./);
@@ -174,7 +184,7 @@ test("CLI help command renders root and command help", async () => {
 test("CLI command help ignores valid debug modes before command paths", async () => {
   for (const args of [["--debug=raw", "help", "sync"], ["--debug", "raw", "sync", "--help"], ["sync", "--debug=raw", "help"]]) {
     const sync = await execFileAsync(process.execPath, [fixture, ...args], { env: { ...process.env, NO_COLOR: "1" } });
-    assert.match(sync.stdout, /(?:^sync (?:-|—) Sync a tracked resource or upload a new Markdown file to Notion\.|sync <resource> \[--comments\] \[--share-org\]\s+Sync a tracked resource or upload a new Markdown file to Notion\.)/m);
+    assert.match(sync.stdout, /(?:^sync (?:-|—) Sync a tracked resource or upload a new Markdown file to Notion\.|sync <resource> \[--comments\] \[--share-org\] \[--icon <value>\]\s+Sync a tracked resource or upload a new Markdown file to Notion\.)/m);
     assert.match(sync.stdout, /(?:Usage: wire sync \[OPTIONS\] <resource>|Usage: wire \[command\] \[OPTIONS\])/);
     assert.doesNotMatch(sync.stdout, /Expected source URL or command|Unknown command|Use --debug/);
     assert.equal(sync.stderr, "");
@@ -1839,6 +1849,48 @@ test("executable uses only the provided process environment", async (t) => {
   t.after(async () => rm(root, { recursive: true, force: true }));
   assert.throws(() => createExecutableRoot({}, nested), /Missing required environment variable: HOME/);
   assert.equal(createExecutableRoot({ HOME: "/home" }, nested).name, "");
+});
+
+test("executable sets an icon on Notion upload and tracked sync", async (t) => {
+  const home = join(testRoot, "notion-icon");
+  const file = join(home, "Page.md");
+  const authDirectory = join(home, ".wire", "auth");
+  await mkdir(authDirectory, { recursive: true });
+  await writeFile(join(authDirectory, "notion_cookies.txt"), ".notion.so\tTRUE\t/\tTRUE\t0\tnotion_user_id\tuser\n");
+  await writeFile(file, "# Page\n");
+  t.after(async () => rm(home, { recursive: true, force: true }));
+
+  let page;
+  const operations = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    const endpoint = String(url).split("/api/v3/")[1];
+    if (endpoint === undefined) return Response.json({});
+    if (endpoint === "getSpaces") return Response.json({ user: { space_view: { view: { spaceId: "space" } } } });
+    if (endpoint === "getRecordValues") return Response.json({ results: [{ value: page }] });
+    if (endpoint === "getActivityLog") return Response.json({ recordMap: {}, activityIds: [] });
+    assert.equal(endpoint, "saveTransactionsFanout");
+    for (const op of JSON.parse(init.body).transactions[0].operations) {
+      operations.push(op);
+      if (op.path.length === 0 && op.args.type === "page") page = op.args;
+      else if (op.path.join(".") === "format.page_icon") page.format = { ...page.format, page_icon: op.args };
+    }
+    return Response.json({ ok: true });
+  });
+
+  const executable = createExecutableRoot({ HOME: home }, home);
+  const sync = executable.children.find(command => command.name === "sync");
+  const preview = executable.children.find(command => command.name === "preview");
+  const upload = await sync.handler(context({ resource: file, icon: "🔥" }));
+  assert.equal(page.format?.page_icon, "🔥", JSON.stringify(operations));
+
+  const icon = "notion://custom_emoji/space/emoji";
+  await sync.handler(context({ resource: file, icon }));
+  assert.equal(page.format.page_icon, icon);
+
+  const writes = operations.length;
+  await sync.handler(context({ resource: file }));
+  assert.equal(operations.length, writes);
+  assert.equal((await preview.handler(context({ url: upload.summary.remote }))).data.icon, icon);
 });
 
 test("executable discovers repository cookies from op_secrets without an environment variable", async (t) => {

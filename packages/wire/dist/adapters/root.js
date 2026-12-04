@@ -131,6 +131,8 @@ function watchSessionJson(value) {
 }
 function wireUserErrorMessage(message) {
     return /^Unsupported source URL: /.test(message)
+        || message === "--icon is only supported for Notion pages"
+        || message === "--icon is only supported for Notion page blocks"
         || /^Wire workspace already initialized with (sqlite|files) registry at .+\. Existing registries are not overwritten\.$/.test(message)
         || /^Resource path is not registered: /.test(message)
         || /^Resource (path |identifier |URL )?not found: /.test(message)
@@ -451,13 +453,16 @@ export function createRoot(wire, currentDirectory, auth, readInput, options = { 
         description: notion ? "Sync a tracked resource or upload a new Markdown file to Notion." : "Two-way sync one registered resource.",
         positional: ["resource"],
         params: S.Object({ resource: S.String({ description: "Registered resource URL, resource ID, or Markdown path." }), comments,
-            ...(notion && { "share-org": S.Optional(S.Boolean({ description: "After a successful Notion sync or upload, give workspace members view access." })) }),
+            ...(notion && { "share-org": S.Optional(S.Boolean({ description: "After a successful Notion sync or upload, give workspace members view access." })),
+                icon: S.Optional(S.String({ description: "Set the Notion page icon to an emoji, image URL, or Notion custom emoji URI." })) }),
         }),
         handler: ({ params }) => userFacing(async () => {
             const threads = params.comments ? await readComments((await wire.showResource(params.resource, currentDirectory)).urls[0]) : undefined;
+            if (params["icon"] !== undefined && !params["icon"].trim())
+                throw new UserError("--icon requires a non-empty value");
             if (params["share-org"] && !options.shareNotionWithOrg)
                 throw new UserError("Notion workspace sharing is unavailable");
-            const result = await wire.sync(params.resource, currentDirectory, params["share-org"] ? options.shareNotionWithOrg : undefined);
+            const result = await wire.sync(params.resource, currentDirectory, params["share-org"] ? options.shareNotionWithOrg : undefined, params["icon"]);
             return threads ? { ...result, comments: threads } : result;
         }),
         render: {

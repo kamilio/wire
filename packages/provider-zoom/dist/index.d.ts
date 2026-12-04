@@ -43,8 +43,8 @@ export declare const zoomProvider: Readonly<{
             title: string;
             markdown: string;
             data: import("wire-core").JsonValue;
-        }>) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string): Promise<import("wire-core").SynchronizedDocument>;
-        upload?(input: import("wire-core").RuntimeCapabilities, markdown: string, markdownPath: string): Promise<import("wire-core").UploadedDocument>;
+        }>) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string, icon?: string): Promise<import("wire-core").SynchronizedDocument>;
+        upload?(input: import("wire-core").RuntimeCapabilities, markdown: string, markdownPath: string, icon?: string): Promise<import("wire-core").UploadedDocument>;
     }>];
 }>;
 //# sourceMappingURL=index.d.ts.map

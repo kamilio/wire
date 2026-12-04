@@ -299,6 +299,7 @@ test("sync shares only a successfully uploaded or synced Notion page", async () 
   const slack = await wire.attach("https://slack.test/thread", home);
   const before = fetched;
   await assert.rejects(wire.sync(slack.path, home, share), /only supported for Notion/);
+  await assert.rejects(wire.sync(slack.path, home, undefined, "🔥"), /--icon is only supported for Notion pages/);
   assert.equal(fetched, before);
   await assert.rejects(wire.sync("missing.md", home, share));
   assert.deepEqual(shared, ["new", "new"]);

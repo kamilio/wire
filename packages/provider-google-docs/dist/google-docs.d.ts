@@ -48,7 +48,7 @@ export declare const googleDocsService: Readonly<{
         title: string;
         markdown: string;
         data: JsonValue;
-    }>) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string): Promise<SynchronizedDocument>;
-    upload?(input: RuntimeCapabilities, markdown: string, markdownPath: string): Promise<import("wire-core").UploadedDocument>;
+    }>) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string, icon?: string): Promise<SynchronizedDocument>;
+    upload?(input: RuntimeCapabilities, markdown: string, markdownPath: string, icon?: string): Promise<import("wire-core").UploadedDocument>;
 }>;
 //# sourceMappingURL=google-docs.d.ts.map

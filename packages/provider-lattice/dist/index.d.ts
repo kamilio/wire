@@ -41,8 +41,8 @@ export declare const latticeService: Readonly<{
         title: string;
         markdown: string;
         data: import("wire-core").JsonValue;
-    }>) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string): Promise<import("wire-core").SynchronizedDocument>;
-    upload?(input: RuntimeCapabilities, markdown: string, markdownPath: string): Promise<import("wire-core").UploadedDocument>;
+    }>) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string, icon?: string): Promise<import("wire-core").SynchronizedDocument>;
+    upload?(input: RuntimeCapabilities, markdown: string, markdownPath: string, icon?: string): Promise<import("wire-core").UploadedDocument>;
 }>;
 export declare const latticeProvider: Readonly<{
     services: readonly [Readonly<{
@@ -86,8 +86,8 @@ export declare const latticeProvider: Readonly<{
             title: string;
             markdown: string;
             data: import("wire-core").JsonValue;
-        }>) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string): Promise<import("wire-core").SynchronizedDocument>;
-        upload?(input: RuntimeCapabilities, markdown: string, markdownPath: string): Promise<import("wire-core").UploadedDocument>;
+        }>) => void | Promise<void>, requireConditionalWrite?: boolean, expectedFile?: string, icon?: string): Promise<import("wire-core").SynchronizedDocument>;
+        upload?(input: RuntimeCapabilities, markdown: string, markdownPath: string, icon?: string): Promise<import("wire-core").UploadedDocument>;
     }>];
 }>;
 //# sourceMappingURL=index.d.ts.map
