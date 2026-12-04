@@ -53,6 +53,7 @@ type WirePresentation = Readonly<{
 }>;
 export declare const wirePresentation: WirePresentation;
 type AsanaExplorer = {
+    api?(method: string, path: string, data?: JsonObject): Promise<JsonObject>;
     lookup?(query: string): Promise<readonly JsonObject[]>;
     projects(): ReturnType<typeof listAsanaProjects>;
     project(project: string): ReturnType<typeof showAsanaProject>;

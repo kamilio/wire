@@ -1,5 +1,6 @@
 import { asanaProjectService } from "./asana-project.js";
 import { asanaTaskService } from "./asana-task.js";
+export { asanaApi } from "./asana-http.js";
 
 export { asanaProjectService } from "./asana-project.js";
 export { moveAsanaTask, showAsanaProject } from "./asana-sections.js";

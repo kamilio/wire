@@ -1,3 +1,4 @@
+export { asanaApi } from "./asana-http.js";
 export { asanaProjectService } from "./asana-project.js";
 export { moveAsanaTask, showAsanaProject } from "./asana-sections.js";
 export { listAsanaProjects, listAsanaTasks, lookupAsanaUsers } from "./asana-explore.js";

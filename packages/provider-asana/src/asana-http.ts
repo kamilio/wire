@@ -16,11 +16,11 @@ function asanaAuthError(): Error {
   return new Error("Asana authentication is missing or expired. Run `wire asana login` once; other commands reuse saved cookies.");
 }
 
-export async function request(runtime: RuntimeCapabilities, method: string, path: string, parameters?: Readonly<Record<string, string>>, data?: JsonObject): Promise<JsonObject> {
+export async function request(runtime: RuntimeCapabilities, method: string, path: string, parameters?: Readonly<Record<string, string>>, data?: JsonObject, includeResponse = false): Promise<JsonObject> {
   const url = new URL(`https://app.asana.com/api/1.0${path}`);
   if (parameters !== undefined) for (const [name, value] of Object.entries(parameters)) url.searchParams.set(name, value);
   let token: string | undefined;
-  if (method !== "GET") {
+  if (method !== "GET" || includeResponse) {
     token = runtime.configuration?.getOptional?.("ASANA_ACCESS_TOKEN");
     if (!token) {
       const tokenFile = runtime.configuration?.getOptional?.("ASANA_TOKEN_FILE");
@@ -48,12 +48,21 @@ export async function request(runtime: RuntimeCapabilities, method: string, path
     },
     ...(data === undefined ? {} : { body: JSON.stringify({ data }) }),
   });
+  if (includeResponse) return { status: response.status, retry_after: response.headers.get("retry-after"), body: response.status === 204 ? null : await response.json() as JsonObject };
   if (response.status === 401) {
     if (method === "GET") throw asanaAuthError();
     throw new Error(`${method} ${path} failed: 401 ${token ? "Asana rejected ASANA_ACCESS_TOKEN." : "Set ASANA_ACCESS_TOKEN to an Asana personal access token for writes."}`);
   }
   if (!response.ok) throw new Error(`${method} ${path} failed: ${response.status} ${await response.text()}`);
   return await response.json() as JsonObject;
+}
+
+export async function asanaApi(runtime: RuntimeCapabilities, method: string, path: string, data?: JsonObject): Promise<JsonObject> {
+  if (!["GET", "POST", "PUT", "DELETE"].includes(method)) throw new Error("Expected GET, POST, PUT or DELETE.");
+  const url = new URL(`https://app.asana.com/api/1.0${path}`);
+  if (!path.startsWith("/") || url.origin !== "https://app.asana.com" || !url.pathname.startsWith("/api/1.0/") || url.hash) throw new Error("Expected an Asana API path beginning with /.");
+  if (method === "GET" && data !== undefined) throw new Error("Use query parameters in the path for GET requests.");
+  return request(runtime, method, path, undefined, data, true);
 }
 
 export async function paginate(runtime: RuntimeCapabilities, path: string, parameters: Readonly<Record<string, string>>): Promise<readonly JsonObject[]> {

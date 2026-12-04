@@ -572,6 +572,16 @@ export function createRoot(wire, currentDirectory, auth, readInput, options = { 
         const depend = writes?.depend;
         if (service === "asana" && asana !== undefined)
             return defineGroup({ ...group, description: "Browse Asana projects, edit tasks and comments, and manage login.", children: [...group.children, ...users,
+                    ...(asana.api ? [defineCommand({
+                            name: "api", description: "Call an Asana API path with the configured write identity. Returns HTTP status, body and retry_after, including non-2xx responses.", positional: ["method", "path"],
+                            params: S.Object({ method: S.Enum(["GET", "POST", "PUT", "DELETE"]), path: S.String(), data: S.Optional(S.Json()) }),
+                            handler: ({ params }) => userFacing(async () => {
+                                if (params.data !== undefined && (!params.data || typeof params.data !== "object" || Array.isArray(params.data)))
+                                    throw new UserError("--data requires a JSON object.");
+                                return asana.api(params.method, params.path, params.data);
+                            }),
+                            render: render((response) => JSON.stringify(response, null, 2)),
+                        })] : []),
                     defineGroup({ name: "projects", description: "Browse projects.", children: [defineCommand({
                                 name: "list", description: "List active projects by workspace and team.", params: S.Object({}),
                                 handler: () => userFacing(() => asana.projects()),

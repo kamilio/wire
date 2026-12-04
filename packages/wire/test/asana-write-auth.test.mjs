@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { editAsanaTask, listAsanaTasks } from "provider-asana";
+import { asanaApi, editAsanaTask, listAsanaTasks } from "provider-asana";
 import { createExecutableRoot } from "../dist/executable.js";
 
 test("Asana creation inherits home credentials and allows workspace overrides", async (t) => {
@@ -84,4 +84,21 @@ test("cookie write rejection recommends a token, invalid tokens never fall back 
     await assert.rejects(editAsanaTask(runtime, "1", { name: "Changed" }), token ? /Asana rejected ASANA_ACCESS_TOKEN/ : /Set ASANA_ACCESS_TOKEN/);
     assert.equal(calls, 1);
   }
+});
+
+test("raw API preserves event cursor resets and uses the write identity for reads", async () => {
+  let calls=0;
+  const runtime={ configuration:{getOptional:key=>key==="ASANA_ACCESS_TOKEN"?"fixture":undefined}, cookies:{loadSaved:async()=>{throw new Error("must not fall back to cookies")}}, http:{request:async(url,init)=>{
+    calls++;
+    assert.equal(url.origin,"https://app.asana.com");
+    assert.equal(init.headers.Authorization,"Bearer fixture");
+    if(init.method==="GET") {assert.equal(url.searchParams.get("resource"),"123");return Response.json({sync:"cursor",errors:[{message:"new cursor"}]},{status:412});}
+    assert.deepEqual(JSON.parse(init.body),{data:{name:"Task"}});
+    return Response.json({data:{gid:"1"}},{status:201});
+  }}};
+  for(const path of ["../users/me","/../../users/me","/tasks/1#fragment"])await assert.rejects(asanaApi(runtime,"GET",path),/Asana API path/);
+  await assert.rejects(asanaApi(runtime,"GET","/tasks",{}),/query parameters/);
+  assert.equal(calls,0);
+  assert.deepEqual(await asanaApi(runtime,"GET","/events?resource=123"),{status:412,retry_after:null,body:{sync:"cursor",errors:[{message:"new cursor"}]}});
+  assert.equal((await asanaApi(runtime,"POST","/tasks",{name:"Task"})).status,201);
 });
