@@ -17125,11 +17125,11 @@ async function asanaHttp(runtime2, url, init) {
 function asanaAuthError() {
   return new Error("Asana authentication is missing or expired. Run `wire asana login` once; other commands reuse saved cookies.");
 }
-async function request(runtime2, method, path, parameters, data) {
+async function request(runtime2, method, path, parameters, data, includeResponse = false) {
   const url = new URL(`https://app.asana.com/api/1.0${path}`);
   if (parameters !== void 0) for (const [name, value] of Object.entries(parameters)) url.searchParams.set(name, value);
   let token;
-  if (method !== "GET") {
+  if (method !== "GET" || includeResponse) {
     token = runtime2.configuration?.getOptional?.("ASANA_ACCESS_TOKEN");
     if (!token) {
       const tokenFile = runtime2.configuration?.getOptional?.("ASANA_TOKEN_FILE");
@@ -17157,6 +17157,7 @@ async function request(runtime2, method, path, parameters, data) {
     },
     ...data === void 0 ? {} : { body: JSON.stringify({ data }) }
   });
+  if (includeResponse) return { status: response.status, retry_after: response.headers.get("retry-after"), body: response.status === 204 ? null : await response.json() };
   if (response.status === 401) {
     if (method === "GET") throw asanaAuthError();
     throw new Error(`${method} ${path} failed: 401 ${token ? "Asana rejected ASANA_ACCESS_TOKEN." : "Set ASANA_ACCESS_TOKEN to an Asana personal access token for writes."}`);
@@ -18829,7 +18830,7 @@ async function asana(runtime2, path, parameters) {
 }
 async function fetchTask(runtime2, identifier2) {
   return object2((await asana(runtime2, `/tasks/${identifier2}`, {
-    opt_fields: "gid,name,notes,html_notes,completed,completed_at,created_at,modified_at,due_on,due_at,permalink_url,assignee,assignee.name,assignee.email,dependencies,memberships.project.gid,memberships.project.name,memberships.section.name,projects.name,tags.name,start_on,start_at,resource_subtype,approval_status,custom_type.name,custom_type_status_option.name,custom_fields.name,custom_fields.resource_subtype,custom_fields.display_value,custom_fields.is_value_read_only,custom_fields.enabled,custom_fields.enum_options.name,custom_fields.enum_options.enabled,custom_fields.text_value,custom_fields.html_text_value,custom_fields.number_value,custom_fields.enum_value.name,custom_fields.multi_enum_values.name,custom_fields.date_value,custom_fields.people_value.name,custom_fields.reference_value.name"
+    opt_fields: "gid,name,notes,html_notes,completed,completed_at,created_at,modified_at,due_on,due_at,permalink_url,assignee,assignee.name,assignee.email,assignee_status,assignee_section.name,parent.name,followers.name,followers.email,actual_time_minutes,num_subtasks,dependencies.name,dependents.name,memberships.project.gid,memberships.project.name,memberships.section.gid,memberships.section.name,projects.name,tags.name,start_on,start_at,resource_subtype,approval_status,custom_type.name,custom_type_status_option.name,custom_fields.name,custom_fields.resource_subtype,custom_fields.display_value,custom_fields.is_value_read_only,custom_fields.enabled,custom_fields.enum_options.name,custom_fields.enum_options.enabled,custom_fields.text_value,custom_fields.html_text_value,custom_fields.number_value,custom_fields.enum_value.name,custom_fields.multi_enum_values.name,custom_fields.date_value,custom_fields.people_value.name,custom_fields.reference_value.name"
   }))["data"]);
 }
 async function fetchStories(runtime2, identifier2) {
@@ -18913,7 +18914,7 @@ ${body2}`);
   if (comments.length) lines.push("", "## Comments", "", comments.join("\n\n"));
   if (activity.length) lines.push("", "## Activity", "", ...activity);
   return Object.freeze({ title: task["name"], markdown: `${lines.join("\n").trimEnd()}
-`, data: { task: { ...task, body_markdown: bodyMarkdown }, stories: storyData } });
+`, data: { task: { ...task, body_markdown: bodyMarkdown, ...fields ? { custom_fields: fields.map((field) => field["resource_subtype"] === "text" ? { ...field, body_markdown: field["html_text_value"] ? asanaMarkdown(field["html_text_value"]) : field["text_value"] ?? "" } : field) } : {} }, stories: storyData } });
 }
 
 // ../provider-asana/src/index.ts
