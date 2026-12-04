@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import { WireMergeConflict } from "wire-core";
 
 import {
@@ -1250,4 +1251,136 @@ test("Notion directory downloads materialize HTML inside child pages", async () 
   assert.equal(documents.size, 1);
   assert.match([...documents.values()][0], /file:\/\/\/workspace\/archive\/root-.*\/child-child\/index.assets\//);
   assert.deepEqual([...files.values()], ["<h1>Child chart</h1>"]);
+});
+
+function attachmentRuntime(types = ["file"]) {
+  const page = remoteTree("Body", "Attachments");
+  for (const [index, type] of types.entries()) page.children.push({
+    id: id(), children: [], block: { type, alive: true, file_ids: [`file-${index}`],
+      properties: { title: [["example [file].pdf"]], source: [[`attachment:00000000-0000-4000-8000-${String(index).padStart(12, "0")}:example.pdf`]], size: [["12"]] },
+      format: { block_width: 600 },
+    },
+  });
+  const submitted = [], files = new Map(), signed = [], downloads = [];
+  const runtime = notionRuntime(page, submitted), request = runtime.http.request;
+  const bytes = Uint8Array.from([37, 80, 68, 70, 45, 49, 46, 55, 0, 128, 255, 10]);
+  runtime.filesystem = { ...runtime.filesystem, exists: async path => files.has(path),
+    readBytes: async path => files.get(path), writeBytes: async (path, contents) => files.set(path, contents),
+  };
+  runtime.http.request = async (url, init) => {
+    if (String(url).endsWith("/getSignedFileUrls")) {
+      signed.push(JSON.parse(init.body));
+      return Response.json({ signedUrls: ["https://file.notion.so/example.pdf"] });
+    }
+    if (String(url) === "https://file.notion.so/example.pdf") {
+      downloads.push(init);
+      return new Response(bytes);
+    }
+    return request(url, init);
+  };
+  return { page, runtime, submitted, files, bytes, signed, downloads };
+}
+
+test("Notion attachments preview as links and download exact bytes without changing block metadata", async () => {
+  const { runtime, files, bytes, signed, downloads } = attachmentRuntime(["file", "pdf", "audio", "video", "image"]);
+  const fetched = await fetchNotionDocument(runtime, "https://www.notion.so/test", notionSource);
+  assert.equal(files.size, 0);
+  assert.equal(signed.length, 0);
+  assert.equal(fetched.data.attachments.length, 5);
+  assert.match(fetched.markdown, /\[example \\\[file\\\]\.pdf\]\(attachment:/);
+  const before = parseNotionMarkdown(body(fetched.markdown));
+  const local = await notionService.materialize(runtime, fetched, "/workspace/page.md");
+  assert.equal(files.size, 5, "same names from different sources must not overwrite each other");
+  for (const contents of files.values()) assert.deepEqual(contents, bytes);
+  assert.equal(downloads.every(init => init.headers.cookie.includes("token_v2=token") && init.redirect === "error"), true);
+  assert.equal(signed.every(body => body.urls[0].permissionRecord.table === "block" && body.urls[0].permissionRecord.spaceId === "space"), true);
+  assert.equal(local.data.attachment_assets.every(asset => local.markdown.includes(pathToFileURL(asset.path).href)), true);
+  const after = parseNotionMarkdown(body(local.markdown));
+  assert.deepEqual(after.filter(block => block.type !== "image"), before.filter(block => block.type !== "image"));
+  assert.equal(local.data.remote_markdown, fetched.markdown);
+  await notionService.materialize(runtime, fetched, "/workspace/page.md", local.data);
+  assert.equal(downloads.length, 5, "tracked files should be reused");
+  files.delete(local.data.attachment_assets[0].path);
+  await notionService.materialize(runtime, fetched, "/workspace/page.md", local.data);
+  assert.equal(downloads.length, 6, "missing files should be downloaded again");
+  files.set(local.data.attachment_assets[0].path, new Uint8Array([1, 2, 3]));
+  await assert.rejects(notionService.materialize(runtime, fetched, "/workspace/page.md"), /Local attachment edits exist/);
+  assert.deepEqual(files.get(local.data.attachment_assets[0].path), new Uint8Array([1, 2, 3]));
+});
+
+test("Notion attachment sync preserves remote files and ignores link examples inside code", async () => {
+  const { runtime, submitted, downloads } = attachmentRuntime();
+  const url = "https://www.notion.so/test";
+  const fetched = await fetchNotionDocument(runtime, url, notionSource);
+  const local = await notionService.materialize(runtime, fetched, "/workspace/page.md");
+  const unchanged = await synchronizeNotionDocument(runtime, url, notionSource, local.data, local.markdown, "/workspace/page.md");
+  assert.equal(unchanged.wroteRemote, false);
+  assert.equal(submitted.length, 0);
+  const edited = await synchronizeNotionDocument(runtime, url, notionSource, local.data, local.markdown.replace("Body", "Edited body"), "/workspace/page.md");
+  assert.equal(edited.wroteRemote, true);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].some(op => ["source", "file_ids"].some(key => op.path.includes(key))), false);
+  assert.match(edited.markdown, /file:\/\/\/workspace\/page.assets\//);
+  assert.equal(downloads.length, 1);
+  const link = fetched.markdown.split("\n").find(line => line.startsWith("[example"));
+  const code = { ...fetched, markdown: `${fetched.markdown}\n\n\x60\x60\x60\n${link}\n\x60\x60\x60` };
+  const withCode = await notionService.materialize(runtime, code, "/workspace/page.md", local.data);
+  assert.ok(withCode.markdown.endsWith(`\x60\x60\x60\n${link}\n\x60\x60\x60`));
+});
+
+test("Notion attachment downloads keep cookies off signed storage URLs and fail without writing on HTTP errors", async () => {
+  for (const status of [200, 403]) {
+    const { runtime, files, bytes } = attachmentRuntime();
+    const request = runtime.http.request;
+    runtime.http.request = async (url, init) => {
+      if (String(url).endsWith("/getSignedFileUrls")) return Response.json({ signedUrls: ["https://storage.example.com/example.pdf?signature=test"] });
+      if (String(url).startsWith("https://storage.example.com/")) {
+        assert.equal(new Headers(init.headers).has("cookie"), false);
+        return new Response(status === 200 ? bytes : "Denied", { status });
+      }
+      return request(url, init);
+    };
+    const fetched = await fetchNotionDocument(runtime, "https://www.notion.so/test", notionSource);
+    const promise = notionService.materialize(runtime, fetched, "/workspace/page.md");
+    if (status === 200) { await promise; assert.equal(files.size, 1); }
+    else { await assert.rejects(promise, /Notion attachment download failed: 403/); assert.equal(files.size, 0); }
+  }
+});
+
+test("Notion nested page exports download binary attachments alongside each page", async () => {
+  const { runtime, files, bytes } = attachmentRuntime();
+  const request = runtime.http.request;
+  const root = "34e199a9-a61f-8012-acf4-f79101bae370";
+  const records = {
+    [root]: { id: root, type: "page", properties: { title: [["Root"]] }, content: ["child"], space_id: "space" },
+    child: { id: "child", type: "page", properties: { title: [["Child"]] }, content: ["file"], space_id: "space" },
+    file: { id: "file", type: "file", properties: { title: [["../../" + "example".repeat(30) + ".pdf"]], source: [["attachment:00000000-0000-4000-8000-000000000000:example.pdf"]] }, space_id: "space" },
+  };
+  runtime.http.request = async (url, init) => {
+    if (!String(url).endsWith("/syncRecordValues")) return request(url, init);
+    const { requests } = JSON.parse(init.body);
+    return Response.json({ recordMap: { block: Object.fromEntries(requests.map(({ pointer }) => [pointer.id, { value: { value: records[pointer.id] } }])) } });
+  };
+  const documents = new Map();
+  await notionService.download(runtime, "https://www.notion.so/test", notionSource, async (path, contents) => documents.set(path, contents), undefined, "/workspace/archive");
+  assert.equal(documents.size, 1);
+  assert.equal(files.size, 1);
+  const [path, contents] = [...files][0];
+  assert.match(path, /^\/workspace\/archive\/root-[^/]+\/child-child\/index.assets\/[^/]+$/);
+  assert.deepEqual(contents, bytes);
+  assert.ok(path.endsWith(".pdf"));
+  assert.ok([...documents.values()][0].includes(pathToFileURL(path).href));
+});
+
+test("Notion sync upgrades existing opaque attachments while preserving adjacent local edits", async () => {
+  const { runtime, submitted } = attachmentRuntime();
+  const url = "https://www.notion.so/test";
+  const fetched = await fetchNotionDocument(runtime, url, notionSource);
+  const oldMarkdown = fetched.markdown.split("\n").filter(line => !line.startsWith("[example")).join("\n");
+  const result = await synchronizeNotionDocument(runtime, url, notionSource, { ...fetched.data, markdown: oldMarkdown }, oldMarkdown.replace("Body", "Local edit"), "/workspace/page.md");
+  assert.match(result.markdown, /Local edit/);
+  assert.match(result.markdown, /file:\/\/\/workspace\/page.assets\//);
+  assert.equal(submitted.length, 1);
+  assert.equal(submitted[0].filter(op => op.path[0] === "properties").length, 1);
+  assert.deepEqual(submitted[0].find(op => op.path[0] === "properties").args.primitiveOp.args, [["Local edit"]]);
 });

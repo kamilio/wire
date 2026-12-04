@@ -47,6 +47,8 @@ export interface HttpCapability {
 export interface FilesystemCapability {
     exists(path: string): Promise<boolean>;
     readText(path: string): Promise<string>;
+    readBytes?(path: string): Promise<Uint8Array>;
+    writeBytes?(path: string, contents: Uint8Array): Promise<void>;
     writeText(path: string, contents: string, mode?: number): Promise<void>;
     delete(path: string): Promise<void>;
 }

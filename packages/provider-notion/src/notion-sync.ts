@@ -14,6 +14,9 @@ export type NotionSidecarBlock = Readonly<{ id: string; path: readonly number[];
 export type NotionDiffSummary = Readonly<{ inserted: number; updated: number; deleted: number; moved: number }>;
 type HtmlAsset = { source: string; path: string; hash: string };
 type HtmlEmbed = { source: string; block_id: string; space_id: string };
+type Attachment = HtmlEmbed & { name: string };
+type AttachmentAsset = { source: string; path: string };
+const attachmentTypes = new Set(["file", "pdf", "audio", "video", "image"]);
 type UserMentions = Readonly<Record<string, string>>;
 type EmailMentions = Record<string, string>;
 
@@ -257,13 +260,21 @@ function baseUserMentions(base: JsonObject): UserMentions | undefined {
 
 function notionData(pageId: string, markdown: string, tree: NotionTree, mentions: UserMentions | undefined, emailMentions: EmailMentions = {}): JsonObject {
   const embeds: HtmlEmbed[] = [];
+  const attachments: Attachment[] = [];
   const visit = (node: NotionTree) => {
     const source = object(node.block["properties"] ?? {})["source"];
     if (node.block["type"] === "embed" && source !== undefined && /^attachment:[a-f0-9-]{36}:[^/\\]+\.html?$/i.test(richTextText(source))) embeds.push({ source: richTextText(source), block_id: node.id, space_id: node.block["space_id"] as string });
+    if (attachmentTypes.has(node.block["type"] as string) && source !== undefined) {
+      const value = richTextText(source);
+      if (!/^(attachment:|https:)/.test(value)) return;
+      const title = richTextText(object(node.block["properties"] ?? {})["title"] ?? []);
+      const name = title || (value.startsWith("attachment:") ? value.split(":").slice(2).join(":") : decodeURIComponent(new URL(value).pathname.split("/").at(-1)!)) || "attachment";
+      attachments.push({ source: value, block_id: node.id, space_id: node.block["space_id"] as string, name });
+    }
     node.children.forEach(visit);
   };
   visit(tree);
-  return { ...(embeds.length === 0 ? {} : { html_embeds: embeds }), page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...(mentions === undefined ? {} : { user_mentions: mentions }), ...(Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions }) };
+  return { ...(attachments.length === 0 ? {} : { attachments }), ...(embeds.length === 0 ? {} : { html_embeds: embeds }), page_id: pageId, markdown, blocks: sidecarBlocksFromNotionTree(tree), ...(mentions === undefined ? {} : { user_mentions: mentions }), ...(Object.keys(emailMentions).length === 0 ? {} : { email_mentions: emailMentions }) };
 }
 
 function lineIndent(line: string): number {
@@ -531,7 +542,9 @@ function parseLines(lines: readonly string[], baseIndent = 0): NotionBlock[] {
       index += 1;
       const fenced = colonFenceBody(lines, index);
       index = fenced.index;
-      const snapshot = JSON.parse(fenced.body.map((bodyLine) => stripIndent(bodyLine)).join("\n")) as JsonObject;
+      const body = fenced.body.map((bodyLine) => stripIndent(bodyLine));
+      if (markdownLink(body[0] ?? "") !== null) body.shift();
+      const snapshot = JSON.parse(body.join("\n")) as JsonObject;
       blocks.push({ type: snapshot["type"] as string, content: "", properties: { notion_opaque: snapshot }, rich_text: [], indent });
       continue;
     }
@@ -886,7 +899,9 @@ function renderNode(tree: NotionTree, indent: number, parentType = "", download 
     return rows.flatMap((row, index) => index === 0 ? [`${prefix}| ${row.join(" | ")} |`, `${prefix}| ${columns.map(() => "---").join(" | ")} |`] : [`${prefix}| ${row.join(" | ")} |`]);
   }
   if (type !== "text") {
-    const opaque = [`${prefix}:::notion-opaque`, ...stableJsonPretty(tree.block).split("\n").map((line) => `${prefix}${line}`), `${prefix}:::`];
+    const attachment = attachmentTypes.has(type) && properties["source"] !== undefined
+      ? [`${prefix}[${escapeInlineMarkdown(richTextText(properties["title"] ?? [[type]]))}](${encodeURI(richTextText(properties["source"]!))})`] : [];
+    const opaque = [`${prefix}:::notion-opaque`, ...attachment, ...stableJsonPretty(tree.block).split("\n").map((line) => `${prefix}${line}`), `${prefix}:::`];
     if (tree.block["format"] !== undefined) return [`${prefix}:::notion-format`, `${prefix}:::format ${compact(tree.block["format"]!)}`, ...opaque, `${prefix}:::`];
     return opaque;
   }
@@ -1083,8 +1098,18 @@ function renderComments(pageId: string, discussions: readonly JsonObject[], comm
   return threads.length === 0 ? "" : `\n\n<!-- wire:notion-comments -->\n\n## Comments (read-only)\n\n${threads.join("\n\n")}\n\n<!-- /wire:notion-comments -->`;
 }
 
-function withoutComments(markdown: string): string {
-  return markdown.replace(/\n\n<!-- wire:notion-comments -->[\s\S]*?<!-- \/wire:notion-comments -->/g, "");
+function withoutReadOnlyContent(markdown: string): string {
+  let fence: string | undefined;
+  const lines = markdown.replace(/\n\n<!-- wire:notion-comments -->[\s\S]*?<!-- \/wire:notion-comments -->/g, "").split("\n");
+  return lines.filter((line, index) => {
+    const marker = /^ *(`{3,})/.exec(line)?.[1];
+    if (marker !== undefined) {
+      if (fence === undefined) fence = marker;
+      else if (marker.length >= fence.length) fence = undefined;
+      return true;
+    }
+    return fence !== undefined || lines[index - 1]?.trim() !== ":::notion-opaque" || markdownLink(line.trimStart()) === null;
+  }).join("\n");
 }
 
 function notionDocument(pageId: string, tree: NotionTree, mentions: UserMentions | undefined, emailMentions: EmailMentions, comments: string): FetchedDocument {
@@ -1279,14 +1304,32 @@ function replaceIframeSources(markdown: string, sources: ReadonlyMap<string, str
   }).join("\n");
 }
 
+function replaceAttachmentLinks(markdown: string, sources: ReadonlyMap<string, string>): string {
+  let fence: string | undefined;
+  return markdown.split("\n").map((line) => {
+    const marker = /^ *(`{3,})/.exec(line)?.[1];
+    if (marker !== undefined) {
+      if (fence === undefined) fence = marker;
+      else if (marker.length >= fence.length) fence = undefined;
+      return line;
+    }
+    if (fence !== undefined) return line;
+    return line.replace(/^( *!?\[.*\]\()(.+)(\))$/, (match, prefix: string, source: string, suffix: string) => {
+      const replacement = sources.get(source);
+      return replacement === undefined ? match : `${prefix}${replacement}${suffix}`;
+    });
+  }).join("\n");
+}
+
 export async function materializeNotionDocument(runtime: RuntimeCapabilities, document: FetchedDocument, markdownPath: string, previous?: JsonValue): Promise<FetchedDocument> {
   const data = object(document.data);
   const embeds = data["html_embeds"] as HtmlEmbed[] | undefined;
-  if (embeds === undefined || embeds.length === 0) return document;
+  const attachments = data["attachments"] as Attachment[] | undefined ?? [];
+  if ((embeds === undefined || embeds.length === 0) && attachments.length === 0) return document;
   const known = data["html_assets"] as HtmlAsset[] | undefined ?? (previous === undefined ? [] : object(previous)["html_assets"] as HtmlAsset[] | undefined ?? []);
   const assets: HtmlAsset[] = [];
   const sources = new Map<string, string>();
-  for (const embed of embeds) {
+  for (const embed of embeds ?? []) {
     let asset = known.find((item) => item.source === embed.source);
     if (asset === undefined || !await runtime.filesystem.exists(asset.path)) {
       const cookies = await runtime.cookies.loadSaved("notion");
@@ -1308,8 +1351,36 @@ export async function materializeNotionDocument(runtime: RuntimeCapabilities, do
     sources.set(embed.source, pathToFileURL(asset.path).href);
   }
   const remoteMarkdown = data["remote_markdown"] as string | undefined ?? document.markdown;
-  const markdown = replaceIframeSources(remoteMarkdown, sources);
-  return { ...document, markdown, data: { ...data, markdown, remote_markdown: remoteMarkdown, html_assets: assets } };
+  const attachmentAssets: AttachmentAsset[] = [];
+  const attachmentSources = new Map<string, string>();
+  const previousAttachments = data["attachment_assets"] as AttachmentAsset[] | undefined ?? (previous === undefined ? [] : object(previous)["attachment_assets"] as AttachmentAsset[] | undefined ?? []);
+  for (const attachment of attachments) {
+    const known = previousAttachments.find((asset) => asset.source === attachment.source);
+    const name = attachment.name.replace(/[/\\<>:"|?*\x00-\x1f]/g, "_");
+    const extension = extname(name);
+    const filename = [...basename(name, extension)].slice(0, 40).join("") + [...extension].slice(0, 16).join("");
+    const key = createHash("sha256").update(attachment.source).digest("hex").slice(0, 16);
+    const path = known?.path ?? resolve(dirname(markdownPath), `${basename(markdownPath, extname(markdownPath))}.assets`, `${key}-${filename}`);
+    if (!known || !await runtime.filesystem.exists(path)) {
+      if (!runtime.filesystem.readBytes || !runtime.filesystem.writeBytes) throw new Error("This filesystem does not support binary downloads");
+      const cookies = await runtime.cookies.loadSaved("notion");
+      if (cookies === null) throw notionAuthError();
+      const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+      const signed = await notionPost(runtime, "getSignedFileUrls", cookie, { urls: [{ url: attachment.source, permissionRecord: { table: "block", id: attachment.block_id, spaceId: attachment.space_id } }] }, {});
+      const url = (signed["signedUrls"] as string[])[0]!;
+      const target = new URL(url);
+      if (target.protocol !== "https:") throw new Error("Unexpected Notion attachment download protocol");
+      const response = await runtime.http.request(url, { ...(target.hostname === "file.notion.so" ? { headers: { cookie }, redirect: "error" as const } : {}) });
+      if (!response.ok) throw new Error(`Notion attachment download failed: ${response.status}`);
+      const contents = new Uint8Array(await response.arrayBuffer());
+      if (await runtime.filesystem.exists(path) && !Buffer.from(await runtime.filesystem.readBytes(path)).equals(contents)) throw new Error(`Local attachment edits exist: ${path}`);
+      await runtime.filesystem.writeBytes(path, contents);
+    }
+    attachmentAssets.push({ source: attachment.source, path });
+    attachmentSources.set(encodeURI(attachment.source), pathToFileURL(path).href);
+  }
+  const markdown = replaceAttachmentLinks(replaceIframeSources(remoteMarkdown, sources), attachmentSources);
+  return { ...document, markdown, data: { ...data, markdown, remote_markdown: remoteMarkdown, html_assets: assets, attachment_assets: attachmentAssets } };
 }
 
 async function uploadHtmlEmbeds(runtime: RuntimeCapabilities, blocks: readonly NotionBlock[], markdownPath: string, pageId: string, spaceId: string, cookie: string, headers: HeadersInit, assets: HtmlAsset[]): Promise<void> {
@@ -1337,7 +1408,7 @@ async function uploadHtmlEmbeds(runtime: RuntimeCapabilities, blocks: readonly N
 }
 
 export async function uploadNotionDocument(runtime: RuntimeCapabilities, markdown: string, markdownPath: string): Promise<UploadedDocument> {
-  const split = splitTitle(withoutComments(markdown));
+  const split = splitTitle(withoutReadOnlyContent(markdown));
   if (split.title === "") throw new Error("Markdown document requires a first heading");
   const cookies = await runtime.cookies.loadSaved("notion");
   if (cookies === null) throw notionAuthError();
@@ -1406,8 +1477,10 @@ function splitTitle(markdown: string): Readonly<{ title: string; body: string }>
 export async function synchronizeNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string, observeRemote?: (remote: FetchedDocument) => void | Promise<void>, requireConditionalWrite = false): Promise<SynchronizedDocument> {
   const data = object(base);
   const assets = [...(data["html_assets"] as HtmlAsset[] | undefined ?? [])];
+  const attachmentAssets = data["attachment_assets"] as AttachmentAsset[] | undefined ?? [];
+  markdown = replaceAttachmentLinks(markdown, new Map(attachmentAssets.map((asset) => [pathToFileURL(asset.path).href, encodeURI(asset.source)])));
   const sources = new Map<string, string>();
-  for (const block of parseNotionMarkdown(splitTitle(withoutComments(markdown)).body)) {
+  for (const block of parseNotionMarkdown(splitTitle(withoutReadOnlyContent(markdown)).body)) {
     const src = block.properties["source"] as string | undefined;
     if (block.type !== "embed" || src === undefined || src.startsWith("attachment:") || /^https?:/.test(src)) continue;
     const path = src.startsWith("file:") ? fileURLToPath(src) : resolve(dirname(markdownPath), src);
@@ -1416,8 +1489,8 @@ export async function synchronizeNotionDocument(runtime: RuntimeCapabilities, ur
     sources.set(src, asset?.source ?? `${pathToFileURL(path).href}#${digest}`);
   }
   const remoteBase = { ...data, markdown: data["remote_markdown"] ?? data["markdown"]! };
-  const result = await synchronizeNotionContent(runtime, url, source, remoteBase, replaceIframeSources(markdown, sources), markdownPath, assets, async (remote) => { await observeRemote?.(await materializeNotionDocument(runtime, { ...remote, data: { ...object(remote.data), html_assets: assets } }, markdownPath)); }, requireConditionalWrite);
-  return { ...await materializeNotionDocument(runtime, { ...result, data: { ...object(result.data), html_assets: assets } }, markdownPath), wroteRemote: result.wroteRemote! };
+  const result = await synchronizeNotionContent(runtime, url, source, remoteBase, replaceIframeSources(markdown, sources), markdownPath, assets, async (remote) => { await observeRemote?.(await materializeNotionDocument(runtime, { ...remote, data: { ...object(remote.data), html_assets: assets, attachment_assets: attachmentAssets } }, markdownPath)); }, requireConditionalWrite);
+  return { ...await materializeNotionDocument(runtime, { ...result, data: { ...object(result.data), html_assets: assets, attachment_assets: attachmentAssets } }, markdownPath), wroteRemote: result.wroteRemote! };
 }
 
 async function synchronizeNotionContent(runtime: RuntimeCapabilities, url: string, source: Source, base: JsonValue, markdown: string, markdownPath: string, assets: HtmlAsset[], observeRemote: (remote: FetchedDocument) => Promise<void>, requireConditionalWrite: boolean): Promise<SynchronizedDocument> {
@@ -1439,9 +1512,9 @@ async function synchronizeNotionContent(runtime: RuntimeCapabilities, url: strin
   const emailMentions = { ...(baseObject["email_mentions"] as EmailMentions | undefined) };
   const observed = notionDocument(remote.tree.id, remote.tree, mentions, { ...emailMentions }, remote.comments);
   await observeRemote?.(observed);
-  const currentMarkdown = withoutComments(observed.markdown);
-  const baseMarkdown = baseObject["markdown"] === undefined ? undefined : withoutComments(baseObject["markdown"] as string);
-  let split = splitTitle(withoutComments(markdown));
+  const currentMarkdown = withoutReadOnlyContent(observed.markdown);
+  const baseMarkdown = baseObject["markdown"] === undefined ? undefined : withoutReadOnlyContent(baseObject["markdown"] as string);
+  let split = splitTitle(withoutReadOnlyContent(markdown));
   const currentSplit = splitTitle(currentMarkdown);
   const baseSplit = baseMarkdown === undefined ? undefined : splitTitle(baseMarkdown);
   let fieldMerged = false;

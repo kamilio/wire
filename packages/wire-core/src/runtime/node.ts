@@ -25,6 +25,11 @@ export function createNodeFilesystem(): FilesystemCapability {
   return Object.freeze({
     exists: async (path: string) => existsSync(path),
     readText: (path: string) => readFile(path, "utf8"),
+    readBytes: (path: string) => readFile(path),
+    writeBytes: async (path: string, contents: Uint8Array) => {
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, contents);
+    },
     writeText: async (path: string, contents: string, mode?: number) => {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, contents, { encoding: "utf8", mode });

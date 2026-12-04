@@ -101,7 +101,7 @@ wire sync Notes.md
 
 Use `local` or `remote` instead of `working` to select a saved side. Resolution updates the local file. `wire diff` defaults to the last sync versus the working copy. Pass revision IDs from `wire history` to compare older versions. Use `wire history Notes.md -p` to read those changes in order, newest first. Each patch compares the saved text with its first parent. A revision with no recorded parent is shown against an empty document.
 
-For a Notion page with subpages, `wire download <url>` saves a directory with an `index.md` for each page. Open the root index and follow the local links. Ordinary links and mentions stay remote. Pages without subpages still download as one Markdown file.
+For a Notion page with subpages, `wire download <url>` saves a directory with an `index.md` for each page. Open the root index and follow the local links. Ordinary links and mentions stay remote. Pages without subpages still download as one Markdown file. File, PDF, image, audio, and video attachments are downloaded into a sibling `.assets` directory and linked from the Markdown. This also applies to `wire attach`. Edit attachments in Notion, as sync does not upload local attachment changes.
 
 Run `wire --help` for the full CLI.
 
