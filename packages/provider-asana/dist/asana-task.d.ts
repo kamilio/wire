@@ -50,6 +50,9 @@ export declare function showAsanaTask(runtime: RuntimeCapabilities, identifier: 
 `;
     data: {
         task: {
+            custom_fields?: Readonly<{
+                [key: string]: JsonValue;
+            }>[];
             body_markdown: string;
         };
         stories: Readonly<{

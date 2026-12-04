@@ -36,7 +36,7 @@ async function asana(runtime, path, parameters) {
 }
 async function fetchTask(runtime, identifier) {
     return object((await asana(runtime, `/tasks/${identifier}`, {
-        opt_fields: "gid,name,notes,html_notes,completed,completed_at,created_at,modified_at,due_on,due_at,permalink_url,assignee,assignee.name,assignee.email,dependencies,memberships.project.gid,memberships.project.name,memberships.section.name,projects.name,tags.name,start_on,start_at,resource_subtype,approval_status,custom_type.name,custom_type_status_option.name,custom_fields.name,custom_fields.resource_subtype,custom_fields.display_value,custom_fields.is_value_read_only,custom_fields.enabled,custom_fields.enum_options.name,custom_fields.enum_options.enabled,custom_fields.text_value,custom_fields.html_text_value,custom_fields.number_value,custom_fields.enum_value.name,custom_fields.multi_enum_values.name,custom_fields.date_value,custom_fields.people_value.name,custom_fields.reference_value.name",
+        opt_fields: "gid,name,notes,html_notes,completed,completed_at,created_at,modified_at,due_on,due_at,permalink_url,assignee,assignee.name,assignee.email,assignee_status,assignee_section.name,parent.name,followers.name,followers.email,actual_time_minutes,num_subtasks,dependencies.name,dependents.name,memberships.project.gid,memberships.project.name,memberships.section.gid,memberships.section.name,projects.name,tags.name,start_on,start_at,resource_subtype,approval_status,custom_type.name,custom_type_status_option.name,custom_fields.name,custom_fields.resource_subtype,custom_fields.display_value,custom_fields.is_value_read_only,custom_fields.enabled,custom_fields.enum_options.name,custom_fields.enum_options.enabled,custom_fields.text_value,custom_fields.html_text_value,custom_fields.number_value,custom_fields.enum_value.name,custom_fields.multi_enum_values.name,custom_fields.date_value,custom_fields.people_value.name,custom_fields.reference_value.name",
     }))["data"]);
 }
 async function fetchStories(runtime, identifier) {
@@ -132,7 +132,7 @@ export async function showAsanaTask(runtime, identifier) {
         lines.push("", "## Comments", "", comments.join("\n\n"));
     if (activity.length)
         lines.push("", "## Activity", "", ...activity);
-    return Object.freeze({ title: task["name"], markdown: `${lines.join("\n").trimEnd()}\n`, data: { task: { ...task, body_markdown: bodyMarkdown }, stories: storyData } });
+    return Object.freeze({ title: task["name"], markdown: `${lines.join("\n").trimEnd()}\n`, data: { task: { ...task, body_markdown: bodyMarkdown, ...(fields ? { custom_fields: fields.map(field => field["resource_subtype"] === "text" ? { ...field, body_markdown: field["html_text_value"] ? asanaMarkdown(field["html_text_value"]) : field["text_value"] ?? "" } : field) } : {}) }, stories: storyData } });
 }
 export async function createAsanaTask(runtime, project, title, section, body, assignee) {
     if (!/^\d+$/.test(project))

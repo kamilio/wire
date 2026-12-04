@@ -150,7 +150,7 @@ test("show preserves Markdown, custom field IDs and values, and every page of co
     { gid: "12", type: "system", text: "Moved", created_by: null }, { gid: "13", type: "comment", text: "second page", created_by: { name: "Bob" } }];
   const runtime = api((path, method, data, params) => {
     assert.equal(method, "GET");
-    if (path === "/tasks/1") { assert.match(params.get("opt_fields"), /custom_fields.enum_options.name/);return { data: task }; }
+    if (path === "/tasks/1") { assert.match(params.get("opt_fields"), /followers.name/); assert.match(params.get("opt_fields"), /memberships.section.gid/); assert.match(params.get("opt_fields"), /dependents.name/); assert.match(params.get("opt_fields"), /custom_fields.enum_options.name/);return { data: task }; }
     assert.match(params.get("opt_fields"), /html_text/);
     return params.get("offset") === "more" ? { data: stories.slice(2), next_page: null } : { data: stories.slice(0, 2), next_page: { offset: "more" } };
   });
@@ -161,6 +161,7 @@ test("show preserves Markdown, custom field IDs and values, and every page of co
   assert.match(result.markdown, /Summary \(4, text\): \*Rich\*/);
   assert.match(result.markdown, /## Comments[\s\S]*11, editable[\s\S]*`x`[\s\S]*13\][\s\S]*second page[\s\S]*## Activity[\s\S]*Moved/);
   assert.equal(result.data.task.body_markdown, "**Notes**");
+  assert.equal(result.data.task.custom_fields[1].body_markdown, "*Rich*");
   assert.deepEqual(result.data.stories.map(s => [s.gid, s.body_markdown]), [["11", "`x`"], ["12", undefined], ["13", "second page"]]);
 });
 
