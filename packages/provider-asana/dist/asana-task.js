@@ -207,4 +207,10 @@ export async function editAsanaComment(runtime, comment, body) {
         throw new Error("Comment body cannot be empty.");
     return object((await request(runtime, "PUT", `/stories/${comment}`, { opt_fields: "text" }, { html_text: asanaRichText(body, "comment") }))["data"]);
 }
+export async function deleteAsanaComment(runtime, comment) {
+    if (!/^\d+$/.test(comment))
+        throw new Error("Expected a numeric Asana comment ID.");
+    await request(runtime, "DELETE", `/stories/${comment}`);
+    return { gid: comment, deleted: true };
+}
 //# sourceMappingURL=asana-task.js.map

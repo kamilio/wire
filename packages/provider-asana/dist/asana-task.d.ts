@@ -65,4 +65,5 @@ export declare function addAsanaDependency(runtime: RuntimeCapabilities, task: s
 }>;
 export declare function addAsanaComment(runtime: RuntimeCapabilities, task: string, body: string): Promise<JsonObject>;
 export declare function editAsanaComment(runtime: RuntimeCapabilities, comment: string, body: string): Promise<JsonObject>;
+export declare function deleteAsanaComment(runtime: RuntimeCapabilities, comment: string): Promise<JsonObject>;
 //# sourceMappingURL=asana-task.d.ts.map

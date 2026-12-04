@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addAsanaComment, addAsanaDependency, createAsanaTask, editAsanaComment, editAsanaTask, showAsanaTask } from "provider-asana";
+import { addAsanaComment, addAsanaDependency, createAsanaTask, deleteAsanaComment, editAsanaComment, editAsanaTask, showAsanaTask } from "provider-asana";
 import { asanaMarkdown, asanaRichText } from "../../provider-asana/dist/asana-markdown.js";
 
 function api(handler) {
@@ -162,4 +162,14 @@ test("show preserves Markdown, custom field IDs and values, and every page of co
   assert.match(result.markdown, /## Comments[\s\S]*11, editable[\s\S]*`x`[\s\S]*13\][\s\S]*second page[\s\S]*## Activity[\s\S]*Moved/);
   assert.equal(result.data.task.body_markdown, "**Notes**");
   assert.deepEqual(result.data.stories.map(s => [s.gid, s.body_markdown]), [["11", "`x`"], ["12", undefined], ["13", "second page"]]);
+});
+
+test("comment deletion uses the exact story ID and surfaces permission failures", async () => {
+  const calls = [];
+  const runtime = api((path, method, data) => { calls.push([method,path,data]); return { data: {} }; });
+  await assert.rejects(deleteAsanaComment(runtime, "../tasks/11"), /numeric/);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(await deleteAsanaComment(runtime, "98"), { gid: "98", deleted: true });
+  assert.deepEqual(calls, [["DELETE", "/stories/98", undefined]]);
+  await assert.rejects(deleteAsanaComment(api(() => new Response("Not authorized", {status:403})), "98"), /403.*Not authorized/);
 });

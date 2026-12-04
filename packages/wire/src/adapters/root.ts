@@ -448,6 +448,7 @@ type AsanaExplorer = {
     edit(task: string, fields: JsonObject): Promise<JsonObject>;
     comment(task: string, body: string): Promise<JsonObject>;
     editComment(comment: string, body: string): Promise<JsonObject>;
+    deleteComment(comment: string): Promise<JsonObject>;
   };
 };
 
@@ -683,11 +684,16 @@ export function createRoot(wire: Wire, currentDirectory: string, auth?: Auth, re
         handler: ({ params }) => userFacing(() => writes.comment(params.task, params.body)),
         render: render<JsonObject>((comment) => `Added comment ${comment["gid"]}`),
       })] : [])] }),
-      ...(writes ? [defineGroup({ name: "comments", description: "Edit Asana comments.", children: [defineCommand({
+      ...(writes ? [defineGroup({ name: "comments", description: "Edit and delete Asana comments.", children: [defineCommand({
         name: "edit", description: "Replace an editable comment using its story ID from tasks show.", positional: ["comment"],
         params: S.Object({ comment: S.String({ description: "Comment ID from tasks show." }), body: S.String({ description: "Replacement comment in Markdown." }) }),
         handler: ({ params }) => userFacing(() => writes.editComment(params.comment, params.body)),
         render: render<JsonObject>((comment) => `Updated comment ${comment["gid"]}`),
+      }), defineCommand({
+        name: "delete", description: "Permanently delete a comment using its story ID from tasks show.", positional: ["comment"],
+        params: S.Object({ comment: S.String({ description: "Comment ID from tasks show." }) }),
+        handler: ({ params }) => userFacing(() => writes.deleteComment(params.comment)),
+        render: render<JsonObject>((comment) => `Deleted comment ${comment["gid"]}`),
       })] })] : []),
     ] });
     if (service === "ashby" && options.ashby) {
