@@ -318,6 +318,32 @@ test("notion code blocks preserve meaningful indentation", () => {
   assert.equal(notionBlockContentHash(block), notionBlockContentHash(parsed));
 });
 
+test("Notion Mermaid blocks default to diagram preview without changing ordinary code blocks", () => {
+  for (const language of ["mermaid", "javascript"]) {
+    const blocks = parseNotionMarkdown("```" + language + "\nflowchart TB\n  A --> B\n```");
+    const created = buildNotionCreateOperations(blocks, "page", "space", "user", 0, id);
+    const block = created.operations.find(operation => operation.path.length === 0).args;
+    assert.deepEqual(block.format, language === "mermaid" ? { code_preview_format: "preview" } : undefined);
+  }
+});
+
+test("Notion Mermaid edits retain the selected display and default conversions to preview", () => {
+  const markdown = "```mermaid\nflowchart TB\n  A --> B\n```";
+  const ambient = { spaceId: "space", userId: "user", currentTime: 0 };
+  for (const format of [{ code_preview_format: "preview", code_wrap: true }, { code_preview_format: "code" }]) {
+    const remote = remoteTree(markdown);
+    remote.children[0].block.format = format;
+    const diff = diffNotionBlockTrees(remote, parseNotionMarkdown(markdown.replace("A --> B", "A --> C")), [], ambient);
+    assert.equal(diff.summary.updated, 1);
+    assert.equal(diff.operations.some(operation => operation.path[0] === "format"), false);
+  }
+  for (const source of ["Old diagram", "```text\nOld diagram\n```"]) {
+    const remote = remoteTree(source);
+    const diff = diffNotionBlockTrees(remote, parseNotionMarkdown(markdown), [], ambient);
+    assert.deepEqual(diff.operations.find(operation => operation.path[0] === "format").args, { code_preview_format: "preview" });
+  }
+});
+
 test("notion table header settings do not create Markdown-only sync updates", () => {
   const columns = ["column_0", "column_1"];
   const remote = { id: "page", block: { type: "page", properties: { title: [["Root"]] }, alive: true }, children: [

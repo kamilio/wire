@@ -589,7 +589,7 @@ function parserBlockToNotionBlock(block: NotionBlock, id: string, parentId: stri
   if (block.properties["notion_opaque"] !== undefined) return { ...object(block.properties["notion_opaque"]!), ...base };
   if (block.type === "divider") return base;
   if (block.type === "toggle") return { ...base, type: "text", properties: { title: block.rich_text }, format: { toggleable: true } };
-  if (block.type === "code") return { ...base, properties: { title: [[block.content]], language: [[block.properties["language"]!]] } };
+  if (block.type === "code") return { ...base, properties: { title: [[block.content]], language: [[block.properties["language"]!]] }, ...(block.properties["language"] === "mermaid" ? { format: { code_preview_format: "preview" } } : {}) };
   if (block.type === "to_do") return { ...base, properties: { title: block.rich_text, checked: [[block.properties["checked"] === true ? "Yes" : "No"]] } };
   if (block.type === "embed") {
     const source = block.properties["source"] as string;
@@ -730,7 +730,7 @@ function emitUpdates(remote: JsonObject, local: NotionBlock, blockId: string, sp
     for (const key of Object.keys(nextProperties)) if (compact(remoteProperties[key] ?? null) !== compact(nextProperties[key]!)) operations.push({ pointer: pointer(blockId, spaceId), path: ["properties", key], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: nextProperties[key]! } } });
   }
   if (local.type === "embed" && compact(remote["file_ids"] ?? []) !== compact(args["file_ids"] ?? [])) operations.push({ pointer: pointer(blockId, spaceId), path: ["file_ids"], command: "set", args: [...new Set([...(remote["file_ids"] as string[] | undefined ?? []), ...(args["file_ids"] as string[] | undefined ?? [])])] });
-  const nextFormat = local.type === "embed" ? { ...Object.fromEntries(Object.entries(object(remote["format"] ?? {})).filter(([key]) => !["block_width", "block_height", "block_page_width"].includes(key))), ...object(args["format"] ?? {}) } : object(args["format"] ?? {});
+  const nextFormat = local.type === "code" && local.properties["language"] === "mermaid" && !typeChanged ? { ...object(args["format"]!), ...object(remote["format"] ?? {}) } : local.type === "embed" ? { ...Object.fromEntries(Object.entries(object(remote["format"] ?? {})).filter(([key]) => !["block_width", "block_height", "block_page_width"].includes(key))), ...object(args["format"] ?? {}) } : object(args["format"] ?? {});
   if ((typeChanged || args["format"] !== undefined || remote["format"] !== undefined) && compact(remote["format"] ?? {}) !== compact(nextFormat)) operations.push({ pointer: pointer(blockId, spaceId), path: ["format"], command: "set", args: nextFormat });
   return operations;
 }
