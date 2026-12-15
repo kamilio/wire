@@ -13846,7 +13846,7 @@ module.exports = __toCommonJS(extension_exports);
 var import_node_child_process3 = require("node:child_process");
 var import_node_fs6 = require("node:fs");
 var import_promises11 = require("node:fs/promises");
-var import_node_path10 = require("node:path");
+var import_node_path11 = require("node:path");
 var import_node_util4 = require("node:util");
 var vscode = __toESM(require("vscode"));
 
@@ -13857,7 +13857,7 @@ async function session(token, read) {
   const socket = new WebSocket("wss://app.codesignal.com/websocket");
   let sequence = 0;
   const send = (value) => socket.send(JSON.stringify(value));
-  const exchange = (start, accept) => new Promise((resolve8, reject) => {
+  const exchange = (start, accept) => new Promise((resolve9, reject) => {
     const listeners = new AbortController();
     const finish = () => {
       clearTimeout(timer);
@@ -13883,7 +13883,7 @@ async function session(token, read) {
           const result = accept(frame);
           if (result) {
             finish();
-            resolve8(result.value);
+            resolve9(result.value);
           }
         } catch (error) {
           finish();
@@ -14479,31 +14479,31 @@ var ChromeConnection = class {
     });
   }
   opened() {
-    return new Promise((resolve8, reject) => {
-      this.socket.addEventListener("open", () => resolve8(), { once: true });
+    return new Promise((resolve9, reject) => {
+      this.socket.addEventListener("open", () => resolve9(), { once: true });
       this.socket.addEventListener("error", (event) => reject(event), { once: true });
     });
   }
   request(method, params = {}) {
     const id = this.nextId;
     this.nextId += 1;
-    return new Promise((resolve8, reject) => {
+    return new Promise((resolve9, reject) => {
       if (this.closed) {
         reject(new Error("Chrome window closed before login completed"));
         return;
       }
-      this.pending.set(id, { resolve: resolve8, reject });
+      this.pending.set(id, { resolve: resolve9, reject });
       this.socket.send(JSON.stringify({ id, method, params }));
     });
   }
   event(method) {
-    return new Promise((resolve8, reject) => {
+    return new Promise((resolve9, reject) => {
       if (this.closed) {
         reject(new Error("Chrome window closed before login completed"));
         return;
       }
       const events = this.events.get(method) ?? [];
-      events.push({ resolve: resolve8, reject });
+      events.push({ resolve: resolve9, reject });
       this.events.set(method, events);
     });
   }
@@ -14512,19 +14512,19 @@ var ChromeConnection = class {
   }
 };
 function devtoolsUrl(stderr2) {
-  return new Promise((resolve8, reject) => {
+  return new Promise((resolve9, reject) => {
     let contents = "";
     stderr2.setEncoding("utf8");
     stderr2.on("data", (chunk) => {
       contents += chunk;
       const match = /DevTools listening on (ws:\/\/[^\s]+)/.exec(contents);
-      if (match !== null) resolve8(match[1]);
+      if (match !== null) resolve9(match[1]);
     });
     stderr2.on("end", () => reject(new Error(contents === "" ? "Chrome exited before DevTools started. A Wire Chrome window is already open from a previous login; close it and retry." : contents)));
   });
 }
 async function closeChrome(chrome, connection, pageConnection) {
-  const closed = new Promise((resolve8) => chrome.once("exit", resolve8));
+  const closed = new Promise((resolve9) => chrome.once("exit", resolve9));
   if (pageConnection !== void 0) pageConnection.close();
   connection.close();
   process.kill(-chrome.pid, "SIGTERM");
@@ -14558,7 +14558,7 @@ async function confirmSaveLogin() {
   return /^(y|yes)$/i.test(answer.trim());
 }
 function sleep(milliseconds) {
-  return new Promise((resolve8) => setTimeout(resolve8, milliseconds));
+  return new Promise((resolve9) => setTimeout(resolve9, milliseconds));
 }
 async function headlessChromeConnection(environment2) {
   const chrome = (0, import_node_child_process.spawn)(chromeExecutable, [`--user-data-dir=${chromeUserDataDir(environment2)}`, "--remote-debugging-port=0", "--headless=new", "--no-first-run", "--no-default-browser-check", "about:blank"], { detached: true, stdio: ["ignore", "ignore", "pipe"] });
@@ -14602,7 +14602,7 @@ Log in to ${extraction.service} in the opened Chrome window, then quit Chrome (C
     process.kill(-chrome.pid, "SIGTERM");
   };
   process.on("SIGINT", interrupt);
-  await new Promise((resolve8) => chrome.once("exit", resolve8));
+  await new Promise((resolve9) => chrome.once("exit", resolve9));
   process.off("SIGINT", interrupt);
   await sleep(500);
   const harvest = await headlessChromeConnection(environment2);
@@ -14627,8 +14627,8 @@ async function extractChromeCookies(environment2, extraction) {
   let interruptResult;
   let interruptResolve = () => {
   };
-  const interruptPromise = new Promise((resolve8) => {
-    interruptResolve = resolve8;
+  const interruptPromise = new Promise((resolve9) => {
+    interruptResolve = resolve9;
   });
   let captureCookies;
   const captureInterrupt = async () => {
@@ -17120,7 +17120,7 @@ async function asanaHttp(runtime2, url, init) {
     const header = response.headers.get("retry-after");
     if (header === null || !/^\d+$/.test(header) || Number(header) > 120) return response;
     await response.body?.cancel();
-    await new Promise((resolve8) => setTimeout(resolve8, Number(header) * 1e3));
+    await new Promise((resolve9) => setTimeout(resolve9, Number(header) * 1e3));
   }
 }
 function asanaAuthError() {
@@ -19788,7 +19788,7 @@ async function googleRead(runtime2, url, init) {
         throw new Error("Google Docs read failed before a response.");
       }
       if (attempt >= 3) throw new Error(`Google Docs read failed before a response (${code3}).`);
-      await new Promise((resolve8) => setTimeout(resolve8, 1e3 * 2 ** attempt));
+      await new Promise((resolve9) => setTimeout(resolve9, 1e3 * 2 ** attempt));
       continue;
     }
     if (![429, 500, 502, 503, 504].includes(response.status)) return response;
@@ -19804,7 +19804,7 @@ async function googleRead(runtime2, url, init) {
       return response;
     }
     await response.body?.cancel();
-    await new Promise((resolve8) => setTimeout(resolve8, delay2));
+    await new Promise((resolve9) => setTimeout(resolve9, delay2));
   }
 }
 
@@ -22104,7 +22104,7 @@ function parserBlockToNotionBlock(block2, id, parentId, parentTable, spaceId, us
   if (block2.properties["notion_opaque"] !== void 0) return { ...object4(block2.properties["notion_opaque"]), ...base };
   if (block2.type === "divider") return base;
   if (block2.type === "toggle") return { ...base, type: "text", properties: { title: block2.rich_text }, format: { toggleable: true } };
-  if (block2.type === "code") return { ...base, properties: { title: [[block2.content]], language: [[block2.properties["language"]]] } };
+  if (block2.type === "code") return { ...base, properties: { title: [[block2.content]], language: [[block2.properties["language"]]] }, ...block2.properties["language"] === "mermaid" ? { format: { code_preview_format: "preview" } } : {} };
   if (block2.type === "to_do") return { ...base, properties: { title: block2.rich_text, checked: [[block2.properties["checked"] === true ? "Yes" : "No"]] } };
   if (block2.type === "embed") {
     const source = block2.properties["source"];
@@ -22234,7 +22234,7 @@ function emitUpdates(remote, local, blockId2, spaceId, columnOrder) {
     for (const key2 of Object.keys(nextProperties)) if (compact(remoteProperties[key2] ?? null) !== compact(nextProperties[key2])) operations.push({ pointer: pointer(blockId2, spaceId), path: ["properties", key2], command: "updateBlockPropertyValue", args: { primitiveOp: { command: "set", args: nextProperties[key2] } } });
   }
   if (local.type === "embed" && compact(remote["file_ids"] ?? []) !== compact(args["file_ids"] ?? [])) operations.push({ pointer: pointer(blockId2, spaceId), path: ["file_ids"], command: "set", args: [.../* @__PURE__ */ new Set([...remote["file_ids"] ?? [], ...args["file_ids"] ?? []])] });
-  const nextFormat = local.type === "embed" ? { ...Object.fromEntries(Object.entries(object4(remote["format"] ?? {})).filter(([key2]) => !["block_width", "block_height", "block_page_width"].includes(key2))), ...object4(args["format"] ?? {}) } : object4(args["format"] ?? {});
+  const nextFormat = local.type === "code" && local.properties["language"] === "mermaid" && !typeChanged ? { ...object4(args["format"]), ...object4(remote["format"] ?? {}) } : local.type === "embed" ? { ...Object.fromEntries(Object.entries(object4(remote["format"] ?? {})).filter(([key2]) => !["block_width", "block_height", "block_page_width"].includes(key2))), ...object4(args["format"] ?? {}) } : object4(args["format"] ?? {});
   if ((typeChanged || args["format"] !== void 0 || remote["format"] !== void 0) && compact(remote["format"] ?? {}) !== compact(nextFormat)) operations.push({ pointer: pointer(blockId2, spaceId), path: ["format"], command: "set", args: nextFormat });
   return operations;
 }
@@ -22424,7 +22424,7 @@ async function notionPost(runtime2, path, cookie, body2, headers) {
     const delay2 = response.headers.get("retry-after");
     if (response.status !== 429 || !read || attempt === 3 || delay2 === null || !/^\d+$/.test(delay2) || Number(delay2) > 120) throw new Error(`POST ${path} failed: ${response.status} ${await response.text()}`);
     await response.body?.cancel();
-    await new Promise((resolve8) => setTimeout(resolve8, Number(delay2) * 1e3));
+    await new Promise((resolve9) => setTimeout(resolve9, Number(delay2) * 1e3));
   }
 }
 async function resolveNotionEmailMentions(runtime2, blocks, cookie, spaceId, headers, mentions) {
@@ -23376,6 +23376,9 @@ var light = createPalette(brands.purple, "light");
 var graphemeSegmenter = new Intl.Segmenter(void 0, { granularity: "grapheme" });
 
 // ../provider-slack/src/slack.ts
+var import_node_crypto12 = require("node:crypto");
+var import_node_path9 = require("node:path");
+var import_node_url2 = require("node:url");
 function slackAuthError() {
   return new Error("slack cookie authentication is missing or expired. Run `wire slack login` once; other commands reuse saved cookies.");
 }
@@ -23548,7 +23551,7 @@ async function api(runtime2, origin2, token, cookie, method, parameters) {
     if (limitedRead && attempt < 3) {
       const seconds = header === null ? 2 ** attempt : /^\d+$/.test(header) ? Number(header) : NaN;
       if (seconds <= 120) {
-        await new Promise((resolve8) => setTimeout(resolve8, seconds * 1e3));
+        await new Promise((resolve9) => setTimeout(resolve9, seconds * 1e3));
         continue;
       }
     }
@@ -23649,7 +23652,7 @@ var slackService = defineService({
         userName = botCache.get(botId);
       } else userName = "unknown";
       const text3 = raw["text"];
-      const files = raw["files"] === void 0 ? [] : raw["files"].map((file) => Object.freeze({ name: file["name"], url: file["url_private"] }));
+      const files = raw["files"] === void 0 ? [] : raw["files"].map((file) => Object.freeze({ ...file, name: file["name"], url: file["url_private"] }));
       messages.push({ ...raw, ts: raw["ts"], user_id: userId ?? "unknown", user_name: userName, text: text3, raw_text: text3, files });
     }
     const mentioned = new Set(replies.filter((raw) => raw["blocks"] === void 0 || raw["blocks"].length === 0).flatMap((raw) => [...raw["text"].replace(/```[\s\S]*?```|`[^`\n]*`/g, "").matchAll(/<@([A-Z0-9]+)(?:\|[^>]+)?>/g)].map((match) => match[1])));
@@ -23670,7 +23673,7 @@ var slackService = defineService({
     for (const [index, message] of messages.entries()) {
       const raw = replies[index];
       const cleaned = raw["blocks"] !== void 0 && raw["blocks"].length > 0 ? slackBlocksToMarkdown(raw["blocks"], userCache) : cleanText(message.text.split(/(```[\s\S]*?```|`[^`\n]*`)/g).map((part, index2) => index2 % 2 === 1 ? part : part.replace(/<@([A-Z0-9]+)(?:\|[^>]+)?>/g, (_match, id) => `@${userCache.get(id)}`)).join(""));
-      const fileLines = message.files.map((file) => `- [${markdownText2(file.name)}](${file.url})`).join("\n");
+      const fileLines = message.files.map((file) => `${file["mimetype"]?.startsWith("image/") ? "!" : "- "}[${markdownText2(file.name)}](<${file.url}>)`).join("\n\n");
       const attachments = raw["attachments"] === void 0 ? [] : raw["attachments"].map((attachment) => {
         const parts = [];
         if (attachment["title"] !== void 0) parts.push(attachment["title_link"] === void 0 ? markdownText2(attachment["title"]) : `[${markdownText2(attachment["title"])}](<${attachment["title_link"]}>)`);
@@ -23697,6 +23700,42 @@ var slackService = defineService({
     }
     return Object.freeze({ title: `${date}-${titleText}`, markdown: `${lines.join("\n").trimEnd()}
 `, data: { channel_id: source["channel_id"], messages } });
+  },
+  materialize: async (runtime2, document, markdownPath, previous) => {
+    const data = document.data;
+    const files = data["messages"].flatMap((message) => message["files"]).filter((file) => typeof file["url"] === "string");
+    if (files.length === 0) return document;
+    const known = previous?.["attachment_assets"] ?? [];
+    const assets2 = [];
+    const { token, cookie } = await slackSession(runtime2);
+    let markdown = document.markdown;
+    for (const file of files) {
+      const source = file["url"];
+      const target = new URL(source);
+      if (target.protocol !== "https:" || target.hostname !== "files.slack.com") throw new Error("Unexpected Slack attachment download host");
+      const existing = known.find((asset) => asset.source === source) ?? assets2.find((asset) => asset.source === source);
+      const name = file["name"].replace(/[/\\<>:"|?*\x00-\x1f]/g, "_");
+      const extension = (0, import_node_path9.extname)(name);
+      const filename = [...(0, import_node_path9.basename)(name, extension)].slice(0, 40).join("") + [...extension].slice(0, 16).join("");
+      const key2 = (0, import_node_crypto12.createHash)("sha256").update(source).digest("hex").slice(0, 16);
+      const path = existing?.path ?? (0, import_node_path9.resolve)((0, import_node_path9.dirname)(markdownPath), `${(0, import_node_path9.basename)(markdownPath, (0, import_node_path9.extname)(markdownPath))}.assets`, `${key2}-${filename}`);
+      if (!existing || !await runtime2.filesystem.exists(path)) {
+        if (!runtime2.filesystem.readBytes || !runtime2.filesystem.writeBytes) throw new Error("This filesystem does not support binary downloads");
+        const response = await runtime2.http.request(source, { headers: { authorization: `Bearer ${token}`, cookie }, redirect: "manual" });
+        if (!response.ok) throw new Error(`Slack attachment download failed: ${response.status}`);
+        const contentType = response.headers.get("content-type")?.split(";")[0];
+        if (contentType === "text/html" && file["mimetype"] !== "text/html") throw slackAuthError();
+        const contents = Buffer.from(await response.arrayBuffer());
+        if (await runtime2.filesystem.exists(path) && !Buffer.from(await runtime2.filesystem.readBytes(path)).equals(contents)) throw new Error(`Local attachment edits exist: ${path}`);
+        await runtime2.filesystem.writeBytes(path, contents);
+      }
+      assets2.push({ source, path });
+      const link5 = `](<${source}>)`;
+      const localLink = `](<${(0, import_node_url2.pathToFileURL)(path).href}>)`;
+      const fileLine = `${file["mimetype"]?.startsWith("image/") ? "!" : "- "}[${markdownText2(file["name"])}${link5}`;
+      markdown = markdown.split("\n").map((line) => line === fileLine ? line.slice(0, -link5.length) + localLink : line).join("\n");
+    }
+    return { ...document, markdown, data: { ...data, attachment_assets: assets2 } };
   }
 });
 
@@ -23706,8 +23745,8 @@ var slackProvider = Object.freeze({
 });
 
 // ../provider-zoom/src/zoom-hub.ts
-var import_node_crypto12 = require("node:crypto");
-var import_node_path9 = require("node:path");
+var import_node_crypto13 = require("node:crypto");
+var import_node_path10 = require("node:path");
 var import_promises10 = require("node:timers/promises");
 var userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36";
 function zoomAuthError() {
@@ -23957,15 +23996,15 @@ async function scrapeZoom(runtime2, directory) {
   ), path);
   const seen = /* @__PURE__ */ new Set();
   const counts2 = { downloaded: 0, unchanged: 0, unavailable: 0, locallyModified: 0 };
-  const digest3 = (text3) => (0, import_node_crypto12.createHash)("sha256").update(text3).digest("hex");
+  const digest3 = (text3) => (0, import_node_crypto13.createHash)("sha256").update(text3).digest("hex");
   const sync = async (file) => {
     const id = file["id"];
     const notes = file["meetingNotes"];
     if (file["isDeleted"] || !notes || !(notes["meetingId"] || notes["mainMeetingId"] || notes["source"] === "1pMeeting") || seen.has(id)) return;
     seen.add(id);
-    const path = (0, import_node_path9.join)(directory, "zoom", encodeURIComponent(id) + ".md");
+    const path = (0, import_node_path10.join)(directory, "zoom", encodeURIComponent(id) + ".md");
     const version = file["updatedInfo"]["time"];
-    const jsonPath = (0, import_node_path9.join)(directory, "zoom", encodeURIComponent(id) + ".json");
+    const jsonPath = (0, import_node_path10.join)(directory, "zoom", encodeURIComponent(id) + ".json");
     const hasJson = await runtime2.filesystem.exists(jsonPath);
     if (await runtime2.filesystem.exists(path)) {
       const contents = await runtime2.filesystem.readText(path);
@@ -24051,7 +24090,7 @@ var authServices = ["ashby", "asana", "chatgpt", "claude", "codesignal", "gmail"
 var wireStatus;
 function operationPath(value, path) {
   if (value.startsWith("http://") || value.startsWith("https://")) return path;
-  return (0, import_node_path10.isAbsolute)(value) ? value : (0, import_node_path10.resolve)(path, value);
+  return (0, import_node_path11.isAbsolute)(value) ? value : (0, import_node_path11.resolve)(path, value);
 }
 async function commandEnvironment(path) {
   const home = process.env["HOME"];
@@ -24074,7 +24113,7 @@ function runtime(values2) {
     exists: async (path) => (0, import_node_fs6.existsSync)(path),
     readText: (path) => (0, import_promises11.readFile)(path, "utf8"),
     writeText: async (path, contents) => {
-      await (0, import_promises11.mkdir)((0, import_node_path10.dirname)(path), { recursive: true });
+      await (0, import_promises11.mkdir)((0, import_node_path11.dirname)(path), { recursive: true });
       await (0, import_promises11.writeFile)(path, contents, "utf8");
     },
     delete: (path) => (0, import_promises11.rm)(path)
@@ -24123,7 +24162,7 @@ async function wire(path) {
       readText: capabilities.filesystem.readText,
       writeText: capabilities.filesystem.writeText,
       writeBytes: async (path2, contents) => {
-        await (0, import_promises11.mkdir)((0, import_node_path10.dirname)(path2), { recursive: true });
+        await (0, import_promises11.mkdir)((0, import_node_path11.dirname)(path2), { recursive: true });
         await (0, import_promises11.writeFile)(path2, contents);
       }
     },
@@ -24203,7 +24242,7 @@ function selectedPath(uri) {
 }
 function selectedDirectory(uri) {
   const path = selectedPath(uri);
-  return (0, import_node_fs6.existsSync)(path) && (0, import_node_fs6.statSync)(path).isDirectory() ? path : (0, import_node_path10.dirname)(path);
+  return (0, import_node_fs6.existsSync)(path) && (0, import_node_fs6.statSync)(path).isDirectory() ? path : (0, import_node_path11.dirname)(path);
 }
 function projectDirectory() {
   const root = repositoryRoot();
@@ -24216,8 +24255,8 @@ function resourceFile(uri) {
   return path;
 }
 function pathInsideDirectory(directory, path) {
-  const normalizedDirectory = (0, import_node_path10.resolve)(directory);
-  const normalizedPath = (0, import_node_path10.resolve)(path);
+  const normalizedDirectory = (0, import_node_path11.resolve)(directory);
+  const normalizedPath = (0, import_node_path11.resolve)(path);
   return normalizedPath === normalizedDirectory || normalizedPath.startsWith(`${normalizedDirectory}/`);
 }
 async function saveDocument(path) {
@@ -24283,17 +24322,17 @@ async function previewUrl() {
 async function syncFile(uri) {
   const path = resourceFile(uri);
   await saveDocument(path);
-  const result = await wireProgress("Syncing", async () => (await wire(operationPath(path, (0, import_node_path10.dirname)(path)))).sync(path, (0, import_node_path10.dirname)(path)));
+  const result = await wireProgress("Syncing", async () => (await wire(operationPath(path, (0, import_node_path11.dirname)(path)))).sync(path, (0, import_node_path11.dirname)(path)));
   await showWireResultStatus(result);
 }
 async function detachFile(uri) {
   const path = resourceFile(uri);
-  const result = await wireProgress("Detaching", async () => (await wire(operationPath(path, (0, import_node_path10.dirname)(path)))).detach(path, (0, import_node_path10.dirname)(path)));
+  const result = await wireProgress("Detaching", async () => (await wire(operationPath(path, (0, import_node_path11.dirname)(path)))).detach(path, (0, import_node_path11.dirname)(path)));
   await showWireResultStatus(result);
 }
 async function openResource(uri) {
   const path = resourceFile(uri);
-  const resource = await wireProgress("Opening", async () => (await wire(operationPath(path, (0, import_node_path10.dirname)(path)))).openResource(path, (0, import_node_path10.dirname)(path)));
+  const resource = await wireProgress("Opening", async () => (await wire(operationPath(path, (0, import_node_path11.dirname)(path)))).openResource(path, (0, import_node_path11.dirname)(path)));
   showWireStatus(`Wire - Opened: ${title(resource)}`);
 }
 async function syncDirectory(uri) {
@@ -24346,7 +24385,7 @@ async function authLogout() {
   showWireStatus(`Wire - Logged out: ${service}`);
 }
 async function compileAndReload() {
-  const root = (0, import_node_path10.resolve)(__dirname, "..");
+  const root = (0, import_node_path11.resolve)(__dirname, "..");
   await execFileAsync2("node", ["bump-version.mjs", "patch"], { cwd: root });
   await execFileAsync2("npm", ["run", "compile"], { cwd: root });
   await vscode.commands.executeCommand("workbench.action.reloadWindow");

@@ -170,6 +170,8 @@ wire slack send '#channel' 'Hello [@Name](mailto:person@example.com)'
 wire slack edit <message-url> '<replacement Markdown>'
 ```
 
+Slack images are rendered as Markdown images. `wire download` and `wire slack attach` save original file attachments into a sibling `.assets` directory using the saved Slack login, so private images and HTML files can be opened locally. Refreshes reuse downloaded files and restore missing ones. Preview keeps the remote links and file metadata without downloading attachments.
+
 In Slack, a top-level `---` with blank lines around it splits Markdown into messages: the first goes to the channel, and the rest reply in its thread. Sending to a thread URL puts all sections in that thread. Editing replaces the selected message and appends any later sections as replies; it does not replace existing replies. Separators inside code, frontmatter, quotes, or lists do not split the message. If posting stops partway through, the error lists the messages already written so you can continue without reposting them.
 
 ### ChatGPT archives

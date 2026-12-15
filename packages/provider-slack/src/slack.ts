@@ -2,6 +2,9 @@ import { defineService } from "wire-core";
 import { parse, type MdNode } from "toolcraft/design/render-markdown";
 import type { JsonObject } from "wire-core";
 import type { RuntimeCapabilities } from "wire-core";
+import { createHash } from "node:crypto";
+import { basename, dirname, extname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 function slackAuthError(): Error {
   return new Error("slack cookie authentication is missing or expired. Run `wire slack login` once; other commands reuse saved cookies.");
@@ -510,7 +513,7 @@ export const slackService = defineService<RuntimeCapabilities>({
         userName = botCache.get(botId)!;
       } else userName = "unknown";
       const text = raw["text"] as string;
-      const files = raw["files"] === undefined ? [] : (raw["files"] as readonly JsonObject[]).map((file) => Object.freeze({ name: file["name"] as string, url: file["url_private"] as string }));
+      const files = raw["files"] === undefined ? [] : (raw["files"] as readonly JsonObject[]).map((file): JsonObject & { name: string; url: string } => Object.freeze({ ...file, name: file["name"] as string, url: file["url_private"] as string }));
       messages.push({ ...raw, ts: raw["ts"] as string, user_id: userId ?? "unknown", user_name: userName, text, raw_text: text, files });
     }
     const mentioned = new Set(replies.filter((raw) => raw["blocks"] === undefined || (raw["blocks"] as readonly JsonObject[]).length === 0).flatMap((raw) => [...(raw["text"] as string).replace(/```[\s\S]*?```|`[^`\n]*`/g, "").matchAll(/<@([A-Z0-9]+)(?:\|[^>]+)?>/g)].map((match) => match[1]!)));
@@ -527,7 +530,7 @@ export const slackService = defineService<RuntimeCapabilities>({
     for (const [index, message] of messages.entries()) {
       const raw = replies[index]!;
       const cleaned = raw["blocks"] !== undefined && (raw["blocks"] as readonly JsonObject[]).length > 0 ? slackBlocksToMarkdown(raw["blocks"] as readonly JsonObject[], userCache) : cleanText(message.text.split(/(```[\s\S]*?```|`[^`\n]*`)/g).map((part, index) => index % 2 === 1 ? part : part.replace(/<@([A-Z0-9]+)(?:\|[^>]+)?>/g, (_match, id: string) => `@${userCache.get(id)!}`)).join(""));
-      const fileLines = message.files.map((file) => `- [${markdownText(file.name)}](${file.url})`).join("\n");
+      const fileLines = message.files.map((file) => `${(file["mimetype"] as string | undefined)?.startsWith("image/") ? "!" : "- "}[${markdownText(file.name)}](<${file.url}>)`).join("\n\n");
       const attachments = raw["attachments"] === undefined ? [] : (raw["attachments"] as readonly JsonObject[]).map((attachment) => {
         const parts: string[] = [];
         if (attachment["title"] !== undefined) parts.push(attachment["title_link"] === undefined ? markdownText(attachment["title"] as string) : `[${markdownText(attachment["title"] as string)}](<${attachment["title_link"]}>)`);
@@ -553,5 +556,41 @@ export const slackService = defineService<RuntimeCapabilities>({
       lines.push(message.text, "");
     }
     return Object.freeze({ title: `${date}-${titleText}`, markdown: `${lines.join("\n").trimEnd()}\n`, data: { channel_id: source["channel_id"] as string, messages } });
+  },
+  materialize: async (runtime, document, markdownPath, previous) => {
+    const data = document.data as JsonObject;
+    const files = (data["messages"] as JsonObject[]).flatMap((message) => message["files"] as JsonObject[]).filter((file) => typeof file["url"] === "string");
+    if (files.length === 0) return document;
+    const known = (previous as JsonObject | undefined)?.["attachment_assets"] as { source: string; path: string }[] | undefined ?? [];
+    const assets: { source: string; path: string }[] = [];
+    const { token, cookie } = await slackSession(runtime);
+    let markdown = document.markdown;
+    for (const file of files) {
+      const source = file["url"] as string;
+      const target = new URL(source);
+      if (target.protocol !== "https:" || target.hostname !== "files.slack.com") throw new Error("Unexpected Slack attachment download host");
+      const existing = known.find((asset) => asset.source === source) ?? assets.find((asset) => asset.source === source);
+      const name = (file["name"] as string).replace(/[/\\<>:"|?*\x00-\x1f]/g, "_");
+      const extension = extname(name);
+      const filename = [...basename(name, extension)].slice(0, 40).join("") + [...extension].slice(0, 16).join("");
+      const key = createHash("sha256").update(source).digest("hex").slice(0, 16);
+      const path = existing?.path ?? resolve(dirname(markdownPath), `${basename(markdownPath, extname(markdownPath))}.assets`, `${key}-${filename}`);
+      if (!existing || !await runtime.filesystem.exists(path)) {
+        if (!runtime.filesystem.readBytes || !runtime.filesystem.writeBytes) throw new Error("This filesystem does not support binary downloads");
+        const response = await runtime.http.request(source, { headers: { authorization: `Bearer ${token}`, cookie }, redirect: "manual" });
+        if (!response.ok) throw new Error(`Slack attachment download failed: ${response.status}`);
+        const contentType = response.headers.get("content-type")?.split(";")[0];
+        if (contentType === "text/html" && file["mimetype"] !== "text/html") throw slackAuthError();
+        const contents = Buffer.from(await response.arrayBuffer());
+        if (await runtime.filesystem.exists(path) && !Buffer.from(await runtime.filesystem.readBytes(path)).equals(contents)) throw new Error(`Local attachment edits exist: ${path}`);
+        await runtime.filesystem.writeBytes(path, contents);
+      }
+      assets.push({ source, path });
+      const link = `](<${source}>)`;
+      const localLink = `](<${pathToFileURL(path).href}>)`;
+      const fileLine = `${(file["mimetype"] as string | undefined)?.startsWith("image/") ? "!" : "- "}[${markdownText(file["name"] as string)}${link}`;
+      markdown = markdown.split("\n").map((line) => line === fileLine ? line.slice(0, -link.length) + localLink : line).join("\n");
+    }
+    return { ...document, markdown, data: { ...data, attachment_assets: assets } };
   },
 });

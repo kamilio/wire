@@ -154,6 +154,60 @@ describe("native Slack to Markdown", () => {
 });
 
 describe("Slack sending and reading", () => {
+  it("downloads original attachments with Slack authentication and preserves their metadata", async () => {
+    const files = [
+      { id: "F1", name: "image.png", mimetype: "image/png", url_private: "https://files.slack.com/files-pri/T-F1/image.png", original_w: 1000 },
+      { id: "F2", name: "image.png", mimetype: "image/png", url_private: "https://files.slack.com/files-pri/T-F2/image.png" },
+      { id: "F3", name: "diagram.html", mimetype: "text/html", url_private: "https://files.slack.com/files-pri/T-F3/diagram.html" },
+    ];
+    const mocked = runtime(() => ({ messages: [{ ts: "1234567890.000001", username: "Bot", text: "diagrams", files }] }));
+    const url = "https://example.slack.com/archives/C1/p1234567890000001";
+    const fetched = await slackService.fetch(mocked.value, url, slackService.parse(new URL(url)));
+    expect(fetched.markdown).toContain(`![image.png](<${files[0]!.url_private}>)`);
+    expect(fetched.data["messages"]).toMatchObject([{ files: [{ id: "F1", original_w: 1000 }, { id: "F2" }, { id: "F3" }] }]);
+    const saved = new Map<string, Uint8Array>();
+    const request = vi.fn(async (url: string, init: RequestInit) => {
+      expect(init).toMatchObject({ headers: { authorization: "Bearer token", cookie: "d=secret" }, redirect: "manual" });
+      const file = files.find((file) => file.url_private === url)!;
+      return new Response(file.id, { headers: { "content-type": file.mimetype } });
+    });
+    const input = { ...mocked.value, http: { request }, filesystem: {
+      ...mocked.value.filesystem,
+      exists: async (path: string) => saved.has(path),
+      readBytes: async (path: string) => saved.get(path)!,
+      writeBytes: async (path: string, contents: Uint8Array) => { saved.set(path, contents); },
+    } };
+    const result = await slackService.materialize!(input, fetched, "/notes/thread.md");
+    expect(saved.size).toBe(3);
+    expect([...saved.keys()].every((path) => path.startsWith("/notes/thread.assets/"))).toBe(true);
+    expect([...saved.values()].map((value) => Buffer.from(value).toString())).toEqual(["F1", "F2", "F3"]);
+    expect(result.markdown.match(/!\[image.png\]\(<file:\/\/\/notes\/thread.assets\/[^>]+>\)/g)).toHaveLength(2);
+    expect(result.markdown).toContain("- [diagram.html](<file:///notes/thread.assets/");
+    expect((await slackService.materialize!(input, fetched, "/notes/thread.md", result.data)).markdown).toBe(result.markdown);
+    expect(request).toHaveBeenCalledTimes(3);
+    saved.delete([...saved.keys()][0]!);
+    await slackService.materialize!(input, fetched, "/notes/thread.md", result.data);
+    expect(request).toHaveBeenCalledTimes(4);
+    saved.set([...saved.keys()][0]!, Buffer.from("local edits"));
+    await expect(slackService.materialize!(input, fetched, "/notes/thread.md")).rejects.toThrow("Local attachment edits exist");
+  });
+
+  it.each([
+    ["https://example.com/image.png", 200, "image/png", "Unexpected Slack attachment download host"],
+    ["https://files.slack.com/image.png", 302, "text/html", "Slack attachment download failed: 302"],
+    ["https://files.slack.com/image.png", 403, "text/html", "Slack attachment download failed: 403"],
+    ["https://files.slack.com/image.png", 200, "text/html", "slack cookie authentication"],
+  ])("does not save an unauthenticated or unsafe attachment (%s, %s, %s)", async (url, status, contentType, error) => {
+    const mocked = runtime(() => ({}));
+    const writeBytes = vi.fn();
+    const request = vi.fn(async () => new Response("login", { status, headers: { "content-type": contentType } }));
+    const input = { ...mocked.value, http: { request }, filesystem: { ...mocked.value.filesystem, exists: async () => false, readBytes: vi.fn(), writeBytes } };
+    const document = { title: "Thread", markdown: `![image.png](<${url}>)`, data: { messages: [{ files: [{ name: "image.png", mimetype: "image/png", url }] }] } };
+    await expect(slackService.materialize!(input, document, "/notes/thread.md")).rejects.toThrow(error);
+    expect(writeBytes).not.toHaveBeenCalled();
+    if (url.startsWith("https://example.com")) expect(request).not.toHaveBeenCalled();
+  });
+
   it("paginates channel names and posts native blocks without unfurling", async () => {
     const mocked = runtime((method, params) => {
       if (method === "search.modules.channels") return params.get("page") === "2" ? { items: [{ id: "C1", name: "kamil-reviews" }], pagination: { page_count: 2 } } : { items: [{ id: "C2", name: "kamil-reviews-other" }], pagination: { page_count: 2 } };

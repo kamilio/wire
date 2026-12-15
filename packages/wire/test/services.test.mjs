@@ -509,8 +509,8 @@ test("slack adapter renders file-only messages with file metadata", async () => 
     if (method === "users.info") return response({ user: { name: "kamil", profile: { real_name: "Kamil" } } });
     throw new Error(method);
   }), "https://quora.slack.com/archives/C1/p1781107577334469", serviceCatalog);
-  assert.equal(document.markdown, "## Kamil — 2026-06-10 16:06\n\n- [spec.pdf](https://files.slack.com/spec.pdf)\n");
-  assert.deepEqual(document.data.messages[0].files, [{ name: "spec.pdf", url: "https://files.slack.com/spec.pdf" }]);
+  assert.equal(document.markdown, "## Kamil — 2026-06-10 16:06\n\n- [spec.pdf](<https://files.slack.com/spec.pdf>)\n");
+  assert.deepEqual(document.data.messages[0].files, [{ name: "spec.pdf", url_private: "https://files.slack.com/spec.pdf", url: "https://files.slack.com/spec.pdf" }]);
 });
 
 test("slack adapter renders file links after message text", async () => {
@@ -520,7 +520,7 @@ test("slack adapter renders file links after message text", async () => {
     if (method === "users.info") return response({ user: { name: "kamil", profile: { real_name: "Kamil" } } });
     throw new Error(method);
   }), "https://quora.slack.com/archives/C1/p1781107577334469", serviceCatalog);
-  assert.equal(document.markdown, "## Kamil — 2026-06-10 16:06\n\nHere is the deck\n\n- [deck.pdf](https://files.slack.com/deck.pdf)\n");
+  assert.equal(document.markdown, "## Kamil — 2026-06-10 16:06\n\nHere is the deck\n\n- [deck.pdf](<https://files.slack.com/deck.pdf>)\n");
 });
 
 test("slack adapter follows reply pagination", async () => {
