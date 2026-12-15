@@ -22541,6 +22541,7 @@ async function readPage(runtime2, url, pageId) {
   const headers = { "x-notion-active-user-header": userId, "x-notion-space-id": initialSpaceId, referer: url, ...csrf === void 0 ? {} : { "x-csrf-token": csrf } };
   const pageData = await notionPost(runtime2, "getRecordValues", cookie, { requests: [{ table: "block", id: pageId }] }, headers);
   const page = object4(pageData["results"][0]["value"]);
+  if (!page) throw new Error(`Cannot read Notion page ${pageId}`);
   const spaceId = page["space_id"];
   return { page, userId, cookie, spaceId, headers: { ...headers, "x-notion-space-id": spaceId } };
 }

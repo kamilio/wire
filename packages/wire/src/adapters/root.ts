@@ -3,7 +3,7 @@ import { UserError, defineCommand, defineGroup, S, type Group } from "toolcraft"
 
 import { defaultWireBackend, registryPathForBackend, type JsonObject, type FetchedDocument, type InitializedWire, type Resource, type SwitchedWireBackend, type Wire, type WireBackend, type WireResult, type WireWatchSession } from "wire-core";
 import type { listAsanaProjects, listAsanaTasks, moveAsanaTask, showAsanaProject } from "provider-asana";
-import type { searchNotion } from "provider-notion";
+import type { moveNotionPage, searchNotion } from "provider-notion";
 import type { zoomProvider } from "provider-zoom";
 import type { SlackSentMessage } from "provider-slack";
 import type { Auth, AuthResult, AuthService } from "../auth.js";
@@ -15,7 +15,7 @@ import { formatDocComments, type listDocComments, type changeDocComment } from "
 type Comments = { comments?: Awaited<ReturnType<typeof listDocComments>> };
 export type WireRoot = Group;
 export type TextInputReader = () => Promise<string>;
-export type WireRootOptions = Readonly<{ allowPaste: boolean; searchNotion?: (query: string, options: Parameters<typeof searchNotion>[2]) => ReturnType<typeof searchNotion>; codeSignalEdit?: (url: string, path: string, file: string) => ReturnType<typeof editCodeSignal>; codeSignalRun?: (url: string) => ReturnType<typeof runCodeSignal>; shareNotionWithOrg?: (id: string) => Promise<string>; scrapeClaude?: () => Promise<string>; listDocComments?: (url: string) => ReturnType<typeof listDocComments>; changeDocComment?: (action: Parameters<typeof changeDocComment>[1], url: string, value?: string) => ReturnType<typeof changeDocComment>; ashby?: (action: string, arg?: string) => Promise<string>; previewDrive?: (url: string) => Promise<string>; scrapeDrive?: (url?: string, deleteVerifiedPdfs?: boolean, deleteVerifiedDocx?: boolean) => Promise<string>; calendarAgenda?: (date?: string, calendarId?: string) => ReturnType<typeof readAgenda>; latticeSync?: (url: string | undefined, file?: string) => Promise<string>; latticeRequests?: (url: string) => Promise<string>; latticeTemplate?: (url: string) => Promise<string>; latticeFill?: (url: string, file: string) => Promise<string>; scrapeZoom?: () => ReturnType<typeof zoomProvider.scrape> }>;
+export type WireRootOptions = Readonly<{ allowPaste: boolean; moveNotionPage?: (url: string, parent: string) => ReturnType<typeof moveNotionPage>; searchNotion?: (query: string, options: Parameters<typeof searchNotion>[2]) => ReturnType<typeof searchNotion>; codeSignalEdit?: (url: string, path: string, file: string) => ReturnType<typeof editCodeSignal>; codeSignalRun?: (url: string) => ReturnType<typeof runCodeSignal>; shareNotionWithOrg?: (id: string) => Promise<string>; scrapeClaude?: () => Promise<string>; listDocComments?: (url: string) => ReturnType<typeof listDocComments>; changeDocComment?: (action: Parameters<typeof changeDocComment>[1], url: string, value?: string) => ReturnType<typeof changeDocComment>; ashby?: (action: string, arg?: string) => Promise<string>; previewDrive?: (url: string) => Promise<string>; scrapeDrive?: (url?: string, deleteVerifiedPdfs?: boolean, deleteVerifiedDocx?: boolean) => Promise<string>; calendarAgenda?: (date?: string, calendarId?: string) => ReturnType<typeof readAgenda>; latticeSync?: (url: string | undefined, file?: string) => Promise<string>; latticeRequests?: (url: string) => Promise<string>; latticeTemplate?: (url: string) => Promise<string>; latticeFill?: (url: string, file: string) => Promise<string>; scrapeZoom?: () => ReturnType<typeof zoomProvider.scrape> }>;
 
 const authServices = ["ashby", "asana", "chatgpt", "claude", "codesignal", "gmail", "google-docs", "notion", "slack", "zoom"] as const;
 const removedCliCommandNames = Object.freeze({
@@ -568,7 +568,13 @@ export function createRoot(wire: Wire, currentDirectory: string, auth?: Auth, re
         return service === "slack" ? `${user["id"]}  ${user["real_name"] ?? user["name"]}  ${profile?.["email"] ?? ""}` : `${user["userId"]}  ${user["name"] ?? ""}  ${(user["aliases"] as readonly string[] | undefined ?? []).join(", ")}`;
       }).join("\n")),
     })] })];
-    if (service === "notion" && options.searchNotion) return defineGroup({ ...group, description: "Search Notion pages, find people, and manage login.", children: [...group.children, ...users, defineCommand({
+    if (service === "notion" && (options.searchNotion || options.moveNotionPage)) return defineGroup({ ...group, description: "Search and move Notion pages, find people, and manage login.", children: [...group.children, ...users,
+      ...(options.moveNotionPage ? [defineCommand({
+        name: "move", description: "Move a page under another page in the same workspace. Keeps its URL, contents, and explicit permissions. The destination also grants inherited access.", positional: ["url", "parent"],
+        params: S.Object({ url: S.String({ description: "Notion page URL to move." }), parent: S.String({ description: "Destination parent page URL." }) }),
+        handler: ({ params }) => userFacing(() => options.moveNotionPage!(params.url, params.parent)),
+        render: render<Awaited<ReturnType<typeof moveNotionPage>>>((result) => `Moved ${result.url} under ${result.parent_url}`),
+      })] : []), ...(options.searchNotion ? [defineCommand({
       name: "search", description: "Search page titles and content with Notion's native matching and ranking. Does not save files.", positional: ["query"],
       params: S.Object({
         query: S.String({ description: "Search text. Use an empty string to search by filters alone." }),
@@ -610,7 +616,7 @@ export function createRoot(wire: Wire, currentDirectory: string, auth?: Auth, re
           ...(page.excerpt === "" ? [] : [`  ${lineText(page.excerpt)}`]),
         ].join("\n")),
       ].join("\n\n")).join("\n\n") || "No accessible Notion workspaces"),
-    })] });
+    })] : [])] });
     const writes = asana?.writes;
     const createTask = writes?.create;
     const depend = writes?.depend;

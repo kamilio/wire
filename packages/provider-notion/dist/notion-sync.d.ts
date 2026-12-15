@@ -72,6 +72,10 @@ export declare function searchNotion(runtime: RuntimeCapabilities, query: string
         last_edited_time: number;
     }[];
 }[]>;
+export declare function moveNotionPage(runtime: RuntimeCapabilities, identifier: string, parentIdentifier: string): Promise<{
+    url: string;
+    parent_url: string;
+}>;
 export declare function shareNotionWithOrg(runtime: RuntimeCapabilities, identifier: string): Promise<string>;
 export declare function fetchNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source): Promise<FetchedDocument>;
 export declare function previewNotionDocument(runtime: RuntimeCapabilities, url: string, source: Source, pdfMarkdown: (bytes: Uint8Array) => string | null): Promise<FetchedDocument>;

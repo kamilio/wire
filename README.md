@@ -62,6 +62,12 @@ The value can be an emoji, an image URL, or a workspace emoji URI such as
 `notion://custom_emoji/<space_id>/<emoji_id>`. A sync without `--icon` preserves the remote icon.
 Use `wire preview <notion-url> --output json` to read the icon in `data.icon` when present.
 
+Move a Notion page under another page with `wire notion move <page-url> <parent-url>`.
+Both pages must be in the same workspace. The move keeps the page URL, contents, subpages,
+and explicit permissions. Access inherited from the parent follows the new location.
+The source must be under another page or at the workspace root. Database entries and
+teamspace root pages cannot be moved with this command.
+
 ## Local editing and history
 
 Use a registered document’s Markdown path, resource ID, or URL:

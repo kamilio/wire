@@ -2095,3 +2095,22 @@ test("CLI Claude login uses the separate saved-session extractor", async () => {
   const execution = await execFileAsync(process.execPath, [fixture, "claude", "login", "--output", "json"], { env: { ...process.env, NO_COLOR: "1" } });
   assert.deepEqual(JSON.parse(execution.stdout), { service: "claude", identity: { workspaces: [{id: "personal", name: "Personal"}] } });
 });
+
+test("Notion move is exposed through CLI and MCP", async () => {
+  const calls = [];
+  const moveRoot = createRoot(createFakeWire(), "/workspace", auth, undefined, { allowPaste: false,
+    moveNotionPage: async (url, parent) => { calls.push([url, parent]); return { url, parent_url: parent }; },
+  });
+  const server = createWireMcpServer(moveRoot);
+  await server.handleMessage("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+  const url = "https://www.notion.so/source";
+  const parent = "https://www.notion.so/parent";
+  const response = await server.handleMessage("tools/call", { name: "notion__move", arguments: { url, parent } });
+  assert.ok(!response.result.isError, JSON.stringify(response));
+  assert.deepEqual(calls, [[url, parent]]);
+  const bin = resolve(import.meta.dirname, "../bin/wire.mjs");
+  const help = await execFileAsync(process.execPath, [bin, "notion", "move", "--help"], { env: { ...process.env, NO_COLOR: "1" } });
+  assert.match(help.stdout, /wire notion move/);
+  assert.match(help.stdout, /parent/);
+  for (const args of [[], [url], [url, parent, "extra"]]) await assert.rejects(execFileAsync(process.execPath, [bin, "notion", "move", ...args, "--output", "json"]), error => /Missing required argument|Too many arguments/.test(error.stdout + error.stderr));
+});

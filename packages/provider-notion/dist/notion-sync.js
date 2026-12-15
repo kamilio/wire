@@ -1218,8 +1218,66 @@ async function readPage(runtime, url, pageId) {
     const headers = { "x-notion-active-user-header": userId, "x-notion-space-id": initialSpaceId, referer: url, ...(csrf === undefined ? {} : { "x-csrf-token": csrf }) };
     const pageData = await notionPost(runtime, "getRecordValues", cookie, { requests: [{ table: "block", id: pageId }] }, headers);
     const page = object(pageData["results"][0]["value"]);
+    if (!page)
+        throw new Error(`Cannot read Notion page ${pageId}`);
     const spaceId = page["space_id"];
     return { page, userId, cookie, spaceId, headers: { ...headers, "x-notion-space-id": spaceId } };
+}
+export async function moveNotionPage(runtime, identifier, parentIdentifier) {
+    const pageId = formatBlockId(identifier.toLowerCase());
+    const parentId = formatBlockId(parentIdentifier.toLowerCase());
+    for (const id of [pageId, parentId])
+        if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))
+            throw new Error("Invalid Notion page ID");
+    if (pageId === parentId)
+        throw new Error("Cannot move a Notion page under itself or its descendants");
+    const url = `https://www.notion.so/${pageId}`;
+    const { page, cookie, spaceId, headers, userId } = await readPage(runtime, url, pageId);
+    const read = async (id, table = "block") => {
+        const response = await notionPost(runtime, "getRecordValues", cookie, { requests: [{ table, id }] }, headers);
+        const value = response["results"][0]?.["value"];
+        if (!value)
+            throw new Error(`Cannot read Notion ${table} ${id}`);
+        return value;
+    };
+    const parent = await read(parentId);
+    if (page["type"] !== "page" || page["alive"] !== true || parent["type"] !== "page" || parent["alive"] !== true)
+        throw new Error("Moving requires two active Notion pages");
+    if (parent["space_id"] !== spaceId)
+        throw new Error("Moving Notion pages across workspaces is not supported");
+    if (page["parent_table"] !== "block" && page["parent_table"] !== "space")
+        throw new Error("Only Notion pages under another page or at the workspace root can be moved");
+    const result = { url, parent_url: `https://www.notion.so/${parentId}` };
+    if (page["parent_table"] === "block" && page["parent_id"] === parentId && parent["content"]?.includes(pageId))
+        return result;
+    let ancestor = parent;
+    const visited = new Set([parentId]);
+    while (ancestor["parent_table"] !== "space") {
+        const id = ancestor["parent_id"];
+        if (id === pageId)
+            throw new Error("Cannot move a Notion page under itself or its descendants");
+        if (visited.has(id))
+            throw new Error("Notion parent hierarchy contains a cycle");
+        if (ancestor["parent_table"] !== "block" && ancestor["parent_table"] !== "collection" && ancestor["parent_table"] !== "team")
+            throw new Error("Cannot verify Notion destination ancestry");
+        visited.add(id);
+        ancestor = await read(id, ancestor["parent_table"]);
+    }
+    const previousParentId = page["parent_id"];
+    if (page["parent_table"] === "block")
+        await read(previousParentId);
+    const operations = [];
+    if (page["parent_table"] === "block")
+        operations.push({ pointer: pointer(previousParentId, spaceId), path: ["content"], command: "listRemove", args: { id: pageId } });
+    operations.push({ pointer: pointer(pageId, spaceId), path: [], command: "update", args: { parent_id: parentId, parent_table: "block", last_edited_time: runtime.clock.now().getTime(), last_edited_by_table: "notion_user", last_edited_by_id: userId } }, { pointer: pointer(parentId, spaceId), path: ["content"], command: "listAfter", args: { id: pageId } });
+    await notionPost(runtime, "saveTransactionsFanout", cookie, { requestId: randomUUID(), transactions: [{ id: randomUUID(), spaceId, operations }] }, headers);
+    const moved = await read(pageId);
+    const destination = await read(parentId);
+    if (moved["parent_table"] !== "block" || moved["parent_id"] !== parentId || !destination["content"]?.includes(pageId))
+        throw new Error("Notion did not confirm the page move");
+    if (page["parent_table"] === "block" && previousParentId !== parentId && (await read(previousParentId))["content"]?.includes(pageId))
+        throw new Error("Notion did not remove the page from its previous parent");
+    return result;
 }
 export async function shareNotionWithOrg(runtime, identifier) {
     const pageId = formatBlockId(identifier);
